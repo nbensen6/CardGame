@@ -3612,6 +3612,11 @@ func _release_arena() -> void:
 func _load_arena(beast_id: String) -> void:
 	_release_arena()
 	var path := ARENAS + beast_id + ".tscn"
+	# arena=res://... on the command line tries a draft arena without touching
+	# the real one (which may be open, unsaved, in the editor).
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("arena="):
+			path = a.substr(6)
 	if beast_id == "" or not ResourceLoader.exists(path):
 		return
 	var inst := (load(path) as PackedScene).instantiate()

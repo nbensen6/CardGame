@@ -51,6 +51,19 @@ extends Node3D
 ## instead (it follows the hunter at the same offset).
 @export var keep_built_camera := true
 
+@export_group("Climb stones")
+## A column under each climb stone, from just under its top down into the
+## floor. It follows its stone's marker. Empty for no columns.
+@export var stone_column: PackedScene:
+	set(v):
+		stone_column = v
+		if is_inside_tree():
+			_add_columns()
+## How far under a stone's top its column starts (in stone sizes).
+@export var column_top := 0.6
+## Where columns end: the floor's height in this scene, a little under it.
+@export var column_floor := -0.8
+
 @export_group("Editor preview")
 ## Show the frozen fight while arranging. Never shown in the game.
 @export var show_ghost := true:
@@ -64,6 +77,8 @@ extends Node3D
 
 var _ghost: Node3D = null
 var _previews: Array = []
+## [marker, column] for each climb stone.
+var _columns: Array = []
 
 ## Filled in the game from GameView: offset (from FrogStart), basis, fov,
 ## h_offset, v_offset. Empty if there is no GameView.
@@ -71,6 +86,8 @@ var shot: Dictionary = {}
 
 
 func _ready() -> void:
+	_add_columns()
+	set_process(Engine.is_editor_hint())
 	if Engine.is_editor_hint():
 		_load_ghost()
 		return
@@ -93,6 +110,50 @@ func _ready() -> void:
 		var lighting := get_node_or_null("Lighting")
 		if lighting != null:
 			lighting.free()
+
+
+## In the editor: keep each column under its stone while the marker is dragged.
+func _process(_delta: float) -> void:
+	_fit_columns()
+
+
+func _add_columns() -> void:
+	for pair in _columns:
+		if is_instance_valid(pair[1]):
+			(pair[1] as Node).queue_free()
+	_columns.clear()
+	if stone_column == null:
+		return
+	for path in ["FrogPath", "GoblinPath"]:
+		var holder := get_node_or_null(path)
+		if holder == null:
+			continue
+		for m in holder.get_children():
+			if not (m is Node3D):
+				continue
+			var col := stone_column.instantiate() as Node3D
+			col.name = "Column"
+			# INTERNAL, and in the editor owned by the marker like the previews:
+			# a click on it selects the stone, and it is never saved.
+			(m as Node).add_child(col, false, Node.INTERNAL_MODE_BACK)
+			if Engine.is_editor_hint():
+				_own(col, m)
+			_columns.append([m, col])
+	_fit_columns()
+
+
+func _fit_columns() -> void:
+	for pair in _columns:
+		var m := pair[0] as Node3D
+		var col := pair[1] as Node3D
+		if not is_instance_valid(m) or not is_instance_valid(col):
+			continue
+		var xf := _in_arena(m)
+		var s := maxf(xf.basis.get_scale().y, 0.01)
+		var h := xf.origin.y - column_top * s - column_floor
+		col.visible = h > 0.2
+		col.transform = Transform3D(Basis.from_scale(Vector3(1.0, maxf(h, 0.01) / s, 1.0)),
+			Vector3(0.0, -column_top, 0.0))
 
 
 ## `n`'s transform relative to this arena's root.

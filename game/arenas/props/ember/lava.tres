@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://arenas/props/ember/lava_flow.gdshader" id="1_7vpj0"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_7vpj0")
+shader_parameter/crust_color = null
+shader_parameter/hot_color = null
+shader_parameter/white_color = null
+shader_parameter/gain = null
+shader_parameter/flow = null
+shader_parameter/flow_dir = null
+shader_parameter/scale = null
+shader_parameter/crust = null

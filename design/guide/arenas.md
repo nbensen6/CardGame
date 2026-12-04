@@ -94,6 +94,41 @@ Good blocking-out habit: build the concept's parts list
 (`design/concepts/arena/BRIEF.md`) as rough boxes first, check the shot,
 and only then replace boxes with real models.
 
+## The Cinder Jackal's set (`arenas/props/ember/`)
+
+The jackal's environment, built from the arena-05 concept: everything sits
+under **`Props/EmberSet`**, one piece per node, so select any piece and drag
+it like a prop.
+
+| Piece | What it is |
+|---|---|
+| `Floor` | cracked basalt plates; lava glows up through the cracks |
+| `Lava` | the lava sheet under everything, and a row of glow lights on the shore |
+| `CliffsNear/Mid/Far` | stepped walls round the back, fading into the haze |
+| `ShardTall/Mid/Small_N`, `Rubble_N` | jagged rocks with glowing veins |
+
+To add more, drag `shard_tall.tscn` (or any other piece) from
+`arenas/props/ember/` onto `EmberSet` and **Ctrl+D** it.
+
+**Colours and glow** live in the materials next to them: `rock.tres` (shards,
+columns), `floor.tres`, `cliff.tres`, `cliff_far.tres`, `lava.tres`.
+Double-click one, then change **Vein Cover** (how much rock has cracks),
+**Vein Gain** (how bright), **Top Color** / **Side Color**, or the lava's
+**Gain** and **Flow**. Every piece using it changes at once.
+
+**Columns:** each climb stone stands on a twisted column down to the floor.
+It follows the stone's marker as you drag it. Set **Stone Column** (root
+node, *Climb stones*) to empty for none.
+
+**Rebuilding the pieces** (new shapes) re-runs the generator. It keeps the
+`.tres` materials you've tuned:
+
+    G:\Godot\Godot_v4.7.1-stable_win64_console.exe --headless --path game --script res://tools/build_ember_set.gd
+
+Add `-- apply=res://arenas/cinder_jackal.tscn` to also reset `EmberSet` to
+the generator's layout and dusk lighting. That throws away your moves
+inside `EmberSet`, so it's rarely what you want.
+
 ## Lighting
 
 `Lighting` holds a copy of the fight's current light: a `WorldEnvironment`

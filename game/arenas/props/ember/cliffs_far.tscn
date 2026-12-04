@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://arenas/props/ember/cliffs_far_mesh.res" id="1_1e3xg"]
+
+[node name="CliffsFar" type="MeshInstance3D" unique_id=810638594]
+mesh = ExtResource("1_1e3xg")

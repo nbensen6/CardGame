@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://arenas/props/ember/column_mesh.res" id="1_eldsr"]
+
+[node name="Column" type="MeshInstance3D" unique_id=1873936409]
+mesh = ExtResource("1_eldsr")

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://arenas/props/ember/rubble_mesh.res" id="1_h7yue"]
+
+[node name="Rubble" type="MeshInstance3D" unique_id=1328831886]
+mesh = ExtResource("1_h7yue")

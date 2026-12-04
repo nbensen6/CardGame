@@ -2187,7 +2187,7 @@ func _strike_impact(v3: Node, cam: Camera3D, snap: Callable) -> void:
 func _failsafe() -> void:
 	# Each endturn=N plays a whole beast turn (90 frames); on a software
 	# renderer that alone outlasts a flat 10 s, so give each one its own time.
-	await create_timer(10.0 + 15.0 * (_endturns + _thenend) + 1.0 * _flys.size()
+	await create_timer(30.0 + 15.0 * (_endturns + _thenend) + 1.0 * _flys.size()
 		+ (5.0 if _devzoom > 0 else 0.0) + _devfly * 1.5 + (20.0 if _beat == "impact" else 0.0)).timeout
 	print("SHOT TIMEOUT")
 	quit(1)

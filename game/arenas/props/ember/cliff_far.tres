@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://arenas/props/ember/basalt.gdshader" id="1_kefea"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_kefea")
+shader_parameter/top_color = Color(0.32, 0.32, 0.39, 1)
+shader_parameter/side_color = Color(0.2, 0.2, 0.27, 1)
+shader_parameter/vein_color = null
+shader_parameter/hot_color = null
+shader_parameter/vein_scale = null
+shader_parameter/vein_width = null
+shader_parameter/vein_cover = 0.0
+shader_parameter/vein_gain = null
+shader_parameter/heat_floor = -1.0
+shader_parameter/heat_depth = 4.0
+shader_parameter/heat_gain = 1.0
