@@ -93,3 +93,7 @@ game/arenas/*_ghost.scn
 *_meta.json
 # Draft arenas tried with arena= (tools/build_ember_set.gd out=)
 game/arenas/_draft/
+
+# Meshy's detailed rock sources (~60 MB each); the game bakes what it needs.
+design/concepts/arena/meshy/*/hd/*
+!design/concepts/arena/meshy/*/hd/thumbnail.png

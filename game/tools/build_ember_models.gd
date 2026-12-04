@@ -1,4 +1,4 @@
-extends SceneTree
+﻿extends SceneTree
 ## Turns the Meshy rocks in res://assets/3d/env/ember/*.glb into pieces for the
 ## Cinder Jackal's set: res://arenas/props/ember/rock_*.tscn.
 ##
@@ -49,12 +49,62 @@ func _initialize() -> void:
 	quit()
 
 
+## The detailed models (meshy-t2.5 smart topology + meshy-7 PBR at 4K, 2026-12-04)
+## live outside the game, in design/concepts/arena/meshy/<glb>/hd/ (model.glb and
+## texture_0_*.png, from `meshy download --all`). They are ~60 MB a rock, so
+## that folder is not in git; what the game needs is baked from it: the mesh
+## (rock_*_mesh.res) and 2K albedo, normal and roughness maps here in SRC.
+## Without an hd/ folder the old Meshy model in SRC is used.
+const TEX_SIZE := 2048
+
+
+func _hd_dir(glb: String) -> String:
+	return ProjectSettings.globalize_path("res://").path_join("../design/concepts/arena/meshy/%s/hd/" % glb).simplify_path()
+
+
+func _load_hd(glb: String) -> Node:
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(_hd_dir(glb).path_join("model.glb"), state) != OK:
+		return null
+	return doc.generate_scene(state)
+
+
+## The hd maps, shrunk to TEX_SIZE, written next to the models. True when one
+## was (re)written: Godot must import it before the materials can use it.
+func _hd_maps(glb: String) -> bool:
+	var wrote := false
+	var src := _hd_dir(glb)
+	var model_time := FileAccess.get_modified_time(src.path_join("model.glb"))
+	for pair in [["base_color", "_albedo"], ["normal", "_normal"], ["roughness", "_rough"]]:
+		var from := src.path_join("texture_0_%s.png" % pair[0])
+		var to := SRC + glb + String(pair[1]) + ".png"
+		if not FileAccess.file_exists(from):
+			continue
+		if FileAccess.file_exists(to) and FileAccess.get_modified_time(to) >= model_time:
+			continue
+		var img := Image.load_from_file(from)
+		if img.get_width() > TEX_SIZE:
+			img.resize(TEX_SIZE, TEX_SIZE, Image.INTERPOLATE_LANCZOS)
+		img.save_png(ProjectSettings.globalize_path(to))
+		print("TEXTURE %s -> %s" % [from.get_file(), to])
+		wrote = true
+	return wrote
+
+
 func _build(glb: String, spec: Array) -> void:
 	var path := SRC + glb + ".glb"
-	if not ResourceLoader.exists(path):
+	var hd := FileAccess.file_exists(_hd_dir(glb).path_join("model.glb"))
+	if hd and _hd_maps(glb):
+		print("WAIT %s: import the new maps (godot --import), then run again" % glb)
+		return
+	if not hd and not ResourceLoader.exists(path):
 		print("SKIP %s: not imported yet (run godot --import)" % glb)
 		return
-	var scene := (load(path) as PackedScene).instantiate()
+	var scene := _load_hd(glb) if hd else (load(path) as PackedScene).instantiate()
+	if scene == null:
+		print("SKIP %s: could not read %s" % [glb, _hd_dir(glb)])
+		return
 	var found: Array = []
 	_meshes(scene, Transform3D.IDENTITY, found)
 	if found.size() != 1:
@@ -90,6 +140,16 @@ func _build(glb: String, spec: Array) -> void:
 		sm.shader = SHADER
 		sm.set_shader_parameter("albedo_tex", load(png))
 		ResourceSaver.save(sm, mat_path)
+	# The detail maps go into an existing material too: nothing tuned is touched.
+	var mat_res := load(mat_path) as ShaderMaterial
+	var added := false
+	for pair in [["normal_tex", "_normal"], ["rough_tex", "_rough"]]:
+		var tex_path := SRC + glb + String(pair[1]) + ".png"
+		if ResourceLoader.exists(tex_path) and mat_res.get_shader_parameter(pair[0]) == null:
+			mat_res.set_shader_parameter(pair[0], load(tex_path))
+			added = true
+	if added:
+		ResourceSaver.save(mat_res, mat_path)
 	# 3. The mesh, without Meshy's material (the shader replaces it).
 	var mesh := (mi.mesh as Mesh).duplicate() as ArrayMesh
 	for s in mesh.get_surface_count():
@@ -146,9 +206,13 @@ func _baked(mesh: ArrayMesh, xf: Transform3D) -> ArrayMesh:
 			for i in nrm.size():
 				nrm[i] = (nb * nrm[i]).normalized()
 			arr[Mesh.ARRAY_NORMAL] = nrm
-		# Tangents would need the same; the shader uses no normal map, so drop them.
+		# Tangents are rebuilt from the baked normals and UVs for the normal map.
 		arr[Mesh.ARRAY_TANGENT] = null
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var st := SurfaceTool.new()
+		st.create_from_arrays(arr)
+		if arr[Mesh.ARRAY_NORMAL] != null and arr[Mesh.ARRAY_TEX_UV] != null:
+			st.generate_tangents()
+		st.commit(out)
 	return out
 
 

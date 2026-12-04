@@ -1,5 +1,5 @@
-shader_type spatial;
-render_mode diffuse_lambert, specular_disabled;
+﻿shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
 
 // The Meshy rocks in the Cinder Jackal's set (assets/3d/env/ember/). Meshy
 // paints their lava cracks orange but gives them no glow, so this finds the
@@ -13,6 +13,14 @@ render_mode diffuse_lambert, specular_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+// The detailed models (2026-12-04) also carry Meshy's normal and roughness
+// maps. Without them: flat normals, fully rough, as before.
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform float normal_depth = 1.0;
+uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+// Roughness never goes below this: wet-looking basalt reads as plastic.
+uniform float rough_floor : hint_range(0.0, 1.0) = 0.55;
+uniform float specular_amount : hint_range(0.0, 1.0) = 0.35;
 // How much of the paint's own colour to keep on the rock (not the cracks):
 // Meshy paints the basalt blue-violet; 0 is grey.
 uniform float rock_saturation : hint_range(0.0, 1.0) = 0.2;
@@ -55,7 +63,10 @@ void fragment() {
 	vec3 rock = mix(vec3(grey), c, rock_saturation) * rock_brightness;
 	vec3 albedo = mix(rock, crust_color.rgb, lava);
 	ALBEDO = mix(albedo, c, hot) * tint.rgb;
-	ROUGHNESS = 1.0;
+	ROUGHNESS = max(texture(rough_tex, UV).g, rough_floor);
+	SPECULAR = specular_amount;
+	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	NORMAL_MAP_DEPTH = normal_depth;
 	vec3 glow = c * hot * crack_gain + c * (lava - hot) * ember_gain;
 	float h = clamp((heat_floor - wpos.y) / heat_depth, 0.0, 1.0);
 	glow += heat_color.rgb * h * h * heat_gain;
