@@ -10,8 +10,12 @@ render_mode cull_disabled, diffuse_toon, specular_disabled;
 uniform float glow : hint_range(0.0, 3.0) = 1.7;
 uniform float lit : hint_range(0.0, 1.0) = 0.25;
 
+// The tones were picked under the Compatibility renderer, which showed these
+// numbers about as sRGB. Forward+ (2026-12-04) encodes linear light to sRGB,
+// so they are decoded first or the faces glow bright red and blue.
 void fragment() {
-	ALBEDO = COLOR.rgb * lit;
-	EMISSION = COLOR.rgb * glow;
+	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	ALBEDO = c * lit;
+	EMISSION = c * glow;
 	ROUGHNESS = 1.0;
 }
