@@ -2,5 +2,5 @@
 
 [ext_resource type="ArrayMesh" path="res://arenas/props/ember/shard_small_mesh.res" id="1_sxhnd"]
 
-[node name="ShardSmall" type="MeshInstance3D" unique_id=853690700]
+[node name="ShardSmall" type="MeshInstance3D" unique_id=1813082987]
 mesh = ExtResource("1_sxhnd")

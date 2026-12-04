@@ -2,5 +2,5 @@
 
 [ext_resource type="ArrayMesh" path="res://arenas/props/ember/rubble_mesh.res" id="1_h7yue"]
 
-[node name="Rubble" type="MeshInstance3D" unique_id=462774216]
+[node name="Rubble" type="MeshInstance3D" unique_id=205740773]
 mesh = ExtResource("1_h7yue")
