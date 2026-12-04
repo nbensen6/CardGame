@@ -213,7 +213,8 @@ func _plate(f: Faceted, poly: PackedVector2Array) -> void:
 	var shore := clampf(1.0 - d / 8.0, 0.0, 1.0)
 	if shore > 0.6 and rng.randf() < 0.4 * shore:
 		return
-	var gap := rng.randf_range(0.22, 0.32) + shore * rng.randf_range(0.2, 0.7)
+	# Wide seams (the concept's glow between plates reads at fight distance).
+	var gap := rng.randf_range(0.45, 0.65) + shore * rng.randf_range(0.2, 0.7)
 	var bevel := rng.randf_range(0.18, 0.3)
 	var base := rng.randf_range(-0.05, 0.05) - shore * rng.randf_range(0.15, 0.55)
 	var tilt := 0.012 + shore * 0.09

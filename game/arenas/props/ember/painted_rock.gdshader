@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 
 // The Meshy rocks in the Cinder Jackal's set (assets/3d/env/ember/). Meshy
 // paints their lava cracks orange but gives them no glow, so this finds the
@@ -41,6 +41,32 @@ uniform float heat_gain = 1.6;
 // Stretch everything below `split` (model y) down by `stretch`: a climb stone's
 // column reaches the floor however high its stone is, its slab unchanged.
 // arena.gd sets these per stone; 1.0 changes nothing.
+// THE PAINTED LOOK (2026-12-04, toward design/concepts/arena/arena-05-combined.png):
+// the concept's rocks are flat-cut planes coloured by height, warm brown low
+// where the lava lights them, cool slate high up, with wide glowing cracks.
+// painted 1 takes the colour from that gradient and only the cracks (and a
+// little value, paint_detail) from Meshy's texture; 0 is the texture as before.
+uniform float painted : hint_range(0.0, 1.0) = 1.0;
+uniform vec4 low_color : source_color = vec4(0.25, 0.19, 0.17, 1.0);
+uniform vec4 high_color : source_color = vec4(0.24, 0.25, 0.31, 1.0);
+// World heights the gradient runs between.
+uniform float gradient_from = -1.0;
+uniform float gradient_to = 24.0;
+// How much of the texture's light and dark survives, blurred to broad patches.
+uniform float paint_detail : hint_range(0.0, 1.0) = 0.35;
+// Light each triangle with its own flat normal: cut planes, not smooth rock.
+uniform float facet : hint_range(0.0, 1.0) = 1.0;
+// Up-facing planes catch the sky: this much lighter.
+uniform float top_lift : hint_range(0.0, 1.0) = 0.3;
+// The lava's light on the rock: warm glow on low and down-facing planes,
+// fading out by bounce_height above the floor.
+uniform vec4 bounce_color : source_color = vec4(1.0, 0.42, 0.14, 1.0);
+uniform float bounce_gain = 0.10;
+uniform float bounce_height = 6.0;
+// A soft glow round the cracks, from a blurred copy of them (wide in the concept).
+uniform float crack_halo = 0.35;
+uniform float halo_blur = 4.0;
+
 uniform float stretch = 1.0;
 uniform float split = -1.0;
 
@@ -61,7 +87,19 @@ void fragment() {
 	float hot = lava * smoothstep(crack_from, crack_to, c.g);
 	float grey = dot(c, vec3(0.299, 0.587, 0.114));
 	vec3 rock = mix(vec3(grey), c, rock_saturation) * rock_brightness;
-	vec3 albedo = mix(rock, crust_color.rgb, lava);
+	// The painted colour: the height gradient, the texture's broad values.
+	if (facet > 0.0) {
+		vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		NORMAL = normalize(mix(NORMAL, fn, facet));
+	}
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float up = smoothstep(gradient_from, gradient_to, wpos.y);
+	vec3 paint = mix(low_color.rgb, high_color.rgb, up);
+	float broad = dot(textureLod(albedo_tex, UV, 3.0).rgb, vec3(0.299, 0.587, 0.114));
+	paint *= mix(1.0, 0.6 + broad * 1.6, paint_detail);
+	paint *= 1.0 + top_lift * max(wn.y, 0.0);
+	rock = mix(rock, paint, painted);
+	vec3 albedo = mix(rock, mix(crust_color.rgb, low_color.rgb * 0.6, painted), lava);
 	ALBEDO = mix(albedo, c, hot) * tint.rgb;
 	ROUGHNESS = max(texture(rough_tex, UV).g, rough_floor);
 	SPECULAR = specular_amount;
@@ -70,5 +108,12 @@ void fragment() {
 	vec3 glow = c * hot * crack_gain + c * (lava - hot) * ember_gain;
 	float h = clamp((heat_floor - wpos.y) / heat_depth, 0.0, 1.0);
 	glow += heat_color.rgb * h * h * heat_gain;
+	// The lava's light, rising: strongest low and on planes that face down.
+	float near = 1.0 - smoothstep(heat_floor, heat_floor + bounce_height, wpos.y);
+	glow += bounce_color.rgb * bounce_gain * near * (0.35 + 0.65 * max(-wn.y, 0.0)) * painted;
+	// Wide cracks: a blurred copy of the crack mask, glowing past the line.
+	vec3 cb = textureLod(albedo_tex, UV, halo_blur).rgb;
+	float hb = smoothstep(0.15, 0.35, cb.r - cb.b) * smoothstep(crack_from * 0.7, crack_to, cb.g);
+	glow += heat_color.rgb * hb * crack_halo * painted;
 	EMISSION = glow;
 }

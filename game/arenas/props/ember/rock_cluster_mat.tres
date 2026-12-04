@@ -2,17 +2,13 @@
 
 [ext_resource type="Shader" path="res://arenas/props/ember/painted_rock.gdshader" id="1_setga"]
 [ext_resource type="Texture2D" path="res://assets/3d/env/ember/shard_cluster_albedo.png" id="2_syfau"]
-[ext_resource type="Texture2D" path="res://assets/3d/env/ember/shard_cluster_normal.png" id="3_8tqjn"]
-[ext_resource type="Texture2D" path="res://assets/3d/env/ember/shard_cluster_rough.png" id="4_w86xj"]
 
 [resource]
 render_priority = 0
 shader = ExtResource("1_setga")
 shader_parameter/albedo_tex = ExtResource("2_syfau")
 shader_parameter/tint = null
-shader_parameter/normal_tex = ExtResource("3_8tqjn")
 shader_parameter/normal_depth = null
-shader_parameter/rough_tex = ExtResource("4_w86xj")
 shader_parameter/rough_floor = null
 shader_parameter/specular_amount = null
 shader_parameter/rock_saturation = null

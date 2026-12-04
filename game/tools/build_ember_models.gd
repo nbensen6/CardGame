@@ -56,6 +56,11 @@ func _initialize() -> void:
 ## (rock_*_mesh.res) and 2K albedo, normal and roughness maps here in SRC.
 ## Without an hd/ folder the old Meshy model in SRC is used.
 const TEX_SIZE := 2048
+## Off (2026-12-04): Meshy's smart-topology output came back torn (the boulders
+## and climb stone are mostly loose shards with more open edges than triangles;
+## tools/_mesh_holes.gd counts them), so the closed meshy-t2 models are used and
+## the painted shader sets the look. The hd/ files stay for a later fix.
+const USE_HD := false
 
 
 func _hd_dir(glb: String) -> String:
@@ -94,7 +99,7 @@ func _hd_maps(glb: String) -> bool:
 
 func _build(glb: String, spec: Array) -> void:
 	var path := SRC + glb + ".glb"
-	var hd := FileAccess.file_exists(_hd_dir(glb).path_join("model.glb"))
+	var hd := USE_HD and FileAccess.file_exists(_hd_dir(glb).path_join("model.glb"))
 	if hd and _hd_maps(glb):
 		print("WAIT %s: import the new maps (godot --import), then run again" % glb)
 		return
@@ -147,6 +152,11 @@ func _build(glb: String, spec: Array) -> void:
 		var tex_path := SRC + glb + String(pair[1]) + ".png"
 		if ResourceLoader.exists(tex_path) and mat_res.get_shader_parameter(pair[0]) == null:
 			mat_res.set_shader_parameter(pair[0], load(tex_path))
+			added = true
+	# Maps baked for another mesh's UVs would paint nonsense: dropped.
+	for pair in [["normal_tex", "_normal"], ["rough_tex", "_rough"]]:
+		if not ResourceLoader.exists(SRC + glb + String(pair[1]) + ".png") and mat_res.get_shader_parameter(pair[0]) != null:
+			mat_res.set_shader_parameter(pair[0], null)
 			added = true
 	if added:
 		ResourceSaver.save(mat_res, mat_path)

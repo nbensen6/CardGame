@@ -3,8 +3,8 @@
 [ext_resource type="Material" path="res://arenas/props/ember/rock_spire_mat.tres" id="1_ixjqy"]
 [ext_resource type="ArrayMesh" path="res://arenas/props/ember/rock_spire_mesh.res" id="2_jf7c8"]
 
-[node name="RockSpire" type="Node3D" unique_id=1240585781]
+[node name="RockSpire" type="Node3D" unique_id=641861330]
 
-[node name="Mesh" type="MeshInstance3D" parent="." unique_id=319414526]
+[node name="Mesh" type="MeshInstance3D" parent="." unique_id=859864333]
 material_override = ExtResource("1_ixjqy")
 mesh = ExtResource("2_jf7c8")
