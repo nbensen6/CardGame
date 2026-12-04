@@ -3,8 +3,8 @@
 [ext_resource type="Material" path="res://arenas/props/ember/rock_cliff_mat.tres" id="1_gmw5o"]
 [ext_resource type="ArrayMesh" path="res://arenas/props/ember/rock_cliff_mesh.res" id="2_ny8cs"]
 
-[node name="RockCliff" type="Node3D" unique_id=841114052]
+[node name="RockCliff" type="Node3D" unique_id=377667821]
 
-[node name="Mesh" type="MeshInstance3D" parent="." unique_id=1520456776]
+[node name="Mesh" type="MeshInstance3D" parent="." unique_id=986652134]
 material_override = ExtResource("1_gmw5o")
 mesh = ExtResource("2_ny8cs")

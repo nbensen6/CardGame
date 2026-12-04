@@ -124,6 +124,22 @@ the floor however high you drag the stone.
 To add more, drag `rock_spire.tscn`, `shard_tall.tscn` (or any other piece) from
 `arenas/props/ember/` onto `EmberSet` and **Ctrl+D** it.
 
+**Detailed versions** (2026-12-04): all five rocks were remade with Meshy's
+detailed settings (meshy-t2.5 smart topology, meshy-7 PBR textures at 4K).
+The big source files sit in `design/concepts/arena/meshy/<rock>/hd/` and are
+not in git (about 60 MB a rock); the builder bakes the mesh plus 2K albedo,
+normal and roughness maps into the game. Each `rock_*_mat.tres` gains
+**Normal Depth** (surface relief), **Rough Floor** and **Specular Amount**.
+
+**Heat haze and glowing embers** are pieces too, in `EmberSet`:
+
+| Piece | What it does | Tune it with |
+|---|---|---|
+| `HeatHaze` | a band of shimmering air over the lava, strongest at its foot | move or scale it; **Strength**, **Glow Gain** on its `Band` material |
+| `EmberGlow` | small flickering lights drifting up off the lava, lighting the rocks they pass | **Size** (the box they rise through), **Count**, **Energy**, **Reach** |
+
+Drag in more from `arenas/props/ember/heat_haze.tscn` / `ember_glow.tscn`.
+
 **Colours and glow** live in the materials next to them: `rock.tres` (shards,
 columns), `floor.tres`, `cliff.tres`, `cliff_far.tres`, `lava.tres`.
 Double-click one, then change **Vein Cover** (how much rock has cracks),
@@ -143,12 +159,33 @@ Add `-- apply=res://arenas/cinder_jackal.tscn` to also reset `EmberSet` to
 the generator's layout and dusk lighting. That throws away your moves
 inside `EmberSet`, so it's rarely what you want.
 
+## The beast: drawn or 3D
+
+Root node, **Beast** group: **Beast Model** picks the drawn jackal (the
+default) or the rigged 3D model (`cast/cinder_jackal_v2.glb`), so you can
+compare them. **Model Scale** sizes the 3D one (times BeastSpot's scale).
+The climb stones stay where they are either way.
+
 ## Lighting
 
 `Lighting` holds a copy of the fight's current light: a `WorldEnvironment`
 (sky, fog, ambient, colour grade) and three lights (`Sun`, `Fill`, `Rim`).
 Turn **Keep Built Lighting** off and these take over in the game. Change the
 light colours and angles, the fog and the sky in the Inspector.
+
+Since the PC build moved to Forward+ (2026-12-04) the `WorldEnvironment`
+also has **SSAO** (contact shadows in creases), **SSIL** (light bouncing off
+nearby surfaces) and **Volumetric Fog** (warm haze with depth, lit by the
+lava and ember lights). Each has an on/off box and an intensity.
+
+**One catch:** the drawn jackal's colours are corrected for this light's
+**Tonemap** (mode, exposure, white) and **Adjustments** (contrast,
+saturation). Change those and the drawing goes off-colour until you
+re-measure it (it takes a few seconds, and needs a window, not headless):
+
+    G:\Godot\Godot_v4.7.1-stable_win64_console.exe --path game --script res://tools/drawn_lut3d.gd -- e0=0.0 emax=2.0
+
+Fog, glow, SSAO, SSIL and the lights themselves don't need it.
 
 ## Refreshing the Ghost
 
