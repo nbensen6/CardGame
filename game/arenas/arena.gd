@@ -126,6 +126,10 @@ func _load_ghost() -> void:
 	# INTERNAL and unowned: shown in the viewport, never in the scene tree dock
 	# and never written into this scene when it is saved.
 	add_child(_ghost, false, Node.INTERNAL_MODE_BACK)
+	# Owned by nothing: Godot gives an unowned node no click target, so the
+	# floor, cliffs and lava can't be selected (a click on them used to select
+	# the whole Ghost, which highlighted everything).
+	_disown(_ghost)
 	# Pieces a marker places ride on that marker, so dragging the marker drags
 	# what you see, and clicking the piece selects the marker. `anchor` is where
 	# the marker stood when the ghost was baked.
@@ -137,11 +141,14 @@ func _load_ghost() -> void:
 			continue
 		var anchor: Transform3D = piece.get_meta("anchor")
 		var local := anchor.affine_inverse() * (piece as Node3D).transform
-		_disown(piece)
 		_ghost.remove_child(piece)
 		(piece as Node3D).transform = local
 		(piece as Node3D).visible = show_ghost
 		m.add_child(piece, false, Node.INTERNAL_MODE_BACK)
+		# Owned by the marker: a click on the piece walks up its owners to the
+		# first one the scene owns, which is the marker. The scene saves only
+		# what the root owns, so the piece is never written into it.
+		_own(piece, m)
 		_previews.append(piece)
 
 
@@ -150,6 +157,12 @@ func _disown(n: Node) -> void:
 	n.owner = null
 	for c in n.get_children(true):
 		_disown(c)
+
+
+func _own(n: Node, by: Node) -> void:
+	n.owner = by
+	for c in n.get_children(true):
+		_own(c, by)
 
 
 ## The environment this arena supplies when it owns the lighting, or null.
