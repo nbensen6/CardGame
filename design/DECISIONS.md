@@ -3,6 +3,21 @@
 Why things are the way they are. Code shows what changed, never why. Newest
 first. A decision here outranks any older instruction in a brief or a note.
 
+## 2026-12-04 — PC first, and graphics are allowed to need a PC
+
+Nick: "I would like to steer away from mobile for now and look to get a pc
+version first and focus on how we can get good graphics."
+
+- **The look is built for a PC graphics card.** CLAUDE.md §5's
+  "mobile-class performance budget" no longer holds, and the renderer no
+  longer has to be Compatibility (OpenGL). A mobile version, if it comes,
+  gets its own cheaper look later. It is not designed in now.
+- **The rest of §5 is unchanged** until Nick says otherwise: single-pointer
+  input, no hover-only information, scalable UI, `/core` isolation. They
+  cost little and keep a later port possible.
+- Which renderer and which effects are next: see the graphics discussion
+  of the same day (renderer switch first).
+
 ## 2026-12-03 — layout is Nick's, in the editor; concept art sets mood, not geometry
 
 Nick: "the workflow process before wasn't working. I'd like to have more
