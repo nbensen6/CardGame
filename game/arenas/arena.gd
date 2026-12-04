@@ -71,6 +71,14 @@ extends Node3D
 ## marker, and simply runs on down into the floor.
 @export var column_stretch := true
 
+@export_group("Beast")
+## Which jackal the fight shows: the drawing, or the rigged 3D model
+## (cast/<beast>_v2.glb), to compare them. Read when the fight starts.
+@export_enum("Drawn", "3D model") var beast_model := 0
+## The 3D model's size, times BeastSpot's scale. The drawing has its own
+## zoom; the climb stones and holds stay where they are either way.
+@export var model_scale := 2.6
+
 @export_group("Editor preview")
 ## Show the frozen fight while arranging. Never shown in the game.
 @export var show_ghost := true:

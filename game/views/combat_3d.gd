@@ -152,7 +152,10 @@ const SURFACE_FINISH := {
 	# A's dark brown plates (about 50,15,0 lit) and the cracks still out-shine it.
 	# Overnight pass 5: the saturation still stripped the blue (74,29,5, an
 	# orange-tan mass); a cooler tint and floor land near A's basalt (80,38,28).
-	"cinder_jackal": {"spec_strength": 0.0, "body_floor": Vector3(0.26, 0.24, 0.29), "tint": Color(0.66, 0.78, 0.95), "shadow_color": Color(0.85, 0.74, 0.80),
+	# Forward+ (2026-12-04): body_floor is a plain vec3, so it is linear light
+	# now; the old 0.26 grey (picked under Compatibility, which showed it about
+	# as sRGB) lifted the whole body to a flat salmon. Retuned by eye.
+	"cinder_jackal": {"spec_strength": 0.0, "body_floor": Vector3(0.12, 0.10, 0.13), "tint": Color(0.66, 0.78, 0.95), "shadow_color": Color(0.85, 0.74, 0.80),
 		"half_level": 0.72,
 		# Scene pass 2 (picture A): A's line is thick and glowing, not a hairline.
 		# 0.010 since the upright model (2026-10-04): at 0.018 its slimmer limbs
@@ -3467,6 +3470,11 @@ func _show_beast(beast_id: String, beast_name: String, weak_point: int) -> void:
 	var path := CAST + key + ".glb"
 	var variant: String = model_variant if model_variant != "" \
 		else ("" if classic else String(AI_ART.get(key, "")))
+	# The arena's Beast Model switch (arena.gd): the 3D model instead of the drawing.
+	var arena_3d := model_variant == "" and not classic and ARENA_3D_VARIANT.has(key) \
+		and int(_arena_setting(beast_id, "beast_model", 0)) == 1
+	if arena_3d:
+		variant = String(ARENA_3D_VARIANT[key])
 	_beast_toon = toon
 	var variant_path := beast_variant_path(key, variant)
 	if variant_path != "":
@@ -3546,6 +3554,13 @@ func _show_beast(beast_id: String, beast_name: String, weak_point: int) -> void:
 	_beast.position.z = _drawn_back_z()
 	_beast.position.y = _drawn_sink_y()
 	_beast.position.x = _beast_x()
+	if arena_3d and not _beast_drawn:
+		# Grown about its feet, like the drawing: the stones and holds stay put.
+		var spot := _beast_spot()
+		# _beast_scale, not the node's: _process rebuilds the scale from it.
+		_beast_scale *= float(_arena_setting(beast_id, "model_scale", 2.6)) \
+			* (_rig_xf(spot).basis.get_scale().x if spot != null else 1.0)
+		_beast.scale = Vector3.ONE * _beast_scale
 	if _beast_drawn and _beast.has_method("zoom_view") and not is_equal_approx(_beast_zoom(), 1.0):
 		# Bigger on screen without moving a hold, a stone or the camera: the
 		# drawing alone grows, about its own floor row so its feet stay in the
@@ -3609,14 +3624,36 @@ func _release_arena() -> void:
 
 ## Put this fight's arena scene in the rig, if it has one. Early in
 ## _show_beast: the markers in it decide where things are built.
-func _load_arena(beast_id: String) -> void:
-	_release_arena()
+func _arena_path(beast_id: String) -> String:
 	var path := ARENAS + beast_id + ".tscn"
 	# arena=res://... on the command line tries a draft arena without touching
 	# the real one (which may be open, unsaved, in the editor).
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("arena="):
 			path = a.substr(6)
+	return path
+
+
+## One setting off the arena's root, read from the file without building it:
+## the beast is chosen before the arena is loaded.
+func _arena_setting(beast_id: String, prop: String, default: Variant) -> Variant:
+	var path := _arena_path(beast_id)
+	if beast_id == "" or not ResourceLoader.exists(path):
+		return default
+	var state := (load(path) as PackedScene).get_state()
+	for i in state.get_node_property_count(0):
+		if state.get_node_property_name(0, i) == prop:
+			return state.get_node_property_value(0, i)
+	return default
+
+
+## The model the arena's "3D model" switch shows, per beast.
+const ARENA_3D_VARIANT := {"cinder_jackal": "_v2"}
+
+
+func _load_arena(beast_id: String) -> void:
+	_release_arena()
+	var path := _arena_path(beast_id)
 	if beast_id == "" or not ResourceLoader.exists(path):
 		return
 	var inst := (load(path) as PackedScene).instantiate()

@@ -163,6 +163,13 @@ void light() {
 	level = mix(level, 1.0, lit);
 	// Blend toward the shadow colour, rather than scaling toward black.
 	vec3 shade = mix(shadow_color.rgb, vec3(1.0), level);
+	// A point light's shadow side would get its full shadow colour however
+	// far away it is: fine for the sun, but under Forward+ every lava and
+	// ember light in range washed the model red (2026-12-04). Point and spot
+	// lights fade with their own falloff, and give no shadow tint.
+	if (!LIGHT_IS_DIRECTIONAL) {
+		shade = vec3(level) * ATTENUATION;
+	}
 	DIFFUSE_LIGHT += shade * LIGHT_COLOR / PI;
 
 	vec3 h = normalize(LIGHT + VIEW);
