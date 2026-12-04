@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://arenas/props/ember/rock_boulders_mat.tres" id="1_u7sk1"]
+[ext_resource type="ArrayMesh" path="res://arenas/props/ember/rock_boulders_mesh.res" id="2_4pl7y"]
+
+[node name="RockBoulders" type="Node3D" unique_id=1138473282]
+
+[node name="Mesh" type="MeshInstance3D" parent="." unique_id=1946722105]
+material_override = ExtResource("1_u7sk1")
+mesh = ExtResource("2_4pl7y")

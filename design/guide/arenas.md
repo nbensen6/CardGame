@@ -107,7 +107,21 @@ it like a prop.
 | `CliffsNear/Mid/Far` | stepped walls round the back, fading into the haze |
 | `ShardTall/Mid/Small_N`, `Rubble_N` | jagged rocks with glowing veins |
 
-To add more, drag `shard_tall.tscn` (or any other piece) from
+**The Meshy rocks** (2026-12-04) take over from the code-made rocks
+wherever they exist: `rock_spire`, `rock_cluster`, `rock_boulders`,
+`rock_cliff` (a ring of them round the back) and `rock_stone`, the climb
+stone. The models are in `assets/3d/env/ember/`. Their reference pictures
+and Meshy task records are in `design/concepts/arena/meshy/`.
+`tools/build_ember_models.gd` turns them into pieces. Their glow comes from
+`painted_rock.gdshader`: each `rock_*_mat.tres` has **Rock Brightness**,
+**Crack Gain** (crack glow) and **Ember Gain** (the dark crust's warmth).
+
+**Climb stones from Meshy:** with **Keep Built Stones** off (root node,
+*Climb stones*) the game's own stones hide and `rock_stone` stands on each
+marker, its slab top where the hunter lands. Its column stretches down to
+the floor however high you drag the stone.
+
+To add more, drag `rock_spire.tscn`, `shard_tall.tscn` (or any other piece) from
 `arenas/props/ember/` onto `EmberSet` and **Ctrl+D** it.
 
 **Colours and glow** live in the materials next to them: `rock.tres` (shards,

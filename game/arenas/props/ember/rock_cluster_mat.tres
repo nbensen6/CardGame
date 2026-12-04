@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://arenas/props/ember/painted_rock.gdshader" id="1_setga"]
+[ext_resource type="Texture2D" path="res://assets/3d/env/ember/shard_cluster_albedo.png" id="2_syfau"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_setga")
+shader_parameter/albedo_tex = ExtResource("2_syfau")
+shader_parameter/tint = null
+shader_parameter/crack_gain = null
+shader_parameter/crack_from = null
+shader_parameter/crack_to = null
+shader_parameter/heat_color = null
+shader_parameter/heat_floor = null
+shader_parameter/heat_depth = null
+shader_parameter/heat_gain = null

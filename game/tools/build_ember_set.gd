@@ -492,6 +492,15 @@ const LAYOUT := [
 ]
 
 
+## The Meshy piece that stands in for each code-built rock, and how much bigger.
+const SWAP := {
+	"shard_tall": ["rock_spire", 1.0],
+	"shard_mid": ["rock_cluster", 1.3],
+	"shard_small": ["rock_cluster", 0.7],
+	"rubble": ["rock_boulders", 1.0],
+}
+
+
 func _place(parent: Node, owner_: Node, piece: String, xf: Transform3D, name_: String) -> void:
 	var inst := (load(OUT + piece + ".tscn") as PackedScene).instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE) as Node3D
 	inst.name = name_
@@ -519,14 +528,33 @@ func _apply(src: String, dst: String) -> void:
 	set_.owner = a
 	_place(set_, a, "floor", Transform3D.IDENTITY, "Floor")
 	_place(set_, a, "lava", Transform3D.IDENTITY, "Lava")
-	_place(set_, a, "cliffs_near", Transform3D.IDENTITY, "CliffsNear")
+	var meshy := ResourceLoader.exists(OUT + "rock_spire.tscn")
+	if meshy:
+		# The Meshy cliff, a ring of them round the back, each turned to face in.
+		var n_cliff := 11
+		for i in n_cliff:
+			var th := deg_to_rad(-112.0 + 224.0 * (i + rng.randf_range(-0.15, 0.15)) / (n_cliff - 1))
+			var dir := Vector3(sin(th), 0.0, -cos(th))
+			var s := rng.randf_range(0.9, 1.25)
+			var b := Basis.looking_at(dir).rotated(Vector3.UP, rng.randf_range(-0.2, 0.2)).scaled(Vector3.ONE * s)
+			_place(set_, a, "rock_cliff", Transform3D(b, dir * 112.0), "Cliff_%d" % (i + 1))
+		a.set("keep_built_stones", false)
+		a.set("stone_column", load(OUT + "rock_stone.tscn"))
+		a.set("column_stretch", false)
+		a.set("column_top", 0.0)
+	else:
+		_place(set_, a, "cliffs_near", Transform3D.IDENTITY, "CliffsNear")
 	_place(set_, a, "cliffs_mid", Transform3D(Basis(Vector3.UP, 0.05), Vector3.ZERO), "CliffsMid")
 	_place(set_, a, "cliffs_far", Transform3D(Basis(Vector3.UP, -0.04), Vector3.ZERO), "CliffsFar")
 	var count := {}
 	for row in LAYOUT:
 		var piece: String = row[0]
+		var grow := 1.0
+		if meshy and SWAP.has(piece):
+			grow = float(SWAP[piece][1])
+			piece = SWAP[piece][0]
 		count[piece] = int(count.get(piece, 0)) + 1
-		var b := Basis(Vector3.UP, deg_to_rad(float(row[3]))).scaled(Vector3.ONE * float(row[4]))
+		var b := Basis(Vector3.UP, deg_to_rad(float(row[3]))).scaled(Vector3.ONE * float(row[4]) * grow)
 		_place(set_, a, piece, Transform3D(b, Vector3(float(row[1]), 0.0, float(row[2]))),
 			"%s_%d" % [piece.capitalize().replace(" ", ""), count[piece]])
 	_dusk(a)

@@ -2,5 +2,5 @@
 
 [ext_resource type="ArrayMesh" path="res://arenas/props/ember/cliffs_near_mesh.res" id="1_1xylv"]
 
-[node name="CliffsNear" type="MeshInstance3D" unique_id=1729193322]
+[node name="CliffsNear" type="MeshInstance3D" unique_id=182115135]
 mesh = ExtResource("1_1xylv")

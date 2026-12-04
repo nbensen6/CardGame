@@ -52,6 +52,9 @@ extends Node3D
 @export var keep_built_camera := true
 
 @export_group("Climb stones")
+## The code's own climb stones. Turn this off when Stone Column brings its own
+## slab (the hunters stand at each marker's height either way).
+@export var keep_built_stones := true
 ## A column under each climb stone, from just under its top down into the
 ## floor. It follows its stone's marker. Empty for no columns.
 @export var stone_column: PackedScene:
@@ -63,6 +66,10 @@ extends Node3D
 @export var column_top := 0.6
 ## Where columns end: the floor's height in this scene, a little under it.
 @export var column_floor := -0.8
+## Stretch the column down to the floor. Off for a model that is a whole
+## stone (slab and column in one): it is placed as it is, its top at the
+## marker, and simply runs on down into the floor.
+@export var column_stretch := true
 
 @export_group("Editor preview")
 ## Show the frozen fight while arranging. Never shown in the game.
@@ -148,12 +155,40 @@ func _fit_columns() -> void:
 		var col := pair[1] as Node3D
 		if not is_instance_valid(m) or not is_instance_valid(col):
 			continue
+		# Each stone turned its own way, the same way every time.
+		var turn := Basis(Vector3.UP, float(hash(String(m.get_parent().name) + String(m.name))) / 4294967295.0 * TAU)
 		var xf := _in_arena(m)
 		var s := maxf(xf.basis.get_scale().y, 0.01)
+		if not column_stretch:
+			col.visible = true
+			col.transform = Transform3D(turn, Vector3(0.0, -column_top, 0.0))
+			_reach_floor(col, (xf.origin.y - column_floor) / s - column_top)
+			continue
 		var h := xf.origin.y - column_top * s - column_floor
 		col.visible = h > 0.2
-		col.transform = Transform3D(Basis.from_scale(Vector3(1.0, maxf(h, 0.01) / s, 1.0)),
+		col.transform = Transform3D(turn * Basis.from_scale(Vector3(1.0, maxf(h, 0.01) / s, 1.0)),
 			Vector3(0.0, -column_top, 0.0))
+
+
+## A whole stone (slab and column) that is too short for its height: its
+## shader stretches the column below the slab, its own copy of the material
+## per stone. Needs the piece's "depth" and "split" meta (build_ember_models).
+func _reach_floor(col: Node3D, need: float) -> void:
+	if not col.has_meta("depth") or not col.has_meta("split"):
+		return
+	var body := col.get_node_or_null("Mesh") as MeshInstance3D
+	if body == null or not (body.material_override is ShaderMaterial):
+		return
+	if not col.has_meta("own_mat"):
+		body.material_override = body.material_override.duplicate()
+		col.set_meta("own_mat", true)
+	var depth := float(col.get_meta("depth"))
+	var split := float(col.get_meta("split"))
+	var stretch := maxf(1.0, (need + split) / maxf(depth + split, 0.01))
+	(body.material_override as ShaderMaterial).set_shader_parameter("stretch", stretch)
+	(body.material_override as ShaderMaterial).set_shader_parameter("split", split)
+	# The shader moves vertices the mesh's bounds don't know about.
+	body.extra_cull_margin = maxf(0.0, need - depth)
 
 
 ## `n`'s transform relative to this arena's root.

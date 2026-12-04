@@ -3727,6 +3727,7 @@ func _apply_arena() -> void:
 		_lava.visible = false
 	if not _keeps("keep_built_embers") and _ember_field != null:
 		_ember_field.visible = false
+	_hide_built_stones()
 	if not _keeps("keep_built_lighting"):
 		var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
 		var own := _arena.call("own_environment") as Environment
@@ -3742,6 +3743,17 @@ func _apply_arena() -> void:
 			var l := get_node_or_null(p) as Node3D
 			if l != null:
 				l.visible = false
+
+
+## An arena that brings its own climb stones (keep_built_stones off) hides the
+## code's. They are only drawings: a hunter stands at the marker's height either
+## way. Also called after the stones are rebuilt.
+func _hide_built_stones() -> void:
+	if _keeps("keep_built_stones"):
+		return
+	for st in _float_stones:
+		if is_instance_valid(st):
+			(st as Node3D).visible = false
 
 
 ## Whether the current arena keeps one code-built layer (true with no arena).
@@ -8679,6 +8691,7 @@ func _build_float_stones() -> void:
 				_float_side.append(side)
 				# Which rung this is, for bake_arena to name it and tie it to its marker.
 				(_float_stones[_float_stones.size() - 1] as Node).set_meta("stair", [side, k])
+		_hide_built_stones()
 		return
 	var ground_z: float = _ground_back()
 	var n := _rung_count()
