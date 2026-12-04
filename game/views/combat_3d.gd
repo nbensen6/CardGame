@@ -2636,7 +2636,7 @@ func _process(delta: float) -> void:
 		_beast.position.z = _drawn_back_z() - _beast_punch * 0.35 + lunge * _lunge_gap
 		# Toward the hunter it bites, not straight down the camera's line: seen
 		# from behind a hunter a lunge straight at the lens only grows.
-		_beast.position.x = maxf(lunge, 0.0) / BEAST_REACH * _lunge_x
+		_beast.position.x = _beast_x() + maxf(lunge, 0.0) / BEAST_REACH * _lunge_x
 		# Pitched about its feet: head back while it rears, head down and jaw
 		# at the hunters while it drives in.
 		_beast.rotation.x = beast_lunge_pitch(lunge)
@@ -2675,7 +2675,8 @@ func _process(delta: float) -> void:
 			randf_range(-amp, amp), randf_range(-amp, amp), randf_range(-amp, amp) * 0.4)
 	elif _cam.position != _cam_home:
 		_cam.position = _cam_home
-		_cam.look_at(_pivot, Vector3.UP)
+		if not _apply_shot():
+			_cam.look_at(_pivot, Vector3.UP)
 	if _flash != null:
 		_flash.light_energy = maxf(0.0, _flash.light_energy - delta * 9.0)
 	_tick_grip(delta)
@@ -3510,6 +3511,9 @@ func _show_beast(beast_id: String, beast_name: String, weak_point: int) -> void:
 	_arena_r = maxf(_beast_height * 0.85,
 		maxf(maxf(_beast_box.size.x, _beast_box.size.z) * 0.62,
 			_ground_back() / 0.86))
+	# The hand-made arena now, before anything is placed: its markers say where
+	# the stones, the hunters' starts and the beast stand (Nick, 2026-12-03).
+	_load_arena(beast_id)
 	_add_backdrop(key)
 	_read_climb_points()
 	# The hull BEFORE the stones: _build_float_stones' _top_hold() call reads
@@ -3541,11 +3545,12 @@ func _show_beast(beast_id: String, beast_name: String, weak_point: int) -> void:
 	# they stand and the arena sized: the drawing itself steps out into the lava.
 	_beast.position.z = _drawn_back_z()
 	_beast.position.y = _drawn_sink_y()
-	if _beast_drawn and _beast.has_method("zoom_view") and not is_equal_approx(DRAWN_LAVA_ZOOM, 1.0):
+	_beast.position.x = _beast_x()
+	if _beast_drawn and _beast.has_method("zoom_view") and not is_equal_approx(_beast_zoom(), 1.0):
 		# Bigger on screen without moving a hold, a stone or the camera: the
 		# drawing alone grows, about its own floor row so its feet stay in the
 		# lava (Nick, 2026-10-21: "Make the jackal bigger").
-		_beast.call("zoom_view", float((DRAWN_ZOOM.get(key, [1.0]) as Array)[0]) * DRAWN_LAVA_ZOOM,
+		_beast.call("zoom_view", float((DRAWN_ZOOM.get(key, [1.0]) as Array)[0]) * _beast_zoom(),
 			Vector2(float(_beast.get("mid_px")), float(_beast.get("floor_px"))))
 	var ground := get_node_or_null("Ground") as CSGCylinder3D
 	if ground != null:
@@ -3558,7 +3563,7 @@ func _show_beast(beast_id: String, beast_name: String, weak_point: int) -> void:
 	_add_embers(beast_id)
 	_light_for(beast_id)
 	_frame_beast()
-	_apply_arena(beast_id)
+	_apply_arena()
 
 
 # --- hand-made arenas ---------------------------------------------------------
@@ -3583,8 +3588,15 @@ const BUILT_LIGHTS := ["%Sun", "%Fill", "%Rim"]
 ## code-built world.
 func _release_arena() -> void:
 	if _arena != null:
+		# Out of the tree now, not at frame end: the next arena's markers are
+		# looked up by name straight after this.
+		if _arena.get_parent() != null:
+			_arena.get_parent().remove_child(_arena)
 		_arena.queue_free()
 		_arena = null
+	if _built_fov > 0.0:
+		_cam.fov = _built_fov
+		_built_fov = -1.0
 	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if we != null and _scene_env != null:
 		we.environment = _scene_env
@@ -3595,7 +3607,10 @@ func _release_arena() -> void:
 			l.visible = true
 
 
-func _apply_arena(beast_id: String) -> void:
+## Put this fight's arena scene in the rig, if it has one. Early in
+## _show_beast: the markers in it decide where things are built.
+func _load_arena(beast_id: String) -> void:
+	_release_arena()
 	var path := ARENAS + beast_id + ".tscn"
 	if beast_id == "" or not ResourceLoader.exists(path):
 		return
@@ -3607,6 +3622,87 @@ func _apply_arena(beast_id: String) -> void:
 		return
 	_arena = inst as Node3D
 	_rig.add_child(_arena)
+
+
+const BEAST_MARKER := "BeastSpot"
+## Slot 0 (the Frog, left) and slot 1 (the Goblin, right).
+const START_MARKERS := ["FrogStart", "GoblinStart"]
+
+
+## A marker in the arena scene, or null (no arena, or not placed yet).
+func _arena_marker(path: String) -> Node3D:
+	if _arena == null or not is_instance_valid(_arena):
+		return null
+	return _arena.get_node_or_null(path) as Node3D
+
+
+func _beast_spot() -> Node3D:
+	return _arena_marker(BEAST_MARKER)
+
+
+## A node's transform in the rig's space, which is where everything in the
+## fight is placed.
+func _rig_xf(n: Node3D) -> Transform3D:
+	return _rig.global_transform.affine_inverse() * n.global_transform
+
+
+## The camera shot Nick framed with the arena's GameView, if the arena owns the
+## camera (keep_built_camera off): GameView's offset from FrogStart, carried
+## along with whichever hunter the camera follows, mirrored for the Goblin.
+var _shot_anchor := Vector3.ZERO
+var _built_fov := -1.0
+
+
+func _shot() -> Dictionary:
+	if _arena == null or not is_instance_valid(_arena) or _keeps("keep_built_camera"):
+		return {}
+	var s = _arena.get("shot")
+	return s if s is Dictionary and not (s as Dictionary).is_empty() else {}
+
+
+## Ease the shot's anchor toward the followed hunter. Called from _aim_camera.
+func _follow_shot(delta: float, snap: bool) -> void:
+	if _shot().is_empty() or _hunters.is_empty():
+		return
+	var slot: int = lock_slot_for(_lock_slot, _hunters.size(), _me())
+	if slot < 0 or slot >= _hunters.size():
+		return
+	var want := _follow_pos(slot)
+	_shot_anchor = want if snap else _shot_anchor.lerp(want, 1.0 - exp(-delta * SHOT_EASE))
+const SHOT_EASE := 5.0
+
+
+## Put the camera on the hand-framed shot. Last thing _apply_orbit does, so
+## every path that aims the camera ends here. True if it took the camera.
+func _apply_shot() -> bool:
+	var s := _shot()
+	if s.is_empty() or _free_cam_engaged:
+		return false
+	var slot: int = lock_slot_for(_lock_slot, _hunters.size(), _me()) if not _hunters.is_empty() else 0
+	var off: Vector3 = s["offset"]
+	var b: Basis = s["basis"]
+	var h := float(s["h_offset"])
+	if slot == 1:
+		# The Goblin's shot is the Frog's seen in a mirror (x flipped).
+		var m := Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1))
+		off.x = -off.x
+		b = m * b * m
+		h = -h
+	if _shot_anchor == Vector3.ZERO and slot < _hunters.size():
+		_shot_anchor = _follow_pos(slot)   # first frame: no ease to start from
+	if _built_fov < 0.0:
+		_built_fov = _cam.fov
+	_cam_home = _shot_anchor + off
+	_cam.transform = Transform3D(b, _cam_home)
+	_cam.fov = float(s["fov"])
+	_cam.h_offset = h
+	_cam.v_offset = float(s["v_offset"])
+	return true
+
+
+func _apply_arena() -> void:
+	if _arena == null:
+		return
 	if not _keeps("keep_built_floor"):
 		var ground := get_node_or_null("Ground") as Node3D
 		if ground != null:
@@ -3667,18 +3763,35 @@ func bake_arena() -> String:
 	ghost.name = "Ghost"
 	# Readable names in the editor: most of these were made in code with none.
 	var label := {}
+	# Which arena marker places each piece, and where that marker is now (rig
+	# space): arena.gd hangs the piece on the marker in the editor.
+	var marks := _arena_marks()
+	var ties := {}
 	for i in _float_stones.size():
-		if _float_stones[i] is Node:
-			label[_float_stones[i]] = "Stone_%02d" % (i + 1)
+		var st = _float_stones[i]
+		if not (st is Node):
+			continue
+		label[st] = "Stone_%02d" % (i + 1)
+		if (st as Node).has_meta("stair"):
+			var sk: Array = (st as Node).get_meta("stair")
+			var mp := stone_marker_path(float(sk[0]), int(sk[1]))
+			label[st] = ("Frog" if float(sk[0]) < 0.0 else "Goblin") + "Stone_%d" % (int(sk[1]) + 1)
+			ties[st] = mp
 	for i in _rest_rocks.size():
 		if _rest_rocks[i] is Node:
-			label[_rest_rocks[i]] = "RestRock_%d" % (i + 1)
+			label[_rest_rocks[i]] = ["FrogRock", "GoblinRock"][mini(i, 1)] if i < 2 else "RestRock_%d" % (i + 1)
+			if i < 2:
+				ties[_rest_rocks[i]] = START_MARKERS[i]
 	for i in _hunters.size():
 		var h = (_hunters[i] as Dictionary).get("node") if _hunters[i] is Dictionary else null
 		if h is Node:
-			label[(h as Node).get_parent() if (h as Node).get_parent() != _rig else h] = "Hunter_%d" % (i + 1)
+			var hn: Node = (h as Node).get_parent() if (h as Node).get_parent() != _rig else h
+			label[hn] = ["FrogHunter", "GoblinHunter"][i] if i < 2 else "Hunter_%d" % (i + 1)
+			if i < 2:
+				ties[hn] = START_MARKERS[i]
 	if _beast != null:
 		label[_beast] = "Beast"
+		ties[_beast] = BEAST_MARKER
 	if _env != null:
 		label[_env] = "Environment"
 	var spare := 0
@@ -3691,6 +3804,9 @@ func bake_arena() -> String:
 		elif String(c.name).begins_with("_") or String(c.name).begins_with("@"):
 			spare += 1
 			d.name = "Piece_%d" % spare
+		if ties.has(c) and marks.has(ties[c]):
+			d.set_meta("marker", ties[c])
+			d.set_meta("anchor", marks[ties[c]])
 		ghost.add_child(d)
 	for extra in [get_node_or_null("Ground"), _backdrop]:
 		if extra is Node3D and (extra as Node3D).visible:
@@ -3717,7 +3833,22 @@ func bake_arena() -> String:
 	var report := "BAKE ghost -> %s" % ghost_path
 	var arena_path := ARENAS + id + ".tscn"
 	if ResourceLoader.exists(arena_path):
-		return report + "; arena kept as is: " + arena_path
+		# Never rebuilt: only markers it does not have yet are added, where the
+		# code puts those things today. Everything Nick placed stays.
+		var have := (load(arena_path) as PackedScene).instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
+		var added := _add_markers(have, marks)
+		if added == 0:
+			have.free()
+			return report + "; arena already has every marker: " + arena_path
+		have.scene_file_path = ""
+		var hps := PackedScene.new()
+		err = hps.pack(have)
+		if err == OK:
+			err = ResourceSaver.save(hps, arena_path)
+		have.free()
+		if err != OK:
+			return report + "; FAILED adding markers to %s (error %d)" % [arena_path, err]
+		return report + "; added %d markers to %s" % [added, arena_path]
 	var arena := Node3D.new()
 	arena.name = "Arena_" + id
 	arena.set_script(ARENA_SCRIPT)
@@ -3755,6 +3886,7 @@ func bake_arena() -> String:
 	for n in [props, lighting, view]:
 		_bake_own(n, arena)
 		n.owner = arena
+	_add_markers(arena, marks)
 	var aps := PackedScene.new()
 	err = aps.pack(arena)
 	if err == OK:
@@ -3765,6 +3897,80 @@ func bake_arena() -> String:
 	return report + "; arena -> " + arena_path
 
 
+## Every marker an arena can have, and where it stands now in the rig's space:
+## the arena's own marker if it has one, else where the code puts that thing.
+func _arena_marks() -> Dictionary:
+	var marks := {}
+	var defaults := {}
+	if _beast != null:
+		defaults[BEAST_MARKER] = Vector3(_beast_x(), _drawn_sink_y(), _drawn_back_z())
+	for i in mini(_hunters.size(), 2):
+		defaults[START_MARKERS[i]] = (_hunters[i] as Dictionary).get("home", Vector3.ZERO)
+	if _beast != null and _staircase():
+		for side in [-1.0, 1.0]:
+			for k in range(_climb_points.size()):
+				defaults[stone_marker_path(side, k)] = _stair_slab(k, side)[0]
+	for p in defaults:
+		var m := _arena_marker(p)
+		marks[p] = _rig_xf(m) if m != null else Transform3D(Basis.IDENTITY, defaults[p] as Vector3)
+	return marks
+
+
+## Add to an arena scene (not in the tree) each marker in `marks` it lacks,
+## and move a top-level GameView under FrogStart, keeping where it looks from.
+## Returns how many things changed.
+func _add_markers(root: Node3D, marks: Dictionary) -> int:
+	var changed := 0
+	for p in marks:
+		if root.has_node(NodePath(p)):
+			continue
+		var parent: Node = root
+		var parts := String(p).split("/")
+		for i in parts.size() - 1:
+			var step := parent.get_node_or_null(NodePath(parts[i]))
+			if step == null:
+				step = Node3D.new()
+				step.name = parts[i]
+				parent.add_child(step)
+				step.owner = root
+			parent = step
+		var m := Marker3D.new()
+		m.name = parts[parts.size() - 1]
+		m.gizmo_extents = 0.6
+		m.transform = (root.transform * _xf_under(parent, root)).affine_inverse() * (marks[p] as Transform3D)
+		parent.add_child(m)
+		m.owner = root
+		changed += 1
+	var view := root.get_node_or_null("GameView") as Node3D
+	var start := root.get_node_or_null(START_MARKERS[0]) as Node3D
+	if view != null and start != null:
+		var keep := view.transform
+		view.owner = null
+		root.remove_child(view)
+		view.transform = start.transform.affine_inverse() * keep
+		start.add_child(view)
+		view.owner = root
+		changed += 1
+	return changed
+
+
+## `n`'s transform relative to `root`, for nodes outside the tree.
+static func _xf_under(n: Node, root: Node) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var at := n
+	while at != null and at != root:
+		if at is Node3D:
+			xf = (at as Node3D).transform * xf
+		at = at.get_parent()
+	return xf
+
+
+## A still of what a live viewport texture shows this frame, or null.
+func _frozen(t: Texture2D) -> Texture2D:
+	var img := t.get_image() if t != null else null
+	return ImageTexture.create_from_image(img) if img != null else null
+
+
 ## Make every node under `n` part of `root`'s saved scene: owned by it, with
 ## no script (a frozen copy, nothing runs in the editor) and no link back to
 ## the .glb it came from, so what the code changed after loading is kept.
@@ -3772,14 +3978,30 @@ func _bake_own(n: Node, root: Node) -> void:
 	for c in n.get_children():
 		if root.name == "Ghost":
 			c.set_script(null)
-			# A live render target (an HP bar drawn by a SubViewport) has
-			# nothing to draw from in a frozen copy: Godot errors on load.
+			# A live render target has nothing to draw from in a frozen copy
+			# (Godot errors on load). The drawn jackal IS one: drawn_rig.gd
+			# renders it into a SubViewport shown on its Body billboard. So
+			# each is swapped for a still of what it shows right now.
 			if c is Sprite3D and (c as Sprite3D).texture is ViewportTexture:
-				(c as Sprite3D).texture = null
+				(c as Sprite3D).texture = _frozen((c as Sprite3D).texture)
 			if c is GeometryInstance3D:
-				var m := (c as GeometryInstance3D).material_override as BaseMaterial3D
-				if m != null and m.albedo_texture is ViewportTexture:
-					m.albedo_texture = null
+				var gi := c as GeometryInstance3D
+				var mo := gi.material_override
+				if mo is ShaderMaterial and (mo as ShaderMaterial).shader != null:
+					var sm := mo as ShaderMaterial
+					var copy: ShaderMaterial = null
+					for u in sm.shader.get_shader_uniform_list():
+						var v = sm.get_shader_parameter(u["name"])
+						if v is ViewportTexture:
+							if copy == null:
+								# The live fight shares this material: never edit it.
+								copy = sm.duplicate() as ShaderMaterial
+								gi.material_override = copy
+							copy.set_shader_parameter(u["name"], _frozen(v))
+				elif mo is BaseMaterial3D and (mo as BaseMaterial3D).albedo_texture is ViewportTexture:
+					var bm := (mo as BaseMaterial3D).duplicate() as BaseMaterial3D
+					bm.albedo_texture = _frozen(bm.albedo_texture)
+					gi.material_override = bm
 		c.scene_file_path = ""
 		c.owner = root
 		_bake_own(c, root)
@@ -5660,6 +5882,7 @@ func _aim_camera(delta: float, snap: bool) -> void:
 			# beast's axis, used to swing the whole shot in one frame.
 			_yaw = want_yaw if snap else ease_yaw(_yaw, want_yaw, delta)
 			_yaw_target = _yaw
+	_follow_shot(delta, snap)
 	_apply_orbit()
 
 
@@ -5702,6 +5925,9 @@ func _yaw_point() -> Vector3:
 		# (Nick, 2026-10-21: "make sure that the camera is facing the jackal
 		# in the fight at all points in the fight").
 		c.z += _drawn_back_z()
+	elif _beast_spot() != null:
+		c.z += _drawn_back_z()
+	c.x += _beast_x()
 	return c
 
 
@@ -6206,7 +6432,7 @@ const BEAST_FACE_AT := 0.8
 func _face_point() -> Vector3:
 	var top := _beast_box.end.y
 	if _beast_drawn:
-		top = _beast_box.position.y + _beast_box.size.y * DRAWN_LAVA_ZOOM
+		top = _beast_box.position.y + _beast_box.size.y * _beast_zoom()
 	var c := _yaw_point()
 	return Vector3(c.x, _beast.position.y + lerpf(_beast_box.position.y, top, BEAST_FACE_AT), c.z)
 
@@ -6254,6 +6480,8 @@ func _apply_orbit() -> void:
 	# carries the camera with it, so the ground stays exactly where it was. Fades
 	# out as you climb, where the hunter should simply be centred.
 	_cam.v_offset = -lift
+	# An arena that owns the camera overrides all of the above (keep_built_camera off).
+	_apply_shot()
 
 
 ## Drag anywhere the HUD didn't already claim. Cards and buttons are Controls, so
@@ -7098,6 +7326,9 @@ const DRAWN_LAVA_ZOOM := 3.2
 
 
 func _drawn_back_z() -> float:
+	var spot := _beast_spot()
+	if spot != null:
+		return _rig_xf(spot).origin.z
 	if not _beast_drawn:
 		return 0.0
 	var ring := lava_ring(String(BEAST_BIOME.get(_beast_id, "crag")))
@@ -7107,9 +7338,25 @@ func _drawn_back_z() -> float:
 
 
 func _drawn_sink_y() -> float:
+	var spot := _beast_spot()
+	if spot != null:
+		return _rig_xf(spot).origin.y
 	if not _beast_drawn or lava_ring(String(BEAST_BIOME.get(_beast_id, "crag"))) == Vector2.ZERO:
 		return 0.0
 	return -DRAWN_LAVA_SINK * _beast_height
+
+
+## Sideways from where the code puts the beast: the arena's BeastSpot, or 0.
+func _beast_x() -> float:
+	var spot := _beast_spot()
+	return _rig_xf(spot).origin.x if spot != null else 0.0
+
+
+## How much the drawing grows past its height fit: DRAWN_LAVA_ZOOM, times the
+## BeastSpot marker's scale when the arena has one (Nick scales it in the editor).
+func _beast_zoom() -> float:
+	var spot := _beast_spot()
+	return DRAWN_LAVA_ZOOM * (_rig_xf(spot).basis.get_scale().x if spot != null else 1.0)
 
 
 ## How much of the frame's height a beast `beast_h` tall draws at its front
@@ -7707,6 +7954,10 @@ func _place_hunters(s: Dictionary) -> void:
 				pos = rest_pos_for(route_pos_cleared(_top_hold(rs), back, 0,
 					_rung_count(), route_sweep_for(rs)), pos.z, rest_rock_lift(biome),
 					rest_aside_for(rs, _one_line()))
+			# Placed by hand in the arena scene (FrogStart / GoblinStart).
+			var start := _arena_marker(START_MARKERS[mini(i, 1)])
+			if start != null:
+				pos = _rig_xf(start).origin
 			if pos.y > 0.0:
 				_put_rest_rock(i, pos)
 		elif not _climb_points.is_empty():
@@ -8376,7 +8627,19 @@ func _stair_slab(k: int, side: float) -> Array:
 	if k == 0 and spec.has("first_nudge"):
 		var nudge: Vector2 = spec["first_nudge"]
 		at += Vector3(nudge.x * (1.0 if side < 0.0 else -1.0), nudge.y, 0.0) * HUNTER_HEIGHT
-	return [at, stair_radius(w, _beast_box.size.y, s)]
+	var r := stair_radius(w, _beast_box.size.y, s)
+	# Dragged by hand in the arena scene: the marker wins, and its scale sizes
+	# the stone. The hunter's foot reads this same call, so it follows.
+	var m := _arena_marker(stone_marker_path(side, k))
+	if m != null:
+		var xf := _rig_xf(m)
+		return [xf.origin, r * xf.basis.get_scale().x]
+	return [at, r]
+
+
+## Where rung `k` of line `side` is placed by hand in an arena scene.
+static func stone_marker_path(side: float, k: int) -> String:
+	return "%s/Stone_%d" % ["FrogPath" if side < 0.0 else "GoblinPath", k + 1]
 
 
 func _build_float_stones() -> void:
@@ -8409,6 +8672,8 @@ func _build_float_stones() -> void:
 					continue
 				_add_float_stone(sl[0] as Vector3, k, _climb_points.size(), float(sl[1]), side)
 				_float_side.append(side)
+				# Which rung this is, for bake_arena to name it and tie it to its marker.
+				(_float_stones[_float_stones.size() - 1] as Node).set_meta("stair", [side, k])
 		return
 	var ground_z: float = _ground_back()
 	var n := _rung_count()

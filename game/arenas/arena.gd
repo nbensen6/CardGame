@@ -10,17 +10,27 @@ extends Node3D
 ## `Props` stands exactly where you dragged it.
 ##
 ## Children this script knows about (all optional):
-##   Props     - your own pieces. Drag models in here and move them freely.
-##   Lighting  - a WorldEnvironment and lights. Used only when
-##               keep_built_lighting is off; otherwise removed at runtime.
-##   GameView  - a camera where the game's camera starts. Select it and tick
-##               Preview to see the shot. Editor only.
+##   Props        - your own pieces. Drag models in here and move them freely.
+##   Lighting     - a WorldEnvironment and lights. Used only when
+##                  keep_built_lighting is off; otherwise removed at runtime.
+##   BeastSpot    - where the beast stands. Its scale grows or shrinks the
+##                  drawing.
+##   FrogStart    - where the Frog (player 1, left) starts. GoblinStart, the
+##   GoblinStart    Goblin (player 2, right).
+##   FrogPath     - Stone_1 .. Stone_N, the Frog's climb stones, bottom to top.
+##   GoblinPath     Each marker's scale sizes its stone. The hunter lands on it.
+##   GameView     - (under FrogStart) the camera shot. Select it and tick
+##                  Preview. Used in the game when keep_built_camera is off,
+##                  riding along with the hunter the camera follows (mirrored
+##                  for the Goblin).
+## A marker you delete goes back to where the code puts it.
 ##
-## In the editor it also shows a Ghost: a frozen copy of the real fight (beast,
-## stones, hunters, floor, cliffs, and GameCamera where the game's camera
-## stands), loaded from <beast>_ghost.scn. The Ghost is never saved into this
-## scene and never shown in the game. Make or refresh it with
-## tools\bake_arena.cmd <beast_id>, then reopen this scene.
+## In the editor each marker shows the real piece it places (the jackal, a
+## stone, a hunter on its rock), so clicking the piece selects the marker. The
+## rest of the fight shows as a Ghost (floor, cliffs, lava). Both come from
+## <beast>_ghost.scn and are never saved into this scene or shown in the game.
+## Make or refresh them with tools\bake_arena.cmd <beast_id>, then reopen this
+## scene.
 ##
 ## Coordinates are the fight's own world space: the beast stands near the
 ## origin and the hunters start on +Z, looking toward -Z.
@@ -37,6 +47,9 @@ extends Node3D
 ## The code's sun, fill and rim lights, fog and sky. Turn this off to use this
 ## scene's own Lighting node instead.
 @export var keep_built_lighting := true
+## The code's orbiting follow camera. Turn this off to use GameView's framing
+## instead (it follows the hunter at the same offset).
+@export var keep_built_camera := true
 
 @export_group("Editor preview")
 ## Show the frozen fight while arranging. Never shown in the game.
@@ -45,22 +58,52 @@ extends Node3D
 		show_ghost = v
 		if _ghost != null:
 			_ghost.visible = v
+		for p in _previews:
+			if is_instance_valid(p):
+				(p as Node3D).visible = v
 
 var _ghost: Node3D = null
+var _previews: Array = []
+
+## Filled in the game from GameView: offset (from FrogStart), basis, fov,
+## h_offset, v_offset. Empty if there is no GameView.
+var shot: Dictionary = {}
 
 
 func _ready() -> void:
 	if Engine.is_editor_hint():
 		_load_ghost()
 		return
-	# Editor-only: the game has its own camera.
-	var view := get_node_or_null("GameView")
+	# Editor-only camera: read the shot from it, then it goes (the game has its own).
+	var view := find_child("GameView", true, false) as Camera3D
 	if view != null:
+		var xf := _in_arena(view)
+		var start := get_node_or_null("FrogStart") as Node3D
+		var from := _in_arena(start).origin if start != null else Vector3.ZERO
+		shot = {
+			"offset": xf.origin - from,
+			"basis": xf.basis.orthonormalized(),
+			"fov": view.fov,
+			"h_offset": view.h_offset,
+			"v_offset": view.v_offset,
+		}
+		view.get_parent().remove_child(view)
 		view.free()
 	if keep_built_lighting:
 		var lighting := get_node_or_null("Lighting")
 		if lighting != null:
 			lighting.free()
+
+
+## `n`'s transform relative to this arena's root.
+func _in_arena(n: Node3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var at: Node = n
+	while at != null and at != self:
+		if at is Node3D:
+			xf = (at as Node3D).transform * xf
+		at = at.get_parent()
+	return xf
 
 
 ## The beast this arena belongs to: its file name (cinder_jackal.tscn).
@@ -83,6 +126,30 @@ func _load_ghost() -> void:
 	# INTERNAL and unowned: shown in the viewport, never in the scene tree dock
 	# and never written into this scene when it is saved.
 	add_child(_ghost, false, Node.INTERNAL_MODE_BACK)
+	# Pieces a marker places ride on that marker, so dragging the marker drags
+	# what you see, and clicking the piece selects the marker. `anchor` is where
+	# the marker stood when the ghost was baked.
+	for piece in _ghost.get_children():
+		if not (piece is Node3D) or not piece.has_meta("marker"):
+			continue
+		var m := get_node_or_null(NodePath(String(piece.get_meta("marker")))) as Node3D
+		if m == null:
+			continue
+		var anchor: Transform3D = piece.get_meta("anchor")
+		var local := anchor.affine_inverse() * (piece as Node3D).transform
+		_disown(piece)
+		_ghost.remove_child(piece)
+		(piece as Node3D).transform = local
+		(piece as Node3D).visible = show_ghost
+		m.add_child(piece, false, Node.INTERNAL_MODE_BACK)
+		_previews.append(piece)
+
+
+## Owned by no scene, so nothing under `n` is ever saved into this one.
+func _disown(n: Node) -> void:
+	n.owner = null
+	for c in n.get_children(true):
+		_disown(c)
 
 
 ## The environment this arena supplies when it owns the lighting, or null.

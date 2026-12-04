@@ -17,16 +17,47 @@ your arena on top.
 
 You'll see the whole fight, frozen: the jackal, the climb stones, both
 hunters on their rocks, the floor, lava and cliffs. That frozen copy is the
-**Ghost**. It's there only so you can see what you're arranging around. You
-can't select it, it's never saved into your scene, and the game never
-shows it.
+**Ghost**. The floor, cliffs and lava in it are only there so you can see
+what you're arranging around: you can't select them, they're never saved
+into your scene, and the game never shows them.
 
-**See it the way the game does:** select **`GameView`** in the Scene dock
-and tick **Preview** at the top of the 3D view. GameView sits where the
-fight's camera starts, so you're looking at the opening shot. Untick
-Preview to fly around freely again (hold right-click + WASD). GameView is
-for the editor only; moving it doesn't move the game's camera yet (that's
-slice 3).
+**See it the way the game does:** select **`GameView`** (under `FrogStart`)
+in the Scene dock and tick **Preview** at the top of the 3D view. You're
+looking at the opening shot. Untick Preview to fly around freely again
+(hold right-click + WASD).
+
+## Moving the jackal, the stones and the hunters
+
+Click the piece you want in the 3D view, then drag it with the move tool
+(**W**). Clicking the jackal, a stone or a hunter selects its **marker**,
+and the piece moves with it. What you drag is what the game uses:
+
+| Marker | What it places | Scale (**R**) does |
+|---|---|---|
+| `BeastSpot` | where the jackal stands | grows or shrinks the jackal |
+| `FrogStart` | where the Frog (player 1) starts, on its rock | nothing |
+| `GoblinStart` | where the Goblin (player 2) starts | nothing |
+| `FrogPath/Stone_1 … 6` | the Frog's climb stones, bottom to top | sizes the stone |
+| `GoblinPath/Stone_1 … 6` | the Goblin's | sizes the stone |
+
+The hunters hop onto their own stones wherever you put them, so keep each
+path climbable: bottom stone near the start, top stone up by the jackal.
+
+**Ctrl+S** saves, then play the fight to see it. Delete a marker and that
+thing goes back to where the code puts it.
+
+## The camera
+
+`GameView` is the camera shot. Turn **Keep Built Camera** off (root node)
+and the game uses your framing instead of the code's orbiting camera:
+
+- Move or rotate `GameView` with Preview on until the shot looks right.
+  Change **Fov** in the Inspector to zoom.
+- It is a child of `FrogStart`, so the shot is "this far from the hunter".
+  In the game it rides along with whichever hunter the camera follows,
+  including up the climb, and is mirrored for the Goblin.
+- Dragging with the mouse in the game (the dev free camera) still
+  overrides it while you hold it.
 
 ## The switches
 
@@ -39,6 +70,7 @@ Click the root node (`Arena_cinder_jackal`). The Inspector shows:
 | **Keep Built Lava** | no lava ring and no heat haze |
 | **Keep Built Embers** | no rising embers |
 | **Keep Built Lighting** | the code's sun, fog and sky are off, and this scene's `Lighting` node is used instead |
+| **Keep Built Camera** | the code's orbiting camera is off, and `GameView`'s shot is used instead |
 | **Show Ghost** | hides the frozen fight while you work (editor only) |
 
 Everything starts **on**, so the arena changes nothing until you flip
@@ -70,16 +102,15 @@ bigger beast), run this and then reopen the scene:
     tools\bake_arena.cmd                 (the Cinder Jackal)
     tools\bake_arena.cmd bog_leech       (any other beast)
 
-The same command creates a brand-new arena for a beast that has none. It
-never overwrites an arena that already exists, so your work is safe. The
-Ghost files (`*_ghost.scn`) are not in git; bake to get them.
+The same command creates a brand-new arena for a beast that has none. For
+an arena that exists it only adds markers that are missing (where the code
+puts those things today). It never moves or removes anything you placed,
+so your work is safe. The Ghost files (`*_ghost.scn`) are not in git; bake
+to get them.
 
-## Not editable yet (next slices — see design/ROADMAP.md, Phase 1)
+## Not editable yet
 
-- **The climb stones**: where they are and how many. Still placed by code
-  around the beast.
-- **Where the jackal stands.**
-- **Camera shots**: rest, climb and strike framing.
-
-Moving one of these today means a code change. Each will get a marker you
-drag in this same scene.
+- **How many stones**: the count comes from the beast's climb (six). You
+  can move and size each one, not add a seventh.
+- **Separate climb and strike shots**: one GameView shot is used for the
+  whole fight.

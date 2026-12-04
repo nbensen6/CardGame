@@ -40,16 +40,18 @@ leaves **how the fight plays** in code.
      code-built layer, a `Props` node, its own `Lighting`, and an editor-only
      Ghost of the real fight. `tools\bake_arena.cmd` makes it. How to use it:
      [[guide/arenas]].
-   - [ ] Slice 2: the climb stones and the beast's spot as markers.
-   - [ ] Slice 3: camera shots (item 3 below).
-2. **Placement markers.** Inside the arena: `BeastSpot`, `Stone_1…Stone_N`
-   (the climb route), `HunterStart_A/B`. Drag a marker and the game uses it.
-   Anything without a marker falls back to today's formula, so nothing
-   breaks halfway through.
-3. **Camera shots you frame yourself.** `Shot_Rest`, `Shot_Climb`,
-   `Shot_Strike` are Camera3D nodes in the arena. You frame each one in the
-   editor's camera preview, and the game blends between them. This replaces
-   the dozens of camera constants.
+   - [x] **Slice 2 (2026-12-03):** markers. `BeastSpot` (scale = size),
+     `FrogStart` / `GoblinStart`, `FrogPath` / `GoblinPath` with
+     `Stone_1…6` (scale = stone size). Each carries its real piece in the
+     editor. The bake adds missing ones and never moves Nick's.
+   - [x] **Slice 3 (2026-12-03):** one camera shot. `GameView` under
+     `FrogStart`, used when **Keep Built Camera** is off; it rides with the
+     followed hunter and is mirrored for the Goblin.
+2. ~~**Placement markers.**~~ Done in slice 2. Missing marker = today's
+   formula.
+3. **Camera shots you frame yourself.** One shot done (slice 3). Still to
+   do: separate `Shot_Climb` and `Shot_Strike` that the game blends
+   between, if one shot turns out not to be enough.
 4. **Beast and hunters as scenes.** `jackal.tscn`, `frog.tscn`,
    `goblin.tscn`, each with its scale, offset and effects (embers, glow)
    editable there.
