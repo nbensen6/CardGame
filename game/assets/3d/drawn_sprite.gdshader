@@ -82,6 +82,10 @@ uniform float crack_orange = 0.0;
 uniform float hot_glow = 0.0;
 uniform float hot_glow_px = 3.5;
 uniform vec3 crack_core = vec3(1.0, 0.82, 0.30);
+// A hit (combat_3d._hit_flash): the drawing is unshaded, so the strike's flash
+// light never reaches it. This washes it toward hit_color for a beat; 0 = off.
+uniform float hit_flash : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 hit_color = vec3(1.0, 0.93, 0.8);
 
 float hotness(vec4 c) {
 	if (c.a < 0.9) return 0.0;
@@ -332,6 +336,9 @@ void fragment() {
 			float a = t.a + g;
 			t.rgb = (t.rgb * t.a + halo_color * g) / max(a, 0.0001);
 			t.a = a;
+		}
+		if (hit_flash > 0.0) {
+			t.rgb = mix(t.rgb, hit_color, hit_flash * 0.65 * step(0.5, t.a));
 		}
 		ALBEDO = emit3(t.rgb);
 		ALPHA = t.a;

@@ -10748,9 +10748,66 @@ func _strike(weak_point: bool) -> void:
 	_shake = maxf(_shake, 0.85 if weak_point else 0.3)
 	_flash.position = _sigil.position if weak_point else _beast_box.get_center()
 	_flash.light_energy = 7.0 if weak_point else 2.5
+	_hit_flash(1.0 if weak_point else 0.55)
+	_hit_sparks(_flash.global_position, weak_point)
 	if weak_point:
 		_dust.position = _sigil.position
 		_dust.restart()
+
+
+## The drawn beast is unshaded, so the strike's light never shows on it: wash
+## its drawing toward white for a beat (drawn_sprite.gdshader hit_flash).
+func _hit_flash(strength: float) -> void:
+	if _beast == null:
+		return
+	var mats: Array[ShaderMaterial] = []
+	var stack: Array[Node] = [_beast]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		var gi := n as GeometryInstance3D
+		if gi != null and gi.material_override is ShaderMaterial \
+				and (gi.material_override as ShaderMaterial).shader == DRAWN_SPRITE:
+			mats.append(gi.material_override as ShaderMaterial)
+	for m in mats:
+		var tw := create_tween()
+		tw.tween_method(func(v: float) -> void: m.set_shader_parameter("hit_flash", v),
+			strength, 0.0, HIT_FLASH_SECS).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+
+
+const HIT_FLASH_SECS := 0.28
+
+
+## A burst of sparks where the hit lands, bigger on the weak point. Each burst
+## frees itself once its sparks are gone.
+func _hit_sparks(at: Vector3, weak_point: bool) -> void:
+	if _rig == null:
+		return
+	var size := maxf(_beast_box.size.y, 1.0) * (0.012 if weak_point else 0.008)
+	var burst := _ember_particles(size)
+	burst.name = "HitSparks"
+	burst.one_shot = true
+	burst.explosiveness = 0.95
+	burst.amount = 90 if weak_point else 40
+	burst.lifetime = 0.9
+	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	burst.emission_sphere_radius = size * 2.0
+	burst.direction = Vector3(0, 0.4, 1)
+	burst.spread = 75.0
+	var speed := maxf(_beast_box.size.y, 1.0) * 0.35
+	burst.initial_velocity_min = speed * 0.4
+	burst.initial_velocity_max = speed
+	burst.gravity = Vector3(0, -speed * 1.2, 0)
+	burst.damping_min = speed * 0.3
+	burst.damping_max = speed * 0.6
+	# In front of the drawing, unlike the ambient embers behind it.
+	(burst.mesh.surface_get_material(0) as BaseMaterial3D).render_priority = 1
+	_rig.add_child(burst)
+	# Pulled toward the lens so the drawing's plane never hides them.
+	var cam_at := _cam.global_position
+	burst.global_position = at + (cam_at - at).normalized() * minf(at.distance_to(cam_at) * 0.25, maxf(_beast_box.size.z, 2.0))
+	burst.emitting = true
+	burst.finished.connect(burst.queue_free)
 
 
 ## The killing blow, played out before the router cuts to the reward screen.

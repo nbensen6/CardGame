@@ -11,6 +11,8 @@
 [ext_resource type="PackedScene" path="res://arenas/props/ember/rock_cluster.tscn" id="8_qpasn"]
 [ext_resource type="PackedScene" path="res://arenas/props/ember/rock_spire.tscn" id="9_lshk1"]
 [ext_resource type="PackedScene" path="res://arenas/props/ember/rock_boulders.tscn" id="10_lrgfb"]
+[ext_resource type="PackedScene" path="res://arenas/props/ember/heat_haze.tscn" id="11_haze"]
+[ext_resource type="PackedScene" path="res://arenas/props/ember/ember_glow.tscn" id="12_glow"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_27omr"]
 shader = ExtResource("2_q4gfk")
@@ -89,6 +91,12 @@ column_stretch = false
 [node name="Floor" parent="Props/EmberSet" unique_id=1174682509 instance=ExtResource("3_12p35")]
 
 [node name="Lava" parent="Props/EmberSet" unique_id=748115781 instance=ExtResource("4_6s4qr")]
+
+[node name="HeatHaze" parent="Props/EmberSet" instance=ExtResource("11_haze")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35, -6)
+
+[node name="EmberGlow" parent="Props/EmberSet" instance=ExtResource("12_glow")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, -22)
 
 [node name="Cliff_1" parent="Props/EmberSet" unique_id=1297557045 instance=ExtResource("5_h28qt")]
 transform = Transform3D(-0.44530484, 0, 0.8904509, 0, 0.99558985, 0, -0.8904509, 0, -0.44530484, -102.86544, 0, 44.302383)
