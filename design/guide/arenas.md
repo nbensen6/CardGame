@@ -46,6 +46,13 @@ path climbable: bottom stone near the start, top stone up by the jackal.
 **Ctrl+S** saves, then play the fight to see it. Delete a marker and that
 thing goes back to where the code puts it.
 
+The pieces on the markers are previews, not part of your scene. Copying a
+marker copies only the cross, and a seventh `Stone_7` marker does nothing
+(each path has six climbing stones). For extra stones to look at, drag
+`arenas/props/stone.tscn` from FileSystem onto **Props**, then copy it
+with **Ctrl+D** as often as you like. Those are real objects: they show in
+the game, but hunters don't hop on them.
+
 ## The camera
 
 `GameView` is the camera shot. Turn **Keep Built Camera** off (root node)
