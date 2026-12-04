@@ -47,7 +47,6 @@ theme/custom="res://ui/theme.tres"
 
 [rendering]
 
-renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="gl_compatibility"
 anti_aliasing/quality/msaa_2d=2
 anti_aliasing/quality/msaa_3d=2

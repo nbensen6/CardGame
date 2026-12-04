@@ -1,4 +1,4 @@
-﻿shader_type spatial;
+shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 // The Meshy rocks in the Cinder Jackal's set (assets/3d/env/ember/). Meshy

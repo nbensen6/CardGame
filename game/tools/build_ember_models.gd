@@ -1,4 +1,4 @@
-﻿extends SceneTree
+extends SceneTree
 ## Turns the Meshy rocks in res://assets/3d/env/ember/*.glb into pieces for the
 ## Cinder Jackal's set: res://arenas/props/ember/rock_*.tscn.
 ##

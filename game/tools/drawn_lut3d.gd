@@ -1,4 +1,4 @@
-﻿extends SceneTree
+extends SceneTree
 ## Measures what the fight's light does to a drawn beast's colours and writes
 ## the table that undoes it: assets/3d/drawn_sprite_lut3d.tres.
 ##
