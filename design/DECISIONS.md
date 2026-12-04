@@ -3,6 +3,21 @@
 Why things are the way they are. Code shows what changed, never why. Newest
 first. A decision here outranks any older instruction in a brief or a note.
 
+## 2026-12-03 — layout is Nick's, in the editor; concept art sets mood, not geometry
+
+Nick: "the workflow process before wasn't working. I'd like to have more
+manual input."
+
+- **Where things stand is decided by Nick dragging them in Godot**, not by
+  an agent tuning constants. Each fight gets an arena scene
+  (`game/arenas/<beast>.tscn`, [[guide/arenas]]). An agent never hard-codes
+  a position Nick could place.
+- **Concept art informs the parts list and the mood.** It is never a
+  picture to match 1:1 (the lesson in [[LOOK-DEBT]]). Concepts are always
+  16:9. Arena direction: `design/concepts/arena/arena-05-combined.png`.
+- **The demo is the Cinder Jackal fight, solo.** Online co-op comes after.
+  See [[ROADMAP]].
+
 ## 2026-10-21 — the drawn beast stands in the lava; the stones stay where the climb is
 
 Nick: "pushed farther back into the lava ... the stones don't have to be right

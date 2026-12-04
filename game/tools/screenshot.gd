@@ -111,6 +111,9 @@ var _press_key := ""
 ## for it by clicking "Test this now" on the ticket, 2026-09-28). Values may
 ## use '+' for a space (console=climb+5) so the args survive a URL.
 var _play := false
+## bake_arena — once the fight is on screen, write its hand-editable arena
+## scene and Ghost (combat_3d.bake_arena). Run through tools\bake_arena.cmd.
+var _bake := false
 
 
 ## Take the shot without stealing the screen.
@@ -158,6 +161,8 @@ func _initialize() -> void:
 		_stay_out_of_the_way()
 	for raw in OS.get_cmdline_user_args():
 		var a: String = raw.replace("+", " ") if _play else raw
+		if a == "bake_arena":
+			_bake = true
 		if a == "foil":
 			CardView.force_foil = true
 		if a == "borderless":
@@ -902,6 +907,8 @@ func _capture() -> void:
 	for _i in 15:  # let the scene lay out and draw
 		await process_frame
 	await _await_camera(current_scene)
+	if _bake and current_scene != null and current_scene.has_method("bake_arena"):
+		print(current_scene.call("bake_arena"))
 	if _wide and current_scene != null and current_scene.has_method("_take_manual_control"):
 		current_scene.call("_take_manual_control")
 		current_scene.set("_dist", float(current_scene.get("_dist")) * 2.6)

@@ -3454,6 +3454,9 @@ func _show_beast(beast_id: String, beast_name: String, weak_point: int) -> void:
 	if not beast_changed(beast_id, _beast_boss_id, is_instance_valid(_beast)):
 		return
 	_beast_boss_id = beast_id
+	# Before anything below touches the light or the world: a hand-made arena
+	# may be lending its own Environment, and _light_for must not write into it.
+	_release_arena()
 	var key := _model_key(beast_id, beast_name)
 	var want := BEAST_BASE_HEIGHT + BEAST_HEIGHT_PER_CLIMB * float(weak_point)
 	_beast_id = key
@@ -3555,6 +3558,231 @@ func _show_beast(beast_id: String, beast_name: String, weak_point: int) -> void:
 	_add_embers(beast_id)
 	_light_for(beast_id)
 	_frame_beast()
+	_apply_arena(beast_id)
+
+
+# --- hand-made arenas ---------------------------------------------------------
+#
+# Nick, 2026-12-03: "I'd like to have more manual input." Everything above is
+# built from code and formulas, so nothing in it can be dragged in the editor.
+# An arena scene (game/arenas/<beast_id>.tscn, script arenas/arena.gd) sits on
+# top: its switches keep or drop each code-built layer, and whatever is under
+# its Props node stands exactly where it was placed. See design/guide/arenas.md.
+
+const ARENAS := "res://arenas/"
+## Preloaded rather than named by class_name, so a fresh checkout runs before
+## the editor has ever rebuilt its global class cache.
+const ARENA_SCRIPT := preload("res://arenas/arena.gd")
+var _arena: Node3D = null
+## The scene's own Environment, kept while an arena lends its own.
+var _scene_env: Environment = null
+const BUILT_LIGHTS := ["%Sun", "%Fill", "%Rim"]
+
+
+## Undo whatever the last arena changed, so the next beast starts from the
+## code-built world.
+func _release_arena() -> void:
+	if _arena != null:
+		_arena.queue_free()
+		_arena = null
+	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if we != null and _scene_env != null:
+		we.environment = _scene_env
+	_scene_env = null
+	for p in BUILT_LIGHTS:
+		var l := get_node_or_null(p) as Node3D
+		if l != null:
+			l.visible = true
+
+
+func _apply_arena(beast_id: String) -> void:
+	var path := ARENAS + beast_id + ".tscn"
+	if beast_id == "" or not ResourceLoader.exists(path):
+		return
+	var inst := (load(path) as PackedScene).instantiate()
+	if not (inst is Node3D) or inst.get_script() != ARENA_SCRIPT:
+		push_warning("%s is not an arena scene (needs arenas/arena.gd on its root)" % path)
+		if inst != null:
+			inst.free()
+		return
+	_arena = inst as Node3D
+	_rig.add_child(_arena)
+	if not _keeps("keep_built_floor"):
+		var ground := get_node_or_null("Ground") as Node3D
+		if ground != null:
+			ground.visible = false
+		_hide_env_part("Floor")
+		if _floor_art != null:
+			_floor_art.visible = false
+	if not _keeps("keep_built_walls"):
+		_hide_env_part("Wall")
+		if _flank != null:
+			_flank.visible = false
+		if _backdrop != null:
+			_backdrop.visible = false
+	if not _keeps("keep_built_floor") and not _keeps("keep_built_walls") and _env != null:
+		_env.visible = false
+	if not _keeps("keep_built_lava") and _lava != null:
+		_lava.visible = false
+	if not _keeps("keep_built_embers") and _ember_field != null:
+		_ember_field.visible = false
+	if not _keeps("keep_built_lighting"):
+		var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
+		var own := _arena.call("own_environment") as Environment
+		if we != null and own != null:
+			_scene_env = we.environment
+			we.environment = own
+			# One WorldEnvironment per scene: the arena's handed over its
+			# Environment, so its node goes.
+			var awe := _arena.find_child("WorldEnvironment", true, false)
+			if awe != null:
+				awe.free()
+		for p in BUILT_LIGHTS:
+			var l := get_node_or_null(p) as Node3D
+			if l != null:
+				l.visible = false
+
+
+## Whether the current arena keeps one code-built layer (true with no arena).
+func _keeps(layer: String) -> bool:
+	return _arena == null or bool(_arena.get(layer))
+
+
+func _hide_env_part(part: String) -> void:
+	var n := _env.find_child(part, true, false) if _env != null else null
+	if n is Node3D:
+		(n as Node3D).visible = false
+
+
+## Write this fight's arena scene for hand-editing. Always (re)writes the
+## Ghost, a frozen copy of everything the code built (beast, stones, hunters,
+## floor, cliffs, lava, the game camera where it stands now). Writes the arena
+## scene itself only if it does not exist yet, so a re-bake never touches
+## what Nick placed. Run through tools\bake_arena.cmd. Returns a report line.
+func bake_arena() -> String:
+	var id := _beast_boss_id
+	if id == "":
+		return "BAKE n/a: no beast on screen"
+	var ghost := Node3D.new()
+	ghost.name = "Ghost"
+	# Readable names in the editor: most of these were made in code with none.
+	var label := {}
+	for i in _float_stones.size():
+		if _float_stones[i] is Node:
+			label[_float_stones[i]] = "Stone_%02d" % (i + 1)
+	for i in _rest_rocks.size():
+		if _rest_rocks[i] is Node:
+			label[_rest_rocks[i]] = "RestRock_%d" % (i + 1)
+	for i in _hunters.size():
+		var h = (_hunters[i] as Dictionary).get("node") if _hunters[i] is Dictionary else null
+		if h is Node:
+			label[(h as Node).get_parent() if (h as Node).get_parent() != _rig else h] = "Hunter_%d" % (i + 1)
+	if _beast != null:
+		label[_beast] = "Beast"
+	if _env != null:
+		label[_env] = "Environment"
+	var spare := 0
+	for c in _rig.get_children():
+		if c == _arena:
+			continue
+		var d := c.duplicate()
+		if label.has(c):
+			d.name = label[c]
+		elif String(c.name).begins_with("_") or String(c.name).begins_with("@"):
+			spare += 1
+			d.name = "Piece_%d" % spare
+		ghost.add_child(d)
+	for extra in [get_node_or_null("Ground"), _backdrop]:
+		if extra is Node3D and (extra as Node3D).visible:
+			var d := (extra as Node3D).duplicate() as Node3D
+			d.transform = (extra as Node3D).global_transform
+			ghost.add_child(d)
+	var cam := Camera3D.new()
+	cam.name = "GameCamera"
+	cam.transform = _cam.global_transform
+	cam.fov = _cam.fov
+	cam.v_offset = _cam.v_offset
+	cam.h_offset = _cam.h_offset
+	ghost.add_child(cam)
+	_bake_own(ghost, ghost)
+	var ghost_path := ARENAS + id + "_ghost.scn"
+	var ps := PackedScene.new()
+	var err := ps.pack(ghost)
+	if err == OK:
+		# Compressed binary: the runtime-cut textures are ~37 MB as text.
+		err = ResourceSaver.save(ps, ghost_path, ResourceSaver.FLAG_COMPRESS)
+	ghost.free()
+	if err != OK:
+		return "BAKE FAILED writing %s (error %d)" % [ghost_path, err]
+	var report := "BAKE ghost -> %s" % ghost_path
+	var arena_path := ARENAS + id + ".tscn"
+	if ResourceLoader.exists(arena_path):
+		return report + "; arena kept as is: " + arena_path
+	var arena := Node3D.new()
+	arena.name = "Arena_" + id
+	arena.set_script(ARENA_SCRIPT)
+	var props := Node3D.new()
+	props.name = "Props"
+	arena.add_child(props)
+	# Today's light, so turning keep_built_lighting off starts from the look the
+	# game already has rather than from black.
+	var lighting := Node3D.new()
+	lighting.name = "Lighting"
+	arena.add_child(lighting)
+	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if we != null and we.environment != null:
+		var awe := WorldEnvironment.new()
+		awe.name = "WorldEnvironment"
+		awe.environment = we.environment.duplicate(true)
+		lighting.add_child(awe)
+	for p in BUILT_LIGHTS:
+		var l := get_node_or_null(p) as Node3D
+		if l != null:
+			var d := l.duplicate() as Node3D
+			d.unique_name_in_owner = false
+			lighting.add_child(d)
+	# Where the game's camera stands at the start, as a camera Nick can select
+	# and Preview through in the editor. arena.gd removes it in the game.
+	var view := Camera3D.new()
+	view.name = "GameView"
+	view.transform = _cam.global_transform
+	view.fov = _cam.fov
+	view.v_offset = _cam.v_offset
+	view.h_offset = _cam.h_offset
+	arena.add_child(view)
+	# The Ghost is not put in here: arena.gd loads it in the editor by name, so
+	# the arena never depends on a generated file that git does not carry.
+	for n in [props, lighting, view]:
+		_bake_own(n, arena)
+		n.owner = arena
+	var aps := PackedScene.new()
+	err = aps.pack(arena)
+	if err == OK:
+		err = ResourceSaver.save(aps, arena_path)
+	arena.free()
+	if err != OK:
+		return report + "; FAILED writing %s (error %d)" % [arena_path, err]
+	return report + "; arena -> " + arena_path
+
+
+## Make every node under `n` part of `root`'s saved scene: owned by it, with
+## no script (a frozen copy, nothing runs in the editor) and no link back to
+## the .glb it came from, so what the code changed after loading is kept.
+func _bake_own(n: Node, root: Node) -> void:
+	for c in n.get_children():
+		if root.name == "Ghost":
+			c.set_script(null)
+			# A live render target (an HP bar drawn by a SubViewport) has
+			# nothing to draw from in a frozen copy: Godot errors on load.
+			if c is Sprite3D and (c as Sprite3D).texture is ViewportTexture:
+				(c as Sprite3D).texture = null
+			if c is GeometryInstance3D:
+				var m := (c as GeometryInstance3D).material_override as BaseMaterial3D
+				if m != null and m.albedo_texture is ViewportTexture:
+					m.albedo_texture = null
+		c.scene_file_path = ""
+		c.owner = root
+		_bake_own(c, root)
 
 
 ## The ground this particular beast is fought on.
