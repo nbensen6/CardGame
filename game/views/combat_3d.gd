@@ -187,8 +187,8 @@ const SURFACE_FINISH := {
 	# "strip_wisps" cuts the still smoke ribbons out of the mesh, and "smoke"
 	# puts real drifting smoke on those bones instead (beast_smoke).
 	"cinder_jackal_v3": {"painted": true, "strip_wisps": true,
-		"smoke": [{"bone": "headfront", "at": Vector3.ZERO, "size": 0.24, "rate": 20},
-			{"bone": "RightHand", "at": Vector3(-12.0, 0.0, 0.0), "size": 0.4, "rate": 24, "embers": true}],
+		"smoke": [{"bone": "headfront", "at": Vector3.ZERO, "size": 0.3, "rate": 10, "alpha": 0.7},
+			{"bone": "RightHand", "at": Vector3(-12.0, 0.0, 0.0), "size": 0.75, "rate": 16, "embers": true}],
 		"spec_strength": 0.0, "body_floor": Vector3(0.22, 0.17, 0.16),
 		"tint": Color(1.0, 0.95, 0.92), "shadow_color": Color(0.80, 0.72, 0.78), "half_level": 0.75,
 		"outline_color": Color(1.0, 0.55, 0.18), "outline_width": 0.006, "outline_energy": 1.2,
@@ -238,10 +238,13 @@ const BEAST_CLIPS := {
 	# off the jackal to meshy"). One Meshy file carries all six of its clips;
 	# Charged_Ground_Slam and Chest_Pound_Taunt are in it for later.
 	"cinder_jackal_v3": {
-		"idle": {"from": "cinder_jackal_v3.glb", "clip": "Idle", "face_front": ["Hips", "Spine02", "Spine01", "Spine"]},
-		"attack": {"from": "cinder_jackal_v3.glb", "clip": "Punch_Combo", "hit": 0.65, "lunge": 0.3},
-		"hit": {"from": "cinder_jackal_v3.glb", "clip": "Hit_Reaction"},
-		"death": {"from": "cinder_jackal_v3.glb", "clip": "dying_backwards"},
+		# "slow" stretches a clip in time (Nick, 2026-12-04: "its moving too
+		# fast"): Meshy's library moves at a person's pace, and a titan that
+		# fills the frame reads as weightless at it.
+		"idle": {"from": "cinder_jackal_v3.glb", "clip": "Idle", "face_front": ["Hips", "Spine02", "Spine01", "Spine"], "slow": 2.0},
+		"attack": {"from": "cinder_jackal_v3.glb", "clip": "Punch_Combo", "hit": 0.65, "lunge": 0.3, "slow": 1.35},
+		"hit": {"from": "cinder_jackal_v3.glb", "clip": "Hit_Reaction", "slow": 1.3},
+		"death": {"from": "cinder_jackal_v3.glb", "clip": "dying_backwards", "slow": 1.4},
 	},
 }
 ## Crossfade between grafted clips, seconds: Idle hangs the arms at the hips
@@ -271,6 +274,17 @@ static func face_front(a: Animation, bone: String) -> void:
 			a.track_set_key_value(t, k, Basis.from_euler(e).get_rotation_quaternion())
 
 
+## Stretches every key of `a` in time by `k` (2 plays it at half speed).
+static func slow_clip(a: Animation, k: float) -> void:
+	if is_equal_approx(k, 1.0) or k <= 0.0:
+		return
+	for t in a.get_track_count():
+		# Back to front, so a moved key never lands on one not yet moved.
+		for i in range(a.track_get_key_count(t) - 1, -1, -1):
+			a.track_set_key_time(t, i, a.track_get_key_time(t, i) * k)
+	a.length *= k
+
+
 ## The share of beast_lunge's body drive a BEAST_CLIPS entry asks for.
 static func beast_lunge_scale(table: Dictionary) -> float:
 	return float((table.get("attack", {}) as Dictionary).get("lunge", 1.0))
@@ -296,6 +310,7 @@ static func graft_beast_clips(anim: AnimationPlayer, table: Dictionary) -> float
 			a = a.duplicate()
 			for bone in spec.get("face_front", []):
 				face_front(a, String(bone))
+			slow_clip(a, float(spec.get("slow", 1.0)))
 			a.loop_mode = Animation.LOOP_LINEAR if clip_name == "idle" else Animation.LOOP_NONE
 			if lib.has_animation(clip_name):
 				lib.remove_animation(clip_name)
@@ -10940,7 +10955,7 @@ static func beast_smoke(beast: Node, spec: Dictionary) -> void:
 	var size := float(spec.get("size", 0.4))
 	var p := CPUParticles3D.new()
 	p.amount = int(spec.get("rate", 10)) * 2
-	p.lifetime = 1.5
+	p.lifetime = 2.6
 	p.local_coords = false
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = size * 0.25
@@ -10951,21 +10966,27 @@ static func beast_smoke(beast: Node, spec: Dictionary) -> void:
 	p.gravity = Vector3(0, size * 0.6, 0)
 	p.damping_min = size * 0.2
 	p.damping_max = size * 0.4
-	p.angular_velocity_min = -40.0
-	p.angular_velocity_max = 40.0
+	p.angular_velocity_min = -14.0
+	p.angular_velocity_max = 14.0
 	p.angle_min = 0.0
 	p.angle_max = 360.0
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.0
 	var grow := Curve.new()
-	grow.add_point(Vector2(0.0, 0.35))
-	grow.add_point(Vector2(1.0, 1.6))
+	grow.add_point(Vector2(0.0, 0.3))
+	grow.add_point(Vector2(0.4, 1.0))
+	grow.add_point(Vector2(1.0, 1.9))
 	p.scale_amount_curve = grow
+	# Lit orange by the fire it leaves, then cooling to a dark ash grey: dark
+	# smoke reads as smoke against the purple sky, where pale puffs read as
+	# cotton balls (Nick: "the smoke doesnt look great").
+	var al := float(spec.get("alpha", 1.0))
 	var fade := Gradient.new()
-	fade.set_color(0, Color(0.85, 0.78, 0.72, 0.0))
-	fade.set_color(1, Color(0.35, 0.32, 0.32, 0.0))
-	fade.add_point(0.15, Color(0.82, 0.74, 0.68, 0.3))
-	fade.add_point(0.6, Color(0.55, 0.5, 0.5, 0.16))
+	fade.set_color(0, Color(1.0, 0.55, 0.25, 0.0))
+	fade.set_color(1, Color(0.16, 0.14, 0.15, 0.0))
+	fade.add_point(0.12, Color(0.9, 0.52, 0.3, 0.7 * al))
+	fade.add_point(0.35, Color(0.48, 0.42, 0.41, 0.6 * al))
+	fade.add_point(0.75, Color(0.32, 0.29, 0.31, 0.32 * al))
 	p.color_ramp = fade
 	var q := QuadMesh.new()
 	q.size = Vector2(size, size)
@@ -10976,6 +10997,9 @@ static func beast_smoke(beast: Node, spec: Dictionary) -> void:
 	sm.vertex_color_use_as_albedo = true
 	sm.albedo_texture = _puff_texture()
 	sm.disable_fog = true
+	# Fades where it meets the body, so no puff cuts a hard line across the rock.
+	sm.proximity_fade_enabled = true
+	sm.proximity_fade_distance = 0.6
 	q.material = sm
 	p.mesh = q
 	holder.add_child(p)
@@ -10994,7 +11018,7 @@ static func beast_smoke(beast: Node, spec: Dictionary) -> void:
 			cp.emission_sphere_radius = base * 0.25
 			cp.initial_velocity_min = float(cp.get_meta("v0", 0.25)) * size
 			cp.initial_velocity_max = float(cp.get_meta("v1", 0.6)) * size
-			cp.gravity = Vector3(0, size * 0.5 * k, 0)
+			cp.gravity = Vector3(size * 0.08 * k, size * 0.35 * k, 0)
 			cp.preprocess = cp.lifetime
 			cp.restart()
 	p.set_meta("size_m", size)
@@ -11003,7 +11027,7 @@ static func beast_smoke(beast: Node, spec: Dictionary) -> void:
 	if bool(spec.get("embers", false)):
 		var e := p.duplicate() as CPUParticles3D
 		e.amount = 16
-		e.lifetime = 1.2
+		e.lifetime = 1.6
 		e.initial_velocity_min = size * 0.8
 		e.initial_velocity_max = size * 1.8
 		e.spread = 40.0
@@ -11022,27 +11046,37 @@ static func beast_smoke(beast: Node, spec: Dictionary) -> void:
 		eq.size = Vector2(size, size) * 0.08
 		var em := sm.duplicate() as StandardMaterial3D
 		em.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		em.proximity_fade_enabled = false
 		em.albedo_color = Color(2.0, 2.0, 2.0)
 		eq.material = em
 		e.mesh = eq
 		holder.add_child(e)
 
 
-## A soft round puff, made once.
+## A ragged wisp of smoke, made once: cloudy noise inside a soft round
+## falloff, so each puff (turned its own way) has a torn, billowing edge
+## instead of a clean disc.
 static var _puff: Texture2D = null
 static func _puff_texture() -> Texture2D:
 	if _puff == null:
-		var g := Gradient.new()
-		g.set_color(0, Color(1, 1, 1, 1))
-		g.set_color(1, Color(1, 1, 1, 0))
-		var t := GradientTexture2D.new()
-		t.gradient = g
-		t.fill = GradientTexture2D.FILL_RADIAL
-		t.fill_from = Vector2(0.5, 0.5)
-		t.fill_to = Vector2(1.0, 0.5)
-		t.width = 64
-		t.height = 64
-		_puff = t
+		var n := FastNoiseLite.new()
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		n.fractal_type = FastNoiseLite.FRACTAL_FBM
+		n.fractal_octaves = 4
+		n.frequency = 0.035
+		n.seed = 7
+		var sz := 128
+		var img := Image.create(sz, sz, true, Image.FORMAT_RGBA8)
+		for y in sz:
+			for x in sz:
+				var d := Vector2(x - sz * 0.5, y - sz * 0.5).length() / (sz * 0.5)
+				var v := n.get_noise_2d(x, y) * 0.5 + 0.5
+				var a := clampf((1.0 - d) * 1.6 - (1.0 - v) * 0.9, 0.0, 1.0)
+				a = a * a * (3.0 - 2.0 * a)
+				var lum := 0.75 + 0.25 * v
+				img.set_pixel(x, y, Color(lum, lum, lum, a))
+		img.generate_mipmaps()
+		_puff = ImageTexture.create_from_image(img)
 	return _puff
 
 

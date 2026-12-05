@@ -32,6 +32,9 @@ const PIECES := {
 	"boulders": ["rock_boulders", "height", 4.5, 0.4],
 	"cliff_section": ["rock_cliff", "width", 60.0, 2.0],
 	"climb_stone": ["rock_stone", "top", 5.6, 0.0],
+	# Design D, the crumbling ancient column (Nick, 2026-12-04: "I like D if lava
+	# drips from it"). Sized by its base ring, a little wider than the capstone.
+	"pillar_ancient": ["rock_pillar", "top", 4.8, 0.0],
 }
 
 

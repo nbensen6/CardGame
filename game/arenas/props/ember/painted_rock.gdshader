@@ -67,6 +67,13 @@ uniform float bounce_height = 6.0;
 uniform float crack_halo = 0.35;
 uniform float halo_blur = 4.0;
 
+// Lava running DOWN the painted seams (the crumbling pillar, 2026-12-04: Nick
+// wanted D "if lava drips from it"): bright pulses slide down the hot paint in
+// world y, so molten seams and drips read as flowing, not painted on. 0 is still.
+uniform float flow = 0.0;
+uniform float flow_speed = 1.6;
+uniform float flow_scale = 0.9;
+
 uniform float stretch = 1.0;
 uniform float split = -1.0;
 
@@ -106,6 +113,13 @@ void fragment() {
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = normal_depth;
 	vec3 glow = c * hot * crack_gain + c * (lava - hot) * ember_gain;
+	if (flow > 0.0) {
+		// Two slanted wave trains, offset by UV so neighbouring seams don't pulse together.
+		float y = wpos.y * flow_scale + TIME * flow_speed;
+		float w = sin(y * 2.3 + UV.x * 17.0) * 0.5 + 0.5;
+		w = w * (sin(y * 1.1 - UV.y * 11.0) * 0.5 + 0.5);
+		glow *= mix(1.0, 0.45 + 1.6 * smoothstep(0.25, 0.9, w), flow * lava);
+	}
 	float h = clamp((heat_floor - wpos.y) / heat_depth, 0.0, 1.0);
 	glow += heat_color.rgb * h * h * heat_gain;
 	// The lava's light, rising: strongest low and on planes that face down.

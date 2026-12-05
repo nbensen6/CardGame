@@ -1,0 +1,43 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://arenas/props/ember/painted_rock.gdshader" id="1_46vrh"]
+[ext_resource type="Texture2D" path="res://assets/3d/env/ember/pillar_ancient_albedo.png" id="2_bxye1"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_46vrh")
+shader_parameter/albedo_tex = ExtResource("2_bxye1")
+shader_parameter/tint = null
+shader_parameter/normal_depth = null
+shader_parameter/rough_floor = null
+shader_parameter/specular_amount = null
+shader_parameter/rock_saturation = null
+shader_parameter/rock_brightness = null
+shader_parameter/crack_gain = null
+shader_parameter/crack_from = null
+shader_parameter/crack_to = null
+shader_parameter/crust_color = null
+shader_parameter/ember_gain = null
+shader_parameter/flow = 1.0
+shader_parameter/heat_color = null
+shader_parameter/heat_floor = null
+shader_parameter/heat_depth = null
+shader_parameter/heat_gain = null
+shader_parameter/painted = null
+shader_parameter/low_color = null
+shader_parameter/high_color = null
+shader_parameter/gradient_from = null
+shader_parameter/gradient_to = null
+shader_parameter/paint_detail = null
+shader_parameter/facet = null
+shader_parameter/top_lift = null
+shader_parameter/bounce_color = null
+shader_parameter/bounce_gain = null
+shader_parameter/bounce_height = null
+shader_parameter/crack_halo = null
+shader_parameter/halo_blur = null
+shader_parameter/flow = null
+shader_parameter/flow_speed = null
+shader_parameter/flow_scale = null
+shader_parameter/stretch = null
+shader_parameter/split = null
