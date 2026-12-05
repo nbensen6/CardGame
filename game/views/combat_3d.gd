@@ -22,6 +22,7 @@ const CREATURE := preload("res://assets/3d/creature.gdshader")
 # that carry their own painted texture (AI image-to-3D, asset packs). Off unless
 # the harness asks — see screenshot.gd variant= / toon.
 const TOON := preload("res://assets/3d/toon.gdshader")
+const BEAST_PAINTED := preload("res://assets/3d/beast_painted.gdshader")
 const OUTLINE := preload("res://assets/3d/outline.gdshader")
 ## Black-glass arena floor for a biome that names `"floor": "obsidian"`.
 const OBSIDIAN := preload("res://assets/3d/obsidian.gdshader")
@@ -181,7 +182,14 @@ const SURFACE_FINISH := {
 	# Design C, the crowned titan (2026-12-04): Meshy paints it near-black basalt
 	# with orange seams, so it keeps its painted detail (low tex_soften), and a
 	# warmer, higher floor stops the volumetric fog turning it to a flat shadow.
-	"cinder_jackal_v3": {"spec_strength": 0.0, "body_floor": Vector3(0.22, 0.17, 0.16),
+	# Then (Nick: "i cant really see it"): "painted" drops the toon shading for
+	# Meshy's own colours (beast_painted.gdshader, out of the haze),
+	# "strip_wisps" cuts the still smoke ribbons out of the mesh, and "smoke"
+	# puts real drifting smoke on those bones instead (beast_smoke).
+	"cinder_jackal_v3": {"painted": true, "strip_wisps": true,
+		"smoke": [{"bone": "headfront", "at": Vector3.ZERO, "size": 0.24, "rate": 20},
+			{"bone": "RightHand", "at": Vector3(-12.0, 0.0, 0.0), "size": 0.4, "rate": 24, "embers": true}],
+		"spec_strength": 0.0, "body_floor": Vector3(0.22, 0.17, 0.16),
 		"tint": Color(1.0, 0.95, 0.92), "shadow_color": Color(0.80, 0.72, 0.78), "half_level": 0.75,
 		"outline_color": Color(1.0, 0.55, 0.18), "outline_width": 0.006, "outline_energy": 1.2,
 		"tex_soften": 1.5, "facet": 0.6, "facet_shade": 0.6,
@@ -3517,7 +3525,13 @@ func _show_beast(beast_id: String, beast_name: String, weak_point: int) -> void:
 	if _beast_anim != null and _beast_anim.has_animation("idle"):
 		_beast_anim.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
 		_beast_anim.play("idle")
+	var bfin: Dictionary = SURFACE_FINISH.get(_beast_model_key, {})
+	if bool(bfin.get("strip_wisps", false)):
+		for mi in _beast.find_children("*", "MeshInstance3D", true, false):
+			strip_wisps(mi as MeshInstance3D)
 	_shade_model(_beast)
+	for s in bfin.get("smoke", []):
+		beast_smoke(_beast, s as Dictionary)
 	_rig_glow()
 	if _beast.has_method("shift_view"):   # a rigged drawing (views/drawn_rig.gd)
 		_beast.call("shift_view", DRAWN_SHIFT_PX.get(key, Vector2.ZERO))
@@ -7088,6 +7102,13 @@ func _shade_model(root: Node, is_ground := false, force_toon := false,
 			if had is StandardMaterial3D and (had as StandardMaterial3D).albedo_texture != null:
 				tex = (had as StandardMaterial3D).albedo_texture
 				break
+		var fin := surface_finish(beast_finish) if beast_here else {}
+		if bool(fin.get("painted", false)) and tex != null:
+			var pm := ShaderMaterial.new()
+			pm.shader = BEAST_PAINTED
+			pm.set_shader_parameter("albedo_tex", tex)
+			mi.material_override = pm
+			continue
 		if toon_here:
 			# AI_MOTION's uniforms are the beast's own shader-driven idle life
 			# (no rig yet); a HUNTER_AI_ART hunter is rigged from the start, so
@@ -9081,6 +9102,8 @@ func _slab_shadow_tex() -> Texture2D:
 		var g := Gradient.new()
 		g.set_color(0, Color(1, 1, 1, 1))
 		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.35, Color(1, 1, 1, 0.55))
+		g.add_point(0.7, Color(1, 1, 1, 0.12))
 		var t := GradientTexture2D.new()
 		t.gradient = g
 		t.fill = GradientTexture2D.FILL_RADIAL
@@ -10816,6 +10839,213 @@ func _strike(weak_point: bool) -> void:
 
 ## The drawn beast is unshaded, so the strike's light never shows on it: wash
 ## its drawing toward white for a beat (drawn_sprite.gdshader hit_flash).
+## Cuts a Meshy model's loose, pale pieces (its painted smoke ribbons) out of
+## its mesh, keeping the body and any orange pieces (flame). The ribbons are
+## rigid geometry: they ride the bones but never drift, which reads as odd.
+## Only the index list changes, so the skin and every vertex stay as they were.
+static func strip_wisps(mi: MeshInstance3D) -> void:
+	var m := mi.mesh
+	if m == null or m.get_surface_count() != 1:
+		return
+	var arr := m.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var mat := m.surface_get_material(0) as StandardMaterial3D
+	if idx.is_empty() or uv.is_empty() or mat == null or mat.albedo_texture == null:
+		return
+	var img := mat.albedo_texture.get_image()
+	if img.is_compressed():
+		img.decompress()
+	# Weld by position (UV seams split vertices), then join along triangles.
+	var key := {}
+	var wid := PackedInt32Array()
+	wid.resize(v.size())
+	for i in v.size():
+		var k := Vector3i((v[i] * 10000.0).round())
+		if not key.has(k):
+			key[k] = key.size()
+		wid[i] = key[k]
+	var up := PackedInt32Array()
+	up.resize(key.size())
+	for i in up.size():
+		up[i] = i
+	for t in range(0, idx.size(), 3):
+		var a := _uf_root(up, wid[idx[t]])
+		for e in [1, 2]:
+			var b := _uf_root(up, wid[idx[t + e]])
+			if a != b:
+				up[b] = a
+	var count := {}
+	var col := {}
+	for i in v.size():
+		var r := _uf_root(up, wid[i])
+		count[r] = int(count.get(r, 0)) + 1
+		var p := Vector2i(clampi(int(uv[i].x * img.get_width()), 0, img.get_width() - 1),
+			clampi(int(uv[i].y * img.get_height()), 0, img.get_height() - 1))
+		var px := img.get_pixelv(p)
+		col[r] = (col.get(r, Vector3.ZERO) as Vector3) + Vector3(px.r, px.g, px.b)
+	var body := -1
+	for r in count:
+		if body < 0 or int(count[r]) > int(count[body]):
+			body = r
+	var drop := {}
+	for r in count:
+		var mean: Vector3 = col[r] / float(count[r])
+		if r != body and mean.y > mean.x * 0.65:
+			drop[r] = true
+	if drop.is_empty():
+		return
+	var keep := PackedInt32Array()
+	for t in range(0, idx.size(), 3):
+		if not drop.has(_uf_root(up, wid[idx[t]])):
+			keep.append(idx[t])
+			keep.append(idx[t + 1])
+			keep.append(idx[t + 2])
+	arr[Mesh.ARRAY_INDEX] = keep
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {},
+		m.surface_get_format(0) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+	out.surface_set_material(0, mat)
+	mi.mesh = out
+
+
+static func _uf_root(up: PackedInt32Array, x: int) -> int:
+	while up[x] != x:
+		up[x] = up[up[x]]
+		x = up[x]
+	return x
+
+
+## Drifting smoke on one bone of a rigged beast: soft puffs that rise, swell
+## and fade, left behind in the world as the bone moves. `at` is in the bone's
+## own units (the Meshy rig is in centimetres), `size` in model metres.
+static func beast_smoke(beast: Node, spec: Dictionary) -> void:
+	var sk: Skeleton3D = null
+	for n in beast.find_children("*", "Skeleton3D", true, false):
+		sk = n
+		break
+	if sk == null or sk.find_bone(String(spec["bone"])) < 0:
+		return
+	var at := BoneAttachment3D.new()
+	at.bone_name = String(spec["bone"])
+	sk.add_child(at)
+	var holder := Node3D.new()
+	holder.position = spec.get("at", Vector3.ZERO)
+	at.add_child(holder)
+	# Undo the rig's centimetre scale so sizes read in model metres.
+	var arm := sk.get_parent() as Node3D
+	var unscale := 1.0 / maxf(arm.scale.x, 1e-4) if arm != null else 1.0
+	holder.scale = Vector3.ONE * unscale
+	var size := float(spec.get("size", 0.4))
+	var p := CPUParticles3D.new()
+	p.amount = int(spec.get("rate", 10)) * 2
+	p.lifetime = 1.5
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = size * 0.25
+	p.direction = Vector3.UP
+	p.spread = 25.0
+	p.initial_velocity_min = size * 0.4
+	p.initial_velocity_max = size * 0.9
+	p.gravity = Vector3(0, size * 0.6, 0)
+	p.damping_min = size * 0.2
+	p.damping_max = size * 0.4
+	p.angular_velocity_min = -40.0
+	p.angular_velocity_max = 40.0
+	p.angle_min = 0.0
+	p.angle_max = 360.0
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.0
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.35))
+	grow.add_point(Vector2(1.0, 1.6))
+	p.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.85, 0.78, 0.72, 0.0))
+	fade.set_color(1, Color(0.35, 0.32, 0.32, 0.0))
+	fade.add_point(0.15, Color(0.82, 0.74, 0.68, 0.3))
+	fade.add_point(0.6, Color(0.55, 0.5, 0.5, 0.16))
+	p.color_ramp = fade
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var sm := StandardMaterial3D.new()
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	sm.vertex_color_use_as_albedo = true
+	sm.albedo_texture = _puff_texture()
+	sm.disable_fog = true
+	q.material = sm
+	p.mesh = q
+	holder.add_child(p)
+	# Particles left in the world ignore the beast's scale, and the fight sets
+	# that scale after this runs, so size them in world units once it settles.
+	var fit := func() -> void:
+		if not is_instance_valid(holder) or not holder.is_inside_tree():
+			return
+		var k := holder.global_transform.basis.get_scale().x
+		for n in holder.get_children():
+			var cp := n as CPUParticles3D
+			var base: float = cp.get_meta("size_m", size)
+			(cp.mesh as QuadMesh).size = Vector2.ONE * base * k
+			# Spawn spot and launch speed go through the emitter's own (scaled)
+			# transform already; only the quad and the world-space lift need k.
+			cp.emission_sphere_radius = base * 0.25
+			cp.initial_velocity_min = float(cp.get_meta("v0", 0.25)) * size
+			cp.initial_velocity_max = float(cp.get_meta("v1", 0.6)) * size
+			cp.gravity = Vector3(0, size * 0.5 * k, 0)
+			cp.preprocess = cp.lifetime
+			cp.restart()
+	p.set_meta("size_m", size)
+	if holder.is_inside_tree():
+		holder.get_tree().create_timer(0.4).timeout.connect(fit)
+	if bool(spec.get("embers", false)):
+		var e := p.duplicate() as CPUParticles3D
+		e.amount = 16
+		e.lifetime = 1.2
+		e.initial_velocity_min = size * 0.8
+		e.initial_velocity_max = size * 1.8
+		e.spread = 40.0
+		var eg := Gradient.new()
+		eg.set_color(0, Color(1.0, 0.85, 0.4, 1.0))
+		eg.set_color(1, Color(1.0, 0.3, 0.05, 0.0))
+		e.color_ramp = eg
+		var shrink := Curve.new()
+		shrink.add_point(Vector2(0.0, 1.0))
+		shrink.add_point(Vector2(1.0, 0.2))
+		e.scale_amount_curve = shrink
+		e.set_meta("size_m", size * 0.08)
+		e.set_meta("v0", 0.8)
+		e.set_meta("v1", 1.8)
+		var eq := QuadMesh.new()
+		eq.size = Vector2(size, size) * 0.08
+		var em := sm.duplicate() as StandardMaterial3D
+		em.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		em.albedo_color = Color(2.0, 2.0, 2.0)
+		eq.material = em
+		e.mesh = eq
+		holder.add_child(e)
+
+
+## A soft round puff, made once.
+static var _puff: Texture2D = null
+static func _puff_texture() -> Texture2D:
+	if _puff == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 64
+		t.height = 64
+		_puff = t
+	return _puff
+
+
 func _hit_flash(strength: float) -> void:
 	if _beast == null:
 		return
@@ -10826,7 +11056,7 @@ func _hit_flash(strength: float) -> void:
 		stack.append_array(n.get_children())
 		var gi := n as GeometryInstance3D
 		if gi != null and gi.material_override is ShaderMaterial \
-				and (gi.material_override as ShaderMaterial).shader == DRAWN_SPRITE:
+				and (gi.material_override as ShaderMaterial).shader in [DRAWN_SPRITE, BEAST_PAINTED]:
 			mats.append(gi.material_override as ShaderMaterial)
 	for m in mats:
 		var tw := create_tween()
