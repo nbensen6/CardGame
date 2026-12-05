@@ -22184,6 +22184,20 @@ func _test_cost_gems_back_on_a_redesigned_border() -> void:
 	# Nick, 2026-10-05: A1 replaced the shader border; the cost now sits in
 	# the frame's own socket rather than on a hung gem.
 	var fr = cv._frame_rect
+	if CardView.SHIP_LAB:
+		# Nick, 2026-12-04: the Card Lab's card, accents in the hunter's colour.
+		_expect(fr is ColorRect and fr.material is ShaderMaterial
+			and fr.material.shader == CardView.FRAME_MOCK_SHADER,
+			"the border is the Card Lab frame")
+		_expect(fr.material.get_shader_parameter("keyline") == Color("111111").lerp(CardView.seat_tint("goblin_mech"), 0.62),
+			"the Card Lab frame's accent is the hunter's seat colour")
+		var lab_costs := 0
+		for c in cv.get_children():
+			if c is Label and c.text == "2":
+				lab_costs += 1
+		_expect(lab_costs == 1, "a playable card draws its cost exactly once (got %d)" % lab_costs)
+		cv.free()
+		return
 	_expect(fr is NinePatchRect and fr.get_meta("a1_src", null) == CardView.A1_BASE,
 		"the border is the A1 stone nine-patch")
 	var glows := 0

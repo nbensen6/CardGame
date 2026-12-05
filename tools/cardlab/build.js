@@ -164,6 +164,15 @@ const haveArt = new Set(
     .filter((f) => f.toLowerCase().endsWith(".png"))
     .map((f) => f.slice(0, -4))
 );
+// Concept art from Meshy that Nick hasn't put in the game yet. Read-only and
+// shown beside the in-game art, so candidates can be judged in the Lab without
+// touching game/assets/cardart/ (Nick, 2026-12-04: "dont put them in the game yet").
+const CONCEPT_DIR = path.join(ROOT, "design", "concepts", "cards", "deck");
+const haveConcept = new Set(
+  (fs.existsSync(CONCEPT_DIR) ? fs.readdirSync(CONCEPT_DIR) : [])
+    .filter((f) => /^[A-Za-z0-9_]+\.png$/.test(f))
+    .map((f) => f.slice(0, -4))
+);
 const iconUse = {};
 for (const [id, c] of Object.entries(CARDS)) {
   const k = c.icon || "(none)";
@@ -556,6 +565,7 @@ const payload = {
     builtBy: c.builtBy, inGlobalPool: c.inGlobalPool,
     fields: c.fields,
     hasArt: haveArt.has(c.id),
+    concept: haveConcept.has(c.id),
     iconShared: iconUse[c.icon || "(none)"] || 1,
     icon: c.icon || "",
   })),
@@ -629,6 +639,14 @@ label.drop input{display:none}
 .dcard[data-id]:hover{border-color:var(--gold,#c8a44a)}
 .dcard[data-id]:focus-visible{outline:2px solid var(--sky,#6cf);outline-offset:2px}
 .dcard.hasart b::after{content:" *";color:var(--gold,#c8a44a);font-size:11px}
+.dcard.hasconcept b::before{content:"NEW ART ";color:var(--sky,#6cf);font-size:9px;letter-spacing:.05em}
+.artmodal .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#0d0e11;padding:6px}
+.artmodal .pair figure{margin:0;display:flex;flex-direction:column;gap:4px}
+.artmodal .pair img{aspect-ratio:62/87;max-height:48vh;object-fit:cover}
+.artmodal .box{overflow:auto}
+.artmodal .pair figcaption{font-size:11.5px;color:var(--dim);text-align:center;word-break:break-all}
+.artmodal .pair figcaption b{color:var(--sky,#6cf)}
+.artmodal .box.wide{max-width:min(820px,96vw)}
 .artmodal{position:fixed;inset:0;background:rgba(6,7,9,.86);display:none;
   align-items:center;justify-content:center;z-index:40;padding:24px}
 .artmodal.on{display:flex}
@@ -738,6 +756,79 @@ details summary{cursor:pointer;font-family:var(--mono);font-size:11px;color:var(
 details summary:hover{color:var(--ink)}
 footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);
   font-family:var(--mono);font-size:11px;color:var(--faint)}
+/* ---- top nav: three tabs, the analysis tabs in a second row ---- */
+#mainnav{margin-bottom:0}
+#mainnav button{font-size:12.5px;padding:11px 18px}
+.dnav{display:none;border-bottom:1px solid var(--line);margin:0 0 22px;background:var(--panel)}
+.dnav.on{display:flex}
+.dnav button{font-size:10px;padding:8px 12px}
+#mainnav + .dnav:not(.on){display:none}
+section#gallery.on{margin-top:18px}
+/* ---- Cards gallery ---- */
+.gsum{color:var(--dim);font-size:13.5px;margin:0 0 12px}
+.gsum .new{color:var(--sky)}
+.gsum a{color:var(--gold);text-decoration:none}
+.gbar{position:sticky;top:0;z-index:5;background:rgba(18,16,14,.94);backdrop-filter:blur(6px);
+  padding:10px 0 8px;margin-bottom:6px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.gbar .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.gbar .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.chip{--hue:var(--gold);background:var(--panel2);border:1px solid var(--line);color:var(--dim);
+  border-radius:999px;padding:6px 13px;font:600 12.5px var(--sans);cursor:pointer;min-height:32px}
+.chip:hover{color:var(--ink);border-color:var(--hue)}
+.chip.on{color:#111;background:var(--hue);border-color:var(--hue)}
+#gq{margin-left:auto;background:var(--panel);border:1px solid var(--line);color:var(--ink);
+  border-radius:999px;padding:7px 14px;font:13px var(--sans);min-width:200px}
+.gh{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:22px 0 10px;font-weight:600}
+.gh span{color:var(--faint);font-weight:400;margin-left:4px}
+.hdesc{margin:14px 0 0;color:var(--dim);font-size:14px;border-left:3px solid var(--hue);padding-left:10px}
+.hdesc b{color:var(--ink)}
+.none{color:var(--faint);font-size:13px}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:14px}
+/* One card, shaped 62:87 like the game's. */
+.gcard{--hue:#b9a888;position:relative;aspect-ratio:62/87;border-radius:10px;overflow:hidden;cursor:pointer;
+  background:#1d211c;border:2px solid color-mix(in srgb,var(--hue) 62%,#111);box-shadow:0 3px 10px rgba(0,0,0,.45);
+  display:flex;flex-direction:column;transition:transform .12s,box-shadow .12s}
+.gcard:hover,.gcard:focus-visible{transform:translateY(-3px);box-shadow:0 8px 18px rgba(0,0,0,.6),0 0 0 2px var(--hue);outline:0}
+.gcard.dead{opacity:.45}
+.gcard .art{height:58%;position:relative;background:#0f1110;flex:none}
+.gcard .art img{width:100%;height:100%;display:block}
+.gcard .art.full img{object-fit:cover}
+.gcard .art.icon img{object-fit:contain;padding:18% 22% 10%;opacity:.8}
+.gcard .band{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:6px;
+  background:linear-gradient(rgba(20,20,26,.92),rgba(20,20,26,.78));padding:5px 6px;border-bottom:2px solid var(--hue)}
+.gcard .cost{flex:none;width:22px;height:22px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--hue) 85%,#fff),color-mix(in srgb,var(--hue) 55%,#000));
+  color:#fff;font:700 12.5px var(--sans);display:grid;place-items:center;text-shadow:0 1px 2px rgba(0,0,0,.7);
+  box-shadow:0 0 0 2px rgba(0,0,0,.45)}
+.gcard .nm{font:700 12.5px var(--sans);color:#f3eee6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcard .txt{flex:1;padding:6px 8px 8px;display:flex;flex-direction:column;gap:3px;text-align:center;
+  background:linear-gradient(color-mix(in srgb,var(--hue) 10%,#242822),#1b1e19);
+  border-top:2px solid color-mix(in srgb,var(--hue) 45%,#1b1e19)}
+.gcard .ty{color:color-mix(in srgb,var(--hue) 55%,#8a8174) !important}
+.gcard .ty{font:600 9.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.gcard p{margin:0;font-size:11.5px;line-height:1.35;color:#e4dfd4;overflow:hidden;
+  display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical}
+.gcard p b.n{color:#7be08a}
+.gcard p .kw{color:var(--gold);text-decoration:underline;text-underline-offset:2px}
+.gcard .newtag{position:absolute;top:36px;right:6px;background:var(--sky);color:#0b1520;
+  font:800 9px var(--sans);letter-spacing:.08em;padding:2px 6px;border-radius:4px}
+.gcard .mult{position:absolute;top:36px;left:6px;background:rgba(0,0,0,.7);color:#fff;
+  font:700 11px var(--sans);padding:1px 6px;border-radius:4px}
+.gcard .gem{position:absolute;bottom:6px;right:7px;width:7px;height:7px;border-radius:50%;background:#8a8f86}
+.gcard.r-uncommon .gem{background:#6fb2ff}
+.gcard.r-rare .gem{background:#f2c14e;box-shadow:0 0 6px #f2c14e}
+.gcard.r-rare{box-shadow:0 3px 10px rgba(0,0,0,.45),inset 0 0 0 1px #f2c14e66}
+/* Art window extras: compact facts under the name. */
+.artmodal .facts{display:flex;flex-wrap:wrap;gap:5px}
+.artmodal .facts span{background:var(--panel2);border:1px solid var(--line);border-radius:999px;
+  padding:2px 9px;font-size:12px;color:var(--ink)}
+.artmodal .who{font-size:12.5px;color:var(--dim)}
+.artmodal .who b{color:var(--ink);font-weight:600}
+@media (max-width:640px){
+  .ggrid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
+  #gq{margin-left:0;min-width:0;width:100%}
+  .gbar{position:static}
+}
 /* Phone. The lab is genuinely useful away from the desk — serve.js binds 0.0.0.0
    so it opens over wifi — so tap targets have to be thumb-sized, not mouse-sized.
    Tables already scroll inside .scroll, so nothing here fights horizontal overflow. */
@@ -765,18 +856,23 @@ footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);
   <span class="stamp" id="stamp"></span>
 </header>
 
-<nav>
-  <button class="on" data-t="overview">Overview</button>
-  <button data-t="hunters">Hunters</button>
-  <button data-t="cards">Cards</button>
+<nav id="mainnav">
+  <button class="on" data-t="gallery">Cards</button>
   <button data-t="items">Items</button>
+  <button data-t="overview" data-design="1">Design data</button>
+</nav>
+<nav id="dnav" class="dnav">
+  <button data-t="overview">Overview</button>
+  <button data-t="hunters">Hunter stats</button>
+  <button data-t="cards">Card table</button>
   <button data-t="coverage">Coverage</button>
   <button data-t="gaps">Gaps</button>
   <button data-t="levers">Levers</button>
   <button data-t="health">Health</button>
 </nav>
 
-<section class="on" id="overview"></section>
+<section class="on" id="gallery"></section>
+<section id="overview"></section>
 <section id="hunters"></section>
 <section id="cards"></section>
 <section id="items"></section>
@@ -799,8 +895,16 @@ document.getElementById("stamp").textContent = "generated " + new Date(D.generat
 /* nav. goTab is the one way tabs change, so anything anywhere on the page can
    send you somewhere else — a class row jumps to that hunter, a stat tile jumps
    to the list it counts. */
+// The analysis tabs live under one "Design data" tab with its own row, so the
+// first thing you see is the cards, not eight tabs of tables (Nick 2026-12-04:
+// "right now its an overload of information").
+const DESIGN_TABS = ["overview","hunters","cards","coverage","gaps","levers","health"];
 function goTab(id){
-  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.t===id));
+  const design = DESIGN_TABS.includes(id);
+  document.querySelectorAll("#mainnav button").forEach(x=>x.classList.toggle("on",
+    design ? !!x.dataset.design : x.dataset.t===id));
+  document.querySelectorAll("#dnav button").forEach(x=>x.classList.toggle("on",x.dataset.t===id));
+  document.getElementById("dnav").classList.toggle("on", design);
   document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===id));
   window.scrollTo({top:0});
 }
@@ -893,7 +997,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>goTab(b.dataset
     if(card.signature) kw.push('<span class="tag sig">signature</span>');
     if(card.shared) kw.push('<span class="tag sh">shared</span>');
     if(card.icon) kw.push(\`<span class="tag">\${esc(card.icon)}</span>\`);
-    return \`<div class="dcard r-\${card.rarity}\${card.hasArt?" hasart":""}" tabindex="0"
+    return \`<div class="dcard r-\${card.rarity}\${card.hasArt?" hasart":""}\${card.concept?" hasconcept":""}" tabindex="0"
       role="button" title="Open the art for \${esc(card.name)}"
       data-id="\${esc(card.id)}" data-hay="\${esc((card.name+" "+card.text+" "+card.id+" "+card.used.join(" ")).toLowerCase())}">
       <span class="cost">\${card.cost}</span>
@@ -918,14 +1022,21 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>goTab(b.dataset
       ? "/art/" + encodeURIComponent(id) + ".png?t=" + (c.artStamp || 0)
       : "/icon/" + encodeURIComponent(c.icon) + ".png";
     const why = c.hasArt
-      ? "This card has art of its own. Replace the file and refresh to see the new one."
-      : "No art yet - this is the shared <b>" + esc(c.icon) + "</b> icon, which "
-        + c.iconShared + " card" + (c.iconShared === 1 ? " uses" : "s use")
-        + ". Export <b>620 x 870 PNG</b> (62:87, portrait) and drop it in at the path above; "
-        + "the game prefers it over the icon automatically.";
-    box.innerHTML = \`<img class="\${c.hasArt?"has":""}" src="\${src}" alt="\${esc(c.name)}">
+      ? "Has its own art. Upload a PNG to replace it (620 x 870, portrait)."
+      : "Uses the shared <b>" + esc(c.icon) + "</b> icon (" + c.iconShared
+        + " card" + (c.iconShared === 1 ? "" : "s") + "). Upload a 620 x 870 PNG to give it art.";
+    // Concept art sits beside the in-game art; the in-game <img> stays first,
+    // because the upload handler below updates box.querySelector("img").
+    const cur = \`<img class="\${c.hasArt?"has":""}" src="\${src}" alt="\${esc(c.name)}">\`;
+    box.classList.toggle("wide", !!c.concept);
+    box.innerHTML = (c.concept
+      ? \`<div class="pair"><figure>\${cur}<figcaption>In the game now</figcaption></figure>
+          <figure><img class="has" src="/concept/\${encodeURIComponent(id)}.png" alt="New art">
+          <figcaption><b>New art</b> - concept, not in the game yet<br>design/concepts/cards/deck/\${esc(id)}.png</figcaption></figure></div>\`
+      : cur) + \`
       <div class="cap">
         <h3>\${esc(c.name)}</h3>
+        \${factsHtml(c)}
         <code>game/assets/cardart/\${esc(id)}.png</code>
         <label class="drop">
           <input type="file" accept="image/png" data-card="\${esc(id)}">
@@ -966,6 +1077,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>goTab(b.dataset
       .catch(err => { stat.textContent = "failed: " + err.message; });
   });
 
+  window.openArt = openArt;   // the Cards gallery opens the same window
   function closeArt(){ modal.classList.remove("on"); box.innerHTML = ""; }
   document.addEventListener("click", e=>{
     const t = e.target.closest(".dcard[data-id]");
@@ -1210,6 +1322,132 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>goTab(b.dataset
     <p class="note">Listed in design/cards-and-classes.md as "ask Claude to add the field".
       Each one is a new axis of card design, not just a new card.</p>
     <p>\${unused}</p>\`;
+})();
+
+/* ---- cards gallery (the home page) ----
+   Every card drawn small, the way it looks in a hand: cost, name, art, rules.
+   Art is the game's own if it has some, else the newest concept (marked NEW),
+   else the shared icon. Written with plain strings, not template literals,
+   because this whole page is itself a template literal in build.js. */
+function factsHtml(c){
+  const bits = [c.cost + " energy", c.type, c.rarity];
+  if (c.target && c.target !== "—") bits.push("targets " + c.target);
+  if (c.timed) bits.push("timed");
+  const who = c.classes.length
+    ? c.classes.map(function(k){ const h = D.classes.find(function(x){return x.id===k;}); return h ? h.name.replace(/^The /,"") : k; }).join(", ")
+    : (c.inGlobalPool ? "any hunter (neutral pool)" : (c.builtBy.length ? "built by " + c.builtBy.join(", ") : "nobody - unreachable"));
+  return '<div class="facts">' + bits.map(function(b){ return "<span>" + esc(b) + "</span>"; }).join("") +
+    '</div><div class="who">Who gets it: <b>' + esc(who) + "</b></div>";
+}
+function rulesHtml(t){
+  return esc(t)
+    .replace(/\\b(\\d+)\\b/g, '<b class="n">$1</b>')
+    .replace(/\\b(Climb|Block|Draw|Poison|Wound|Rhythm|Burn|Primed|Light|Grip)\\b/g, '<span class="kw">$1</span>');
+}
+(function(){
+  const HUE = { frog:"#73f280", mountain_climbers:"#8cd1ff", vine_weaver:"#ba7ded",
+    lightbearer:"#f7d678", goblin_mech:"#ed7829" };
+  const sec = $("#gallery");
+  const st = { hunter: "", type: "", art: "", q: "" };
+  const withArt = D.cards.filter(function(c){return c.hasArt;}).length;
+  const withNew = D.cards.filter(function(c){return c.concept;}).length;
+  const types = Array.from(new Set(D.cards.map(function(c){return c.type;}))).sort();
+
+  function chip(group, val, label, color){
+    return '<button class="chip" data-g="' + group + '" data-v="' + esc(val) + '"' +
+      (color ? ' style="--hue:' + color + '"' : "") + ">" + label + "</button>";
+  }
+  sec.innerHTML =
+    '<div class="gsum">' + D.cards.length + " cards &middot; " + withArt + " with art in the game &middot; " +
+      '<b class="new">' + withNew + " new art to review</b> &middot; " +
+      '<a href="#" id="gfind">' + D.checks.length + " design findings &rsaquo;</a></div>" +
+    '<div class="gbar">' +
+      '<div class="row">' + chip("hunter","","All hunters") +
+        D.classes.map(function(h){ return chip("hunter", h.id, esc(h.name.replace(/^The /,"")), HUE[h.id]); }).join("") +
+        chip("hunter","__none","Neutral") + "</div>" +
+      '<div class="row">' + chip("type","","All types") +
+        types.map(function(t){ return chip("type", t, esc(t[0].toUpperCase() + t.slice(1))); }).join("") +
+        '<span class="sep"></span>' + chip("art","","Any art") + chip("art","new","New art") +
+        chip("art","has","In game") + chip("art","none","No art yet") +
+        '<input type="search" id="gq" placeholder="Search cards...">' + "</div>" +
+    "</div>" +
+    '<div id="gbody"></div>';
+
+  function artSrc(c){
+    // New art first: it's what's waiting on a decision. The art window still
+    // shows the in-game picture beside it.
+    if (c.concept) return { src: "/concept/" + encodeURIComponent(c.id) + ".png", cls: "full", isNew: true };
+    if (c.hasArt) return { src: "/art/" + encodeURIComponent(c.id) + ".png?t=" + (c.artStamp || 0), cls: "full" };
+    return { src: "/icon/" + encodeURIComponent(c.icon) + ".png", cls: "icon" };
+  }
+  // Accent = the hunter whose hand it is: the hunter you are looking at, else
+  // the card's one owner. Shared and neutral cards stay a warm neutral. Same
+  // colours as the game's CardView.SEAT_TINT.
+  function card(c, mult, viewHue){
+    const a = artSrc(c);
+    const hue = viewHue || (c.classes.length === 1 ? HUE[c.classes[0]] : "");
+    return '<div class="gcard t-' + esc(c.type) + " r-" + esc(c.rarity) + (c.reachable ? "" : " dead") + '"' +
+      (hue ? ' style="--hue:' + hue + '"' : "") + ' data-id="' + esc(c.id) + '" tabindex="0" role="button" title="' + esc(c.name) + '">' +
+      '<div class="art ' + a.cls + '"><img loading="lazy" src="' + a.src + '" alt=""></div>' +
+      '<div class="band"><span class="cost">' + c.cost + '</span><span class="nm">' + esc(c.name) + "</span></div>" +
+      (a.isNew ? '<span class="newtag">NEW ART</span>' : "") +
+      (mult > 1 ? '<span class="mult">&times;' + mult + "</span>" : "") +
+      '<div class="txt"><span class="ty">' + esc(c.type) + (c.timed ? " &middot; timed" : "") + "</span>" +
+      '<p>' + rulesHtml(c.text) + "</p></div>" +
+      '<i class="gem" title="' + esc(c.rarity) + '"></i>' +
+    "</div>";
+  }
+  function keep(c){
+    if (st.type && c.type !== st.type) return false;
+    if (st.art === "new" && !c.concept) return false;
+    if (st.art === "has" && !c.hasArt) return false;
+    if (st.art === "none" && (c.hasArt || c.concept)) return false;
+    if (st.q){
+      const hay = (c.name + " " + c.text + " " + c.id).toLowerCase();
+      if (hay.indexOf(st.q) < 0) return false;
+    }
+    return true;
+  }
+  const byCost = function(a,b){ return a.cost - b.cost || a.name.localeCompare(b.name); };
+  function grid(list, counts, viewHue){
+    return '<div class="ggrid">' + list.map(function(c){ return card(c, counts ? counts[c.id] : 1, viewHue); }).join("") + "</div>";
+  }
+  function head(title, n){ return '<h3 class="gh">' + title + ' <span>' + n + "</span></h3>"; }
+  function render(){
+    let html = "";
+    const byId = {}; D.cards.forEach(function(c){ byId[c.id] = c; });
+    if (st.hunter && st.hunter !== "__none"){
+      const h = D.classes.find(function(x){ return x.id === st.hunter; });
+      const counts = {}; h.starter.forEach(function(i){ counts[i] = (counts[i] || 0) + 1; });
+      const starter = Object.keys(counts).map(function(i){ return byId[i]; }).filter(Boolean).filter(keep).sort(byCost);
+      const pool = Array.from(new Set(h.pool)).map(function(i){ return byId[i]; }).filter(Boolean).filter(keep).sort(byCost);
+      html += '<p class="hdesc" style="--hue:' + (HUE[h.id] || "#ccc") + '"><b>' + esc(h.name) + "</b> " + esc(h.desc) + "</p>";
+      html += head("Starter deck", h.starter.length) + (starter.length ? grid(starter, counts, HUE[h.id]) : '<p class="none">No starter cards match.</p>');
+      html += head("Reward pool", pool.length) + (pool.length ? grid(pool, null, HUE[h.id]) : '<p class="none">No pool cards match.</p>');
+    } else {
+      const list = D.cards.filter(function(c){ return st.hunter === "__none" ? c.classes.length === 0 : true; }).filter(keep).sort(byCost);
+      html += head(st.hunter === "__none" ? "Neutral cards" : "All cards", list.length) +
+        (list.length ? grid(list) : '<p class="none">Nothing matches.</p>');
+    }
+    $("#gbody").innerHTML = html;
+    sec.querySelectorAll(".chip").forEach(function(b){ b.classList.toggle("on", st[b.dataset.g] === b.dataset.v); });
+  }
+  sec.addEventListener("click", function(e){
+    const b = e.target.closest(".chip");
+    if (b){ st[b.dataset.g] = b.dataset.v; return render(); }
+    const g = e.target.closest(".gcard[data-id]");
+    if (g) return window.openArt(g.dataset.id);
+    if (e.target.id === "gfind"){ e.preventDefault(); goTab("health"); }
+  });
+  sec.addEventListener("keydown", function(e){
+    const g = e.target.closest(".gcard[data-id]");
+    if (g && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); window.openArt(g.dataset.id); }
+  });
+  $("#gq").addEventListener("input", function(e){ st.q = e.target.value.trim().toLowerCase(); render(); });
+  // After an upload the art window marks the card as having art; redraw so the
+  // gallery shows it without a page refresh.
+  document.getElementById("artx").addEventListener("click", function(){ setTimeout(render, 0); });
+  render();
 })();
 
 /* ---- health ---- */

@@ -162,7 +162,7 @@ inside `EmberSet`, so it's rarely what you want.
 ## The beast: drawn or 3D
 
 Root node, **Beast** group: **Beast Model** picks the drawn jackal (the
-default) or the rigged 3D model (`cast/cinder_jackal_v2.glb`), so you can
+default) or the rigged 3D model (`cast/cinder_jackal_v3.glb`, the crowned titan, design C), so you can
 compare them. **Model Scale** sizes the 3D one (times BeastSpot's scale).
 The climb stones stay where they are either way.
 

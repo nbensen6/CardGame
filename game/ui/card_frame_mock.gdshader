@@ -24,6 +24,8 @@ uniform vec2 rect_size = vec2(162.0, 228.0);
 uniform float radius = 10.0;
 // x0, y0, x1, y1 in px: the art window.
 uniform vec4 art_rect = vec4(9.0, 33.0, 153.0, 126.0);
+// The soft shadow the plate casts into the window (0: none, the Card Lab card).
+uniform float window_shadow = 0.55;
 uniform float art_radius = 3.0;
 // 0 = straight-topped window, >0 = that radius on the TOP corners only (C).
 uniform float art_arch = 0.0;
@@ -85,7 +87,7 @@ void fragment() {
 	if (w < -keyline_w) {
 		// Inside the window: transparent, with a soft shadow cast by the plate.
 		col = vec3(0.0);
-		a = 0.55 * (1.0 - smoothstep(0.0, 5.0, -w - keyline_w));
+		a = window_shadow * (1.0 - smoothstep(0.0, 5.0, -w - keyline_w));
 	} else if (w < 0.0) {
 		col = keyline.rgb;
 	} else if (w < 2.0) {

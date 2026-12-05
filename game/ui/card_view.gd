@@ -49,10 +49,10 @@ const A1_KEYWORD_EMBOLDEN := 0.3
 ## sentence on the phone layout with nowhere left to shrink to (found by the
 ## fixer lane, design/progress/bugs.md 2026-09-09 Pass A).
 const BOX_DESKTOP_BIG := Vector2(191, 268)
-## 264 tall, not 228 (builder 2026-10-09): TARGET's hand cards run off the
-## bottom of the frame. The A1 face keeps its 228-tall layout (A1_ASPECT) and
-## the extra height is body under the rules, hidden by the fan's tuck.
-const BOX_DESKTOP_NORMAL := Vector2(162, 264)
+## 62:87 like the Card Lab's card (Nick, 2026-12-04: "i would like them to
+## look exactly how they look in card lab"). It was 264 tall for TARGET's hand
+## running off the frame (builder 2026-10-09), a goal retired 2026-10-12.
+const BOX_DESKTOP_NORMAL := Vector2(162, 227)
 const BOX_HANDHELD_BIG := Vector2(161, 226)
 const BOX_HANDHELD_NORMAL := Vector2(135, 190)
 
@@ -537,6 +537,9 @@ func _build_face(data: Dictionary) -> void:
 func _build_upper(data: Dictionary) -> void:
 	if FRAME_MOCKS.has(frame_mock):
 		_build_mock_frame(frame_mock_spec(frame_mock, _data))
+		return
+	if SHIP_LAB and frame_mock == "":
+		_build_mock_frame(frame_mock_spec("L", _data))
 		return
 	if SHIP_A1:
 		_build_a1()
@@ -1301,7 +1304,32 @@ const FRAME_MOCKS := {
 		"cost": "gem", "cost_d": 32.0, "type": "ribbon",
 		"keylines": {"common": Color("1c1206"), "uncommon": Color("1c1206"), "rare": Color("1c1206")},
 	},
+	# The Card Lab's card (Nick, 2026-12-04: "i like the new card borders, but
+	# they should be different color accents depending on the hunter" ... "Yes,
+	# use this look"). A thin rounded frame, dark name band with the cost disc,
+	# art on top, a soft olive rules panel, and every accent in the hunter's
+	# seat colour: frame edge, keyline, cost ring, the rule over the text.
+	# "seat": true makes frame_mock_spec resolve those from SEAT_TINT.
+	"L": {
+		"name": "Card Lab", "radius": 10.0, "band": 2.0, "outer_w": 1.0,
+		"title_h": 32.0, "type_h": 15.0, "footer_h": 0.0, "art_split": 0.58,
+		"lab": true, "art_arch_lab": 8.0,
+		"art_arch": 0.0, "ornament": 0.0, "grain": 0.0,
+		"plate_top": Color("4a4436"), "plate_bottom": Color("2a271f"),
+		"lit": Color(1, 1, 1, 0.22), "outer": Color("0b0b0d"),
+		"title_top": Color("25252d"), "title_bottom": Color("17171d"),
+		"text_top": Color("262b22"), "text_bottom": Color("1b1e19"),
+		"ink": Color(0.95, 0.93, 0.88), "name_align": "left",
+		"cost": "socket", "cost_d": 22.0, "type": "inline",
+		"keylines": {"common": Color("b9a888"), "uncommon": Color("b9a888"), "rare": Color("b9a888")},
+		"seat": true,
+	},
 }
+
+## Ship the Card Lab frame ("L" above). false goes back to SHIP_A1's frame.
+## A screenshot's `cardframe=` still wins over this, so the other directions
+## can be compared.
+const SHIP_LAB := true
 
 
 ## One direction's spec, with this card's own colours resolved in: the
@@ -1319,6 +1347,21 @@ static func frame_mock_spec(style: String, data: Dictionary) -> Dictionary:
 		var t: Array = spec["tints"].get(String(data.get("type", "")), spec["tints"]["skill"])
 		spec["plate_top"] = t[0]
 		spec["plate_bottom"] = t[1]
+	if bool(spec.get("seat", false)):
+		# The hunter's colour, the same table the floor markers and glow use.
+		var tint := seat_tint(String(data.get("character", "")))
+		spec["keyline"] = tint
+		spec["plate_top"] = tint.darkened(0.42)
+		spec["plate_bottom"] = tint.darkened(0.68)
+		spec["text_top"] = (spec["text_top"] as Color).lerp(tint, 0.10)
+		if bool(spec.get("lab", false)):
+			# The Lab's CSS: border mix(hue 62%, #111), panel rule mix(hue 45%).
+			var edge := Color("111111").lerp(tint, 0.62)
+			spec["plate_top"] = edge
+			spec["plate_bottom"] = edge
+			spec["keyline"] = edge
+			spec["rule"] = Color("1b1e19").lerp(tint, 0.45)
+			spec["type_ink"] = Color("8a8174").lerp(tint, 0.55)
 	return spec
 
 
@@ -1327,6 +1370,22 @@ static func frame_mock_spec(style: String, data: Dictionary) -> Dictionary:
 ## window, nothing overlapping the next piece down.
 static func frame_mock_layout(spec: Dictionary, w: float, h: float) -> Dictionary:
 	var b: float = spec["band"]
+	if bool(spec.get("lab", false)):
+		# The Card Lab's card: the art from the top edge to art_split, the
+		# name band laid over the art's top, below it one panel holding the
+		# type line then the rules, the rarity dot in its bottom-right corner.
+		# Sizes scale with the width (the Lab's card is ~158 px wide).
+		var k := w / 158.0
+		var abot := roundf(h * float(spec["art_split"]))
+		var lab_title := Rect2(b, b, w - 2.0 * b, roundf(float(spec["title_h"]) * k))
+		var lab_panel := Rect2(b, abot, w - 2.0 * b, h - b - abot)
+		var lab_type := Rect2(b, abot + 6.0 * k, w - 2.0 * b, roundf(float(spec["type_h"]) * k))
+		var lab_text := Rect2(b + 1.0, lab_type.end.y, w - 2.0 * b - 2.0, h - b - 12.0 * k - lab_type.end.y)
+		var ld := roundf(float(spec["cost_d"]) * k)
+		return {"title": lab_title, "art": Rect2(b, b, w - 2.0 * b, abot - b),
+			"type": lab_type, "text": lab_text, "panel": lab_panel,
+			"cost": Rect2(b + 6.0 * k, b + (lab_title.size.y - ld) * 0.5, ld, ld),
+			"rarity": Vector2(w - b - 10.0 * k, h - b - 10.0 * k), "k": k}
 	var title := Rect2(b, b, w - 2.0 * b, spec["title_h"])
 	var art_top := title.end.y + 2.0
 	var art_bot := roundf(h * float(spec["art_split"]))
@@ -1401,11 +1460,25 @@ func _build_mock_frame(spec: Dictionary) -> void:
 
 	# The text box goes UNDER the plate's hole edge but is its own panel.
 	var tr: Rect2 = at["text"]
+	var lab := bool(spec.get("lab", false))
 	var rule := key if String(spec["type"]) == "bar" else Color(0, 0, 0, 0)
 	if rule.a > 0.0:
 		rule.a = 0.7
-	var box := _mock_plate(tr, spec["text_top"], spec["text_bottom"],
-		Color(1, 1, 1, 1).lerp(spec["text_top"], 0.6), Color(0, 0, 0, 0.9), true, 3.0, rule)
+	var box: ColorRect
+	if lab:
+		# One flat panel under the art, a 2 px rule in the hunter's colour on top.
+		var pr: Rect2 = at["panel"]
+		box = _mock_plate(pr, spec["text_top"], spec["text_bottom"],
+			spec["text_top"], spec["text_top"], false, 0.0)
+		box.material.set_shader_parameter("bevel", 0.0)
+		box.material.set_shader_parameter("outline_w", 0.0)
+		var pl := ColorRect.new()
+		pl.color = spec["rule"]
+		pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_place(pl, Rect2(pr.position, Vector2(pr.size.x, 2.0)))
+	else:
+		box = _mock_plate(tr, spec["text_top"], spec["text_bottom"],
+			Color(1, 1, 1, 1).lerp(spec["text_top"], 0.6), Color(0, 0, 0, 0.9), true, 3.0, rule)
 	_panel = null
 
 	# The plate itself, art window cut out of it.
@@ -1416,7 +1489,10 @@ func _build_mock_frame(spec: Dictionary) -> void:
 	mat.set_shader_parameter("rect_size", Vector2(w, h))
 	mat.set_shader_parameter("radius", spec["radius"])
 	mat.set_shader_parameter("art_rect", Vector4(art_r.position.x, art_r.position.y, art_r.end.x, art_r.end.y))
-	mat.set_shader_parameter("art_arch", spec["art_arch"])
+	mat.set_shader_parameter("art_arch", spec.get("art_arch_lab", spec["art_arch"]))
+	if lab:
+		mat.set_shader_parameter("window_shadow", 0.0)
+		mat.set_shader_parameter("art_radius", 0.0)
 	mat.set_shader_parameter("outer_col", spec["outer"])
 	mat.set_shader_parameter("outer_w", spec["outer_w"])
 	mat.set_shader_parameter("plate_top", spec["plate_top"])
@@ -1433,8 +1509,32 @@ func _build_mock_frame(spec: Dictionary) -> void:
 
 	# The title plate, inside the edge, never overhanging it.
 	var ti: Rect2 = at["title"]
-	_mock_plate(ti, spec["title_top"], spec["title_bottom"],
-		Color(1, 1, 1).lerp(spec["title_top"], 0.45), Color(0, 0, 0, 0.9), false)
+	var k: float = at.get("k", 1.0)
+	if lab:
+		# The Lab's name band: dark glass over the art's top, a 2 px rule in
+		# the hunter's colour under it.
+		var band := TextureRect.new()
+		var g := Gradient.new()
+		g.set_color(0, Color(0.078, 0.078, 0.102, 0.92))
+		g.set_color(1, Color(0.078, 0.078, 0.102, 0.78))
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.fill_from = Vector2(0, 0)
+		gt.fill_to = Vector2(0, 1)
+		gt.width = 4
+		gt.height = 32
+		band.texture = gt
+		band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		band.stretch_mode = TextureRect.STRETCH_SCALE
+		band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_place(band, ti)
+		var bl := ColorRect.new()
+		bl.color = seat_tint(who)
+		bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_place(bl, Rect2(ti.position.x, ti.end.y - 2.0, ti.size.x, 2.0))
+	else:
+		_mock_plate(ti, spec["title_top"], spec["title_bottom"],
+			Color(1, 1, 1).lerp(spec["title_top"], 0.45), Color(0, 0, 0, 0.9), false)
 	var name_r := ti.grow_individual(-6.0, 0.0, -6.0, 0.0)
 	var cr: Rect2 = at["cost"]
 	if shows_cost(_data):
@@ -1444,7 +1544,7 @@ func _build_mock_frame(spec: Dictionary) -> void:
 				name_r.size.x = ti.end.x - 6.0 - name_r.position.x
 			"in_title":
 				name_r.size.x = cr.position.x - 3.0 - name_r.position.x
-	var nm := _label(String(_data.get("name", "")), 13 if w < 170 else 15)
+	var nm := _label(String(_data.get("name", "")), int(round(12.5 * k)) if lab else (13 if w < 170 else 15))
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if String(spec["name_align"]) == "left" \
 		else HORIZONTAL_ALIGNMENT_CENTER
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1459,7 +1559,17 @@ func _build_mock_frame(spec: Dictionary) -> void:
 	# foot of the art (C).
 	var ty: Rect2 = at["type"]
 	var kind := String(_data.get("type", "")).capitalize()
-	if ty.size.x > 0.0 and kind != "":
+	if lab and kind != "":
+		var line := kind.to_upper()
+		if bool(_data.get("timed", false)):
+			line += " · TIMED"
+		var tl2 := _label(line, int(round(9.5 * k)))
+		tl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tl2.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tl2.add_theme_color_override("font_color", spec["type_ink"])
+		tl2.add_theme_constant_override("outline_size", 0)
+		_place(tl2, ty)
+	elif ty.size.x > 0.0 and kind != "":
 		var ribbon := String(spec["type"]) == "ribbon"
 		var tt: Color = spec["title_top"]
 		var tb: Color = spec["title_bottom"]
@@ -1482,7 +1592,7 @@ func _build_mock_frame(spec: Dictionary) -> void:
 	_pill = null
 
 	# The rules.
-	_rules = _rich_body(_data, 13, 30)
+	_rules = _rich_body(_data, int(round(12.0 * k)) if lab else 13, 30)
 	var t := "[center]" + _rules.text + "[/center]"
 	if ink.get_luminance() < 0.5:
 		# Printed on parchment: the live/nailed/keyword colours are tuned for a
@@ -1491,12 +1601,21 @@ func _build_mock_frame(spec: Dictionary) -> void:
 			.replace(KEYWORD_COLOR, "8a3f0c").replace(KEYWORD_LINE, "8a3f0c")
 	_rules.text = t
 	_rules.add_theme_color_override("default_color", ink)
-	_place(_rules, tr.grow_individual(-4.0, -5.0, -4.0, -2.0))
+	_place(_rules, tr.grow_individual(-6.0, -2.0, -6.0, 0.0) if lab else tr.grow_individual(-4.0, -5.0, -4.0, -2.0))
 	_rules.mouse_filter = Control.MOUSE_FILTER_PASS
 
 	# Rarity, one token in one place: a diamond in the footer (A, C) or at the
 	# right end of the type line (B), set in the frame.
 	var rc: Color = _rarity_of(_data)["pip"]
+	if lab:
+		# The Lab's dot: grey, blue, gold.
+		var dot_col: Color = {"uncommon": Color("6fb2ff"), "rare": Color("f2c14e")}.get(
+			String(_data.get("rarity", "common")), Color("8a8f86"))
+		var dp: Vector2 = at["rarity"]
+		var ds := roundf(7.0 * k)
+		_mock_plate(Rect2(dp - Vector2(ds, ds) * 0.5, Vector2(ds, ds)), dot_col, dot_col,
+			dot_col, dot_col, false, ds * 0.5).material.set_shader_parameter("bevel", 0.0)
+		rc = Color(0, 0, 0, 0)
 	var gem := ColorRect.new()
 	gem.color = rc
 	var gs := 7.0
@@ -1504,7 +1623,7 @@ func _build_mock_frame(spec: Dictionary) -> void:
 	gem.rotation = PI * 0.25
 	var gp: Vector2 = at["rarity"]
 	var ring := ColorRect.new()
-	ring.color = Color(0, 0, 0, 0.9)
+	ring.color = Color(0, 0, 0, 0.9 if rc.a > 0.0 else 0.0)
 	ring.pivot_offset = Vector2(gs + 2.0, gs + 2.0) * 0.5
 	ring.rotation = PI * 0.25
 	_place(ring, Rect2(gp - Vector2(gs + 2.0, gs + 2.0) * 0.5, Vector2(gs + 2.0, gs + 2.0)))

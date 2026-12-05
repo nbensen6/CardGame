@@ -73,7 +73,7 @@ extends Node3D
 
 @export_group("Beast")
 ## Which jackal the fight shows: the drawing, or the rigged 3D model
-## (cast/<beast>_v2.glb), to compare them. Read when the fight starts.
+## (cast/<beast>_v3.glb), to compare them. Read when the fight starts.
 @export_enum("Drawn", "3D model") var beast_model := 0
 ## The 3D model's size, times BeastSpot's scale. The drawing has its own
 ## zoom; the climb stones and holds stay where they are either way.

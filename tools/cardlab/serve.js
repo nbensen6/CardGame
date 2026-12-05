@@ -129,6 +129,18 @@ http
       res.writeHead(404);
       return res.end();
     }
+    // Concept art (design/concepts/cards/deck/), read-only. The id must match
+    // a strict pattern, so this can't be walked out of its folder.
+    const con = url.match(/^\/concept\/([A-Za-z0-9_]+)\.png$/);
+    if (con) {
+      const file = path.join(ROOT, "design", "concepts", "cards", "deck", con[1] + ".png");
+      if (fs.existsSync(file)) {
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "no-cache" });
+        return res.end(fs.readFileSync(file));
+      }
+      res.writeHead(404);
+      return res.end();
+    }
     // Upload art for one card, straight from the browser into the game.
     //
     // Nick asked for the Lab to be where he replaces a card's art, and the

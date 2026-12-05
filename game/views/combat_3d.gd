@@ -178,6 +178,14 @@ const SURFACE_FINISH := {
 	# A thin dark line, not the beast's warm halo (Nick, 2026-10-04: "the
 	# outlines are really buggy"); picture A inks the Frog in near-black.
 	"frog": {"outline_color": Color(0.06, 0.05, 0.04), "outline_width": 0.005},
+	# Design C, the crowned titan (2026-12-04): Meshy paints it near-black basalt
+	# with orange seams, so it keeps its painted detail (low tex_soften), and a
+	# warmer, higher floor stops the volumetric fog turning it to a flat shadow.
+	"cinder_jackal_v3": {"spec_strength": 0.0, "body_floor": Vector3(0.22, 0.17, 0.16),
+		"tint": Color(1.0, 0.95, 0.92), "shadow_color": Color(0.80, 0.72, 0.78), "half_level": 0.75,
+		"outline_color": Color(1.0, 0.55, 0.18), "outline_width": 0.006, "outline_energy": 1.2,
+		"tex_soften": 1.5, "facet": 0.6, "facet_shade": 0.6,
+		"glow_color": Color(1.0, 0.58, 0.16, 0.9), "glow_gain": 2.0},
 }
 
 
@@ -199,6 +207,8 @@ var _beast_hit_frac := ENEMY_BITE_FRAC
 ## How much of beast_lunge's body drive the attack gets: 1 for a clip that
 ## does not read as a blow on its own, less for one that does (BEAST_CLIPS).
 var _beast_lunge_k := 1.0
+## The loaded beast file's name (cinder_jackal_v3), for a per-model finish.
+var _beast_model_key := ""
 
 ## Clips a rigged beast takes from sibling .glb files, keyed by the file it
 ## loads from (key + variant). Each source carries the same skeleton, so its
@@ -215,6 +225,15 @@ const BEAST_CLIPS := {
 	"cinder_jackal_v2": {
 		"idle": {"from": "cinder_jackal_v2_idle.glb", "clip": "Idle", "face_front": ["Hips", "Spine02", "Spine01", "Spine"]},
 		"attack": {"from": "cinder_jackal_v2_punch.glb", "clip": "Punch_Combo", "hit": 39.0 / 60.0, "lunge": 0.3},
+	},
+	# Design C, the crowned titan (Nick, 2026-12-04: "C looks good", then "send
+	# off the jackal to meshy"). One Meshy file carries all six of its clips;
+	# Charged_Ground_Slam and Chest_Pound_Taunt are in it for later.
+	"cinder_jackal_v3": {
+		"idle": {"from": "cinder_jackal_v3.glb", "clip": "Idle", "face_front": ["Hips", "Spine02", "Spine01", "Spine"]},
+		"attack": {"from": "cinder_jackal_v3.glb", "clip": "Punch_Combo", "hit": 0.65, "lunge": 0.3},
+		"hit": {"from": "cinder_jackal_v3.glb", "clip": "Hit_Reaction"},
+		"death": {"from": "cinder_jackal_v3.glb", "clip": "dying_backwards"},
 	},
 }
 ## Crossfade between grafted clips, seconds: Idle hangs the arms at the hips
@@ -3490,7 +3509,8 @@ func _show_beast(beast_id: String, beast_name: String, weak_point: int) -> void:
 	_rig.add_child(_beast)
 	_beast_anim = _find_anim(_beast)
 	_beast_hit_frac = ENEMY_BITE_FRAC
-	var clips: Dictionary = BEAST_CLIPS.get(path.get_file().get_basename(), {})
+	_beast_model_key = path.get_file().get_basename()
+	var clips: Dictionary = BEAST_CLIPS.get(_beast_model_key, {})
 	if _beast_anim != null and not clips.is_empty():
 		_beast_hit_frac = graft_beast_clips(_beast_anim, clips)
 	_beast_lunge_k = beast_lunge_scale(clips)
@@ -3648,7 +3668,7 @@ func _arena_setting(beast_id: String, prop: String, default: Variant) -> Variant
 
 
 ## The model the arena's "3D model" switch shows, per beast.
-const ARENA_3D_VARIANT := {"cinder_jackal": "_v2"}
+const ARENA_3D_VARIANT := {"cinder_jackal": "_v3"}
 
 
 func _load_arena(beast_id: String) -> void:
@@ -7054,6 +7074,8 @@ func _shade_model(root: Node, is_ground := false, force_toon := false,
 		return
 	var beast_here := not is_ground and root == _beast
 	var toon_here := wants_toon(beast_here, _beast_toon, force_toon)
+	# A model with its own finish (cinder_jackal_v3) wears it over the beast's.
+	var beast_finish := _beast_model_key if SURFACE_FINISH.has(_beast_model_key) else _beast_id
 	var outline_scale: float = OUTLINE_WIDTH_SCALE.get(
 		_beast_id if beast_here else model_id, 1.0)
 	for node in _all_meshes(root):
@@ -7073,7 +7095,7 @@ func _shade_model(root: Node, is_ground := false, force_toon := false,
 			# and it takes the toon material with nothing pumped into it here.
 			mi.material_override = toon_material(mi, tex,
 				AI_MOTION.get(_beast_id, {}) if beast_here else {}, outline_scale,
-				surface_finish(_beast_id if beast_here else model_id))
+				surface_finish(beast_finish if beast_here else model_id))
 			continue
 		var mat := ShaderMaterial.new()
 		mat.shader = CREATURE

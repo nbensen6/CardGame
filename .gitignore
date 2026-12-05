@@ -97,3 +97,6 @@ game/arenas/_draft/
 # Meshy's detailed rock sources (~60 MB each); the game bakes what it needs.
 design/concepts/arena/meshy/*/hd/*
 !design/concepts/arena/meshy/*/hd/thumbnail.png
+# Raw Meshy downloads of the card art: byte copies of deck/<id>.png (task ids in deck/tasks.txt).
+design/concepts/cards/deck/_raw/
+design/concepts/cards/style-test/_unsorted/

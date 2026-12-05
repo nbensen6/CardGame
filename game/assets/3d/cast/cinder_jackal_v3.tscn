@@ -1,0 +1,37 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/3d/cast/cinder_jackal_v3.glb" id="1"]
+
+[node name="cinder_jackal_v3" type="Node3D"]
+
+[node name="Body" parent="." instance=ExtResource("1")]
+
+[node name="climb_0" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.592, 0.026, 0.395)
+
+[node name="climb_1" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.461, 0.803, 0.329)
+
+[node name="climb_2" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.368, 1.125, 0.329)
+
+[node name="climb_3" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.263, 1.434, 0.329)
+
+[node name="climb_4" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.158, 1.724, 0.329)
+
+[node name="climb_5" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.000, 1.895, 0.329)
+
+[node name="ledge_0" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.592, 0.026, 0.395)
+
+[node name="ledge_2" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.368, 1.125, 0.329)
+
+[node name="ledge_3" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.263, 1.434, 0.329)
+
+[node name="ledge_4" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.158, 1.724, 0.329)
