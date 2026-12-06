@@ -2423,7 +2423,10 @@ func _update_gauge(s: Dictionary) -> void:
 		var climbers: Array = []
 		var ps: Array = s.get("players", [])
 		for i in ps.size():
-			climbers.append({"face": _glass_face(String((ps[i] as Dictionary).get("portrait", ""))),
+			# The same card-style icon as the party panel (Nick, 2026-12-06: "fix
+			# the icons on the climbing bar to be the new ones").
+			var cf := hud_face(ps[i] as Dictionary)
+			climbers.append({"face": _glass_face(String(cf["path"])), "zoom": float(cf["zoom"]),
 				"height": int((ps[i] as Dictionary).get("foothold", 0)), "you": i == _me()})
 		_glass.set_climb(top, climbers)
 		return

@@ -256,6 +256,17 @@ static func face_tile(tex: Texture2D, side: float, radius: int, glassy: bool = t
 	return tile
 
 
+## Re-zoom a face_tile's picture about its centre: 1.0 shows a face-framed
+## icon whole, 1.8 crops an old portrait onto the face.
+static func set_face_zoom(tile: Control, zoom: float) -> void:
+	var t := tile.get_node_or_null("Mask/Face") as TextureRect
+	if t == null:
+		return
+	var side := tile.custom_minimum_size.x
+	t.size = Vector2(side, side) * zoom
+	t.position = Vector2(side * (1.0 - zoom) * 0.5, side * (1.0 - zoom) * 0.5)
+
+
 # --- build --------------------------------------------------------------------
 
 func _ready() -> void:
@@ -709,6 +720,7 @@ func set_climb(top: int, hunters: Array) -> void:
 		dot.visible = i < hunters.size()
 		if i < hunters.size():
 			(dot.get_node("Mask/Face") as TextureRect).texture = (hunters[i] as Dictionary).get("face") as Texture2D
+			set_face_zoom(dot, float((hunters[i] as Dictionary).get("zoom", 1.8)))
 	_place_climb()
 
 

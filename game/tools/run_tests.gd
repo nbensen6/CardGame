@@ -2432,6 +2432,7 @@ func _init() -> void:
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
 	_test_lava_drips_and_motes_glow()
+	_test_climb_bar_uses_the_card_style_icons()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -32548,3 +32549,21 @@ func _test_lava_drips_and_motes_glow() -> void:
 	_expect(drops.split_scale and drops.scale_curve_y != null, "the drop stretches as it falls")
 	set.free()
 	_expect(Combat3D.MOTE_SHADER.code.contains("blend_add"), "the rising motes glow additively")
+
+
+## Nick, 2026-12-06: "fix the icons on the climbing bar to be the new ones".
+## The climb bar's dots show the same face-framed icon as the party panel,
+## whole; set_face_zoom puts a re-used dot back to either framing.
+func _test_climb_bar_uses_the_card_style_icons() -> void:
+	var dot := GlassHud.face_tile(null, 22, 11)
+	var face := dot.get_node("Mask/Face") as TextureRect
+	GlassHud.set_face_zoom(dot, 1.0)
+	_expect(face.size == Vector2(22, 22) and face.position == Vector2.ZERO,
+		"a climb dot shows the new icon whole")
+	GlassHud.set_face_zoom(dot, 1.8)
+	_expect(is_equal_approx(face.size.x, 22.0 * 1.8), "and an old portrait still zooms onto its face")
+	dot.free()
+	var src := (load("res://views/combat_3d.gd") as GDScript).source_code
+	var at := src.find("func _update_gauge(")
+	_expect(at >= 0 and src.substr(at, 900).contains("hud_face("),
+		"the climb bar picks its faces with hud_face, like the party panel")
