@@ -266,51 +266,51 @@ gizmo_extents = 0.6
 [node name="FrogPath" type="Node3D" parent="." unique_id=735688549]
 
 [node name="Stone_1" type="Marker3D" parent="FrogPath" unique_id=2044099885]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.4, 4.700, 22.067)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.4, 6.200, 23.067)
 gizmo_extents = 0.6
 
 [node name="Stone_2" type="Marker3D" parent="FrogPath" unique_id=1741808503]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.4, 8.560, 11.653)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.4, 11.560, 13.653)
 gizmo_extents = 0.6
 
 [node name="Stone_3" type="Marker3D" parent="FrogPath" unique_id=925449888]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.6, 12.420, 1.240)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.6, 16.920, 4.240)
 gizmo_extents = 0.6
 
 [node name="Stone_4" type="Marker3D" parent="FrogPath" unique_id=558848330]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.3, 16.280, -9.173)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.3, 22.280, -5.173)
 gizmo_extents = 0.6
 
 [node name="Stone_5" type="Marker3D" parent="FrogPath" unique_id=2049360079]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.8, 20.140, -19.587)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.8, 27.640, -14.587)
 gizmo_extents = 0.6
 
 [node name="Stone_6" type="Marker3D" parent="FrogPath" unique_id=972910669]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.2, 24.000, -30.000)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.2, 33.000, -24.000)
 gizmo_extents = 0.6
 
 [node name="GoblinPath" type="Node3D" parent="." unique_id=180683319]
 
 [node name="Stone_1" type="Marker3D" parent="GoblinPath" unique_id=1300262350]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 4.700, 22.067)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 6.200, 23.067)
 gizmo_extents = 0.6
 
 [node name="Stone_2" type="Marker3D" parent="GoblinPath" unique_id=647628786]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 8.560, 11.653)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 11.560, 13.653)
 gizmo_extents = 0.6
 
 [node name="Stone_3" type="Marker3D" parent="GoblinPath" unique_id=502637868]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 12.420, 1.240)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 16.920, 4.240)
 gizmo_extents = 0.6
 
 [node name="Stone_4" type="Marker3D" parent="GoblinPath" unique_id=1095682125]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.9, 16.280, -9.173)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.9, 22.280, -5.173)
 gizmo_extents = 0.6
 
 [node name="Stone_5" type="Marker3D" parent="GoblinPath" unique_id=1023650401]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.3, 20.140, -19.587)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.3, 27.640, -14.587)
 gizmo_extents = 0.6
 
 [node name="Stone_6" type="Marker3D" parent="GoblinPath" unique_id=476764429]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 24.000, -30.000)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 33.000, -24.000)
 gizmo_extents = 0.6
