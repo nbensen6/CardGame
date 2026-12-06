@@ -17,7 +17,7 @@ REM                            which on this machine is the SECOND monitor
 REM game/override.cfg is a PERMANENT local file now; this only writes one if
 REM it is missing and only deletes the one it wrote (same as shot.cmd).
 setlocal
-set "GODOT=C:\Users\nbens\AppData\Local\Programs\Godot\Godot_v4.7.1-stable_win64_console.exe"
+set "GODOT=G:\Godot\Godot_v4.7.1-stable_win64_console.exe"
 set "OV=%~dp0..\game\override.cfg"
 if not exist "%OV%" (
   > "%OV%" (

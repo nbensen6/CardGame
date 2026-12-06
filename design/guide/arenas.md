@@ -189,8 +189,14 @@ Fog, glow, SSAO, SSIL and the lights themselves don't need it.
 
 ## Refreshing the Ghost
 
-The Ghost is a snapshot. After the fight's code changes (new stones, a
-bigger beast), run this and then reopen the scene:
+The Ghost is a snapshot. The easy way to keep it current is to open the
+arena with `tools\edit_arena.cmd` (the desktop "Jackal Arena_Edit"
+shortcut runs it). It re-bakes the Ghost first whenever the views code,
+the arena scenes or the 3D models are newer than it, then opens the
+editor. If the editor is already open, reopen the scene after a bake.
+
+To bake by hand after the fight's code changes (new stones, a bigger
+beast), run this and then reopen the scene:
 
     tools\bake_arena.cmd                 (the Cinder Jackal)
     tools\bake_arena.cmd bog_leech       (any other beast)

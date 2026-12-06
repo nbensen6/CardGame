@@ -20,7 +20,7 @@ if "%ID:~-1%"=="/" set "ID=%ID:~0,-1%"
 set "ID=%ID:/=%"
 
 :launch
-set "GODOT=C:\Users\nbens\AppData\Local\Programs\Godot\Godot_v4.7.1-stable_win64_console.exe"
+set "GODOT=G:\Godot\Godot_v4.7.1-stable_win64_console.exe"
 REM game\override.cfg keeps AGENT-driven runs off Nick's screen, unfocused and
 REM silent. For a run he asked for by clicking, all three are wrong: no_focus
 REM makes the game ignore the keyboard (2026-09-28, "all my keyboard inputs are

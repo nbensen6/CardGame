@@ -27,7 +27,7 @@ REM Plain ASCII on purpose: an em-dash in a comment breaks cmd parsing under the
 REM OEM codepage, and the failure reads as "'M' is not recognized".
 
 setlocal
-set "GODOT=C:\Users\nbens\AppData\Local\Programs\Godot\Godot_v4.7.1-stable_win64_console.exe"
+set "GODOT=G:\Godot\Godot_v4.7.1-stable_win64_console.exe"
 set "ROOT=%~dp0.."
 
 REM Reimport first. Godot caches imported assets AND the global class-name

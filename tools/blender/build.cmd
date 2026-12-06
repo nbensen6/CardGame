@@ -16,7 +16,7 @@ REM the old one — which looks exactly like the build silently failing.
 
 setlocal enabledelayedexpansion
 set BLENDER=C:\Program Files\Blender Foundation\Blender 4.1\blender.exe
-set GODOT=C:\Users\nbens\AppData\Local\Programs\Godot\Godot_v4.7.1-stable_win64_console.exe
+set GODOT=G:\Godot\Godot_v4.7.1-stable_win64_console.exe
 set HERE=%~dp0
 set ROOT=%~dp0..\..
 set CASTOUT=%ROOT%\game\assets\3d\cast

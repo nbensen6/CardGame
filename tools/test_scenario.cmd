@@ -10,7 +10,7 @@ REM no capture, no quit, a normal focused window on the main screen. '+' in
 REM a value stands for a space so the arguments survive an obsidian:// URL.
 setlocal
 set "ROOT=%~dp0.."
-set "GODOT=C:\Users\nbens\AppData\Local\Programs\Godot\Godot_v4.7.1-stable_win64_console.exe"
+set "GODOT=G:\Godot\Godot_v4.7.1-stable_win64_console.exe"
 REM A harness run killed mid-shot leaves game\override.cfg behind (no_focus):
 REM clear it, or the keyboard never reaches the window.
 del "%ROOT%\game\override.cfg" 2>nul

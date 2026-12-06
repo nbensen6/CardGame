@@ -31,7 +31,7 @@ REM recognized", which took half a dozen runs to pin down in tools\fixer.
 
 setlocal
 set "BLENDER=C:\Program Files\Blender Foundation\Blender 4.1\blender.exe"
-set "GODOT=C:\Users\nbens\AppData\Local\Programs\Godot\Godot_v4.7.1-stable_win64_console.exe"
+set "GODOT=G:\Godot\Godot_v4.7.1-stable_win64_console.exe"
 set "ROOT=%~dp0..\.."
 set "ID=%~1"
 
