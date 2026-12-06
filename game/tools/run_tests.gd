@@ -2428,6 +2428,7 @@ func _init() -> void:
 	_test_titan_reacts_by_blow_and_move()
 	_test_cut_box_drops_only_inside()
 	_test_lab_card_prints_like_the_lab()
+	_test_lab_card_is_round_and_rings_on_hover()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -22198,7 +22199,8 @@ func _test_cost_gems_back_on_a_redesigned_border() -> void:
 		_expect(fr.material.get_shader_parameter("keyline") == Color("111111").lerp(CardView.seat_tint("goblin_mech"), 0.62),
 			"the Card Lab frame's accent is the hunter's seat colour")
 		var lab_costs := 0
-		for c in cv.get_children():
+		# Under the rounded mask now, so search the whole face, not the top level.
+		for c in cv.find_children("*", "Label", true, false):
 			if c is Label and c.text == "2":
 				lab_costs += 1
 		_expect(lab_costs == 1, "a playable card draws its cost exactly once (got %d)" % lab_costs)
@@ -32451,3 +32453,30 @@ func _test_lab_card_prints_like_the_lab() -> void:
 	var at := CardView.frame_mock_layout(spec, 190.0, 266.0)
 	_expect(is_equal_approx((at["cost"] as Rect2).size.x, 22.0) and is_equal_approx((at["title"] as Rect2).size.y, 34.0),
 		"Lab card: at the Lab's own 190 px the coin is its 22 px and the name band its 34")
+
+
+## Nick, 2026-12-06: "get rid of the hour glass and make sure the cards have a
+## rounded border. also add an increase of border size when hovering". Every
+## face layer sits under one rounded mask (the band and panel corners stuck out
+## past the rim), a timed Lab card wears no hourglass, and hover shows a ring.
+func _test_lab_card_is_round_and_rings_on_hover() -> void:
+	var cv := CardView.new()
+	cv.setup({"name": "Hop", "id": "hop", "cost": 0, "character": "frog",
+		"timed": true, "foil": true, "type": "skill", "text": "Climb 1."}, true, false)
+	_expect(cv.lab_face(), "a shipped hand card is a Lab card")
+	var mask := cv.get_node_or_null("LabMask") as Panel
+	_expect(mask != null and mask.clip_children == CanvasItem.CLIP_CHILDREN_ONLY,
+		"the Lab face clips to a rounded mask")
+	if mask != null:
+		var sb := mask.get_theme_stylebox("panel") as StyleBoxFlat
+		_expect(sb != null and sb.corner_radius_top_left > 0, "the mask's corners are round")
+		_expect(cv._foil != null and cv._foil.get_parent() == mask,
+			"the foil sheen is clipped by the mask too, not a square over the rim")
+	_expect(cv._clock == null, "a timed Lab card has no hourglass")
+	var ring := cv.get_node_or_null("LabHoverRing") as Control
+	_expect(ring != null and not ring.visible, "the hover ring is hidden at rest")
+	cv._on_hover()
+	_expect(ring != null and ring.visible, "hover shows the ring, like the Lab's :hover")
+	cv._on_unhover()
+	_expect(ring != null and not ring.visible, "leaving hides it again")
+	cv.free()

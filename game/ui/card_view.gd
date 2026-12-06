@@ -275,8 +275,12 @@ func _build_foil(data: Dictionary) -> void:
 	# is a square and lights up the four corners the rounded art does not reach —
 	# which is the same class of bug as the black corner tabs, arriving from the
 	# other direction.
+	# A Lab card's foil goes under its rounded mask, or the square sheen covers
+	# the rim's curved corners.
 	if _face_host != null:
 		_face_host.add_child(_foil)
+	elif is_instance_valid(_lab_mask):
+		_lab_mask.add_child(_foil)
 	else:
 		add_child(_foil)
 	set_process(true)
@@ -417,6 +421,8 @@ func setup(data: Dictionary, playable: bool = true, compact: bool = false) -> vo
 	for child in get_children():
 		child.queue_free()
 	_face_host = null   # _build_borderless sets it; _layer() and _build_foil read it
+	_lab_mask = null    # _lab_round sets these two
+	_lab_ring = null
 	_art_full = null
 	_win = null         # _window_art() sets it if this card has a 3D window
 
@@ -439,7 +445,9 @@ func setup(data: Dictionary, playable: bool = true, compact: bool = false) -> vo
 	_strip.anchor_bottom = 0.86
 	_strip.offset_bottom = 10.0
 	_clock = null
-	if bool(data.get("timed", false)):
+	# The Lab card says TIMED in its type line; no hourglass on top (Nick,
+	# 2026-12-06: "get rid of the hour glass").
+	if bool(data.get("timed", false)) and not lab_face():
 		_clock = _clock_badge(compact, int(data.get("timed_hits", 1)))
 		add_child(_clock)
 	_foil = null
@@ -1757,6 +1765,53 @@ func _build_mock_frame(spec: Dictionary) -> void:
 		cl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 		cl.add_theme_constant_override("outline_size", 4)
 		_place(cl, cr)
+	if lab:
+		_lab_round(float(spec["radius"]))
+
+
+## The Lab card's rounded outline (Nick, 2026-12-06: "make sure the cards have
+## a rounded border"). The name band and the rules panel are rectangles laid
+## over the rim, so their corners stood out past its curve. Every face layer
+## goes under one rounded mask that clips its children to its own shape.
+## Then the hover ring: the Lab's :hover adds a 2 px ring in the hunter's
+## colour outside the border ("box-shadow 0 0 0 2px var(--hue)").
+var _lab_ring: Panel = null
+var _lab_mask: Panel = null
+const LAB_HOVER_RING := 2.0
+func _lab_round(radius: float) -> void:
+	var mask := Panel.new()
+	mask.name = "LabMask"
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color.WHITE
+	sb.set_corner_radius_all(int(round(radius)))
+	sb.anti_aliasing = true
+	mask.add_theme_stylebox_override("panel", sb)
+	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lab_mask = mask
+	var face: Array = get_children()
+	add_child(mask)
+	move_child(mask, 0)
+	mask.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for c in face:
+		(c as Node).reparent(mask, false)
+	_lab_ring = Panel.new()
+	_lab_ring.name = "LabHoverRing"
+	var rs := StyleBoxFlat.new()
+	rs.draw_center = false
+	rs.border_color = seat_tint(String(_data.get("character", "")))
+	rs.set_border_width_all(int(LAB_HOVER_RING))
+	rs.set_corner_radius_all(int(round(radius + LAB_HOVER_RING)))
+	rs.anti_aliasing = true
+	_lab_ring.add_theme_stylebox_override("panel", rs)
+	_lab_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lab_ring.visible = false
+	add_child(_lab_ring)
+	_lab_ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_lab_ring.offset_left = -LAB_HOVER_RING
+	_lab_ring.offset_top = -LAB_HOVER_RING
+	_lab_ring.offset_right = LAB_HOVER_RING
+	_lab_ring.offset_bottom = LAB_HOVER_RING
 
 
 # --- The 3D window, for rares (backlog #84) --------------------------------
@@ -3365,8 +3420,19 @@ func _build_timing_strip() -> Control:
 	return strip
 
 
+## Whether this card wears the Card Lab frame.
+func lab_face() -> bool:
+	if _compact:
+		return false
+	if FRAME_MOCKS.has(frame_mock):
+		return frame_mock == "L"
+	return SHIP_LAB and frame_mock == ""
+
+
 func _on_hover() -> void:
 	# Optional accelerator only — cards remain fully usable by tap (§5).
+	if is_instance_valid(_lab_ring):
+		_lab_ring.visible = true
 	# A rail card slides out of the column instead of scaling: it's already as
 	# wide as the rail, so growing it would just clip on the screen edge.
 	if _compact:
@@ -3377,6 +3443,8 @@ func _on_hover() -> void:
 
 
 func _on_unhover() -> void:
+	if is_instance_valid(_lab_ring):
+		_lab_ring.visible = false
 	if _compact:
 		position.x = 0.0
 		return
