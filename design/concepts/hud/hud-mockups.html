@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HUD mockups — Cinder Jackal fight</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Three HUD directions over a real frame of the game (bg_3d.png, HUD hidden).
+   The hand of cards is the game's own, cropped from with_hud_now.png, so only
+   the HUD around it changes. Nick, 2026-12-06: "a hud that looks more modern". */
+:root { --stage-w: 1280px; --stage-h: 720px; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #111014; color: #eee; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+header { display: flex; gap: 8px; align-items: center; padding: 14px 20px; flex-wrap: wrap; }
+header h1 { font-size: 15px; font-weight: 600; margin-right: 16px; opacity: .85; }
+header button { font: inherit; font-size: 14px; color: #ddd; background: #22202a; border: 1px solid #3a3644; border-radius: 999px; padding: 8px 16px; cursor: pointer; }
+header button.on { background: #f08a3c; border-color: #f08a3c; color: #1a0d05; font-weight: 600; }
+header .note { font-size: 13px; opacity: .6; margin-left: auto; }
+.wrap { padding: 0 20px 24px; }
+.desc { max-width: 1280px; margin: 0 auto 10px; font-size: 14px; line-height: 1.5; opacity: .85; }
+.desc b { color: #f6b27a; }
+.fit { width: 100%; max-width: 1280px; margin: 0 auto; aspect-ratio: 16 / 9; position: relative; }
+.stage { position: absolute; left: 0; top: 0; width: var(--stage-w); height: var(--stage-h); transform-origin: 0 0; overflow: hidden;
+  background: url(bg_3d.png) center / cover no-repeat; border-radius: 6px; }
+.hand { position: absolute; left: 395px; top: 540px; width: 495px; height: 172px;
+  background: url(with_hud_now.png) -395px -540px no-repeat; }
+.hud { position: absolute; inset: 0; display: none; }
+.hud.on { display: block; }
+.frog-tag { position: absolute; left: 532px; top: 466px; }
+
+/* ---------- shared bits ---------- */
+.row { display: flex; align-items: center; }
+.num { font-family: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.ico { width: 18px; height: 18px; display: inline-block; vertical-align: middle; }
+
+/* ================= A. EMBER GLASS ================= */
+.A .glass { background: rgba(22, 14, 18, .55); backdrop-filter: blur(10px) saturate(1.2);
+  border: 1px solid rgba(255, 150, 80, .28); border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
+.A .boss { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); width: 520px; padding: 10px 16px 12px; }
+.A .boss .name { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
+.A .boss .hp { font-size: 15px; margin-left: auto; }
+.A .bar { height: 12px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 8px; position: relative; }
+.A .bar i { position: absolute; inset: 0; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #c2271b, #ff6a2b 70%, #ffb15c); box-shadow: 0 0 12px rgba(255,100,40,.6); }
+.A .bar .notch { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(0,0,0,.35); }
+.A .intent { position: absolute; right: -86px; top: 6px; width: 72px; height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.A .intent .v { font-size: 22px; font-weight: 600; color: #ff8a5a; line-height: 1; }
+.A .intent .l { font-size: 10px; letter-spacing: .12em; opacity: .7; margin-top: 3px; }
+.A .chips { display: flex; gap: 6px; margin-top: 8px; }
+.A .chip { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(255,140,60,.14); border: 1px solid rgba(255,140,60,.3); }
+.A .topr { position: absolute; right: 16px; top: 16px; display: flex; gap: 8px; }
+.A .iconbtn { width: 44px; height: 44px; display: grid; place-items: center; }
+.A .party { position: absolute; left: 16px; top: 16px; width: 230px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.A .p { display: flex; gap: 10px; align-items: center; }
+.A .av { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; }
+.A .p .meta { flex: 1; }
+.A .p .who { font-size: 12px; opacity: .85; display: flex; justify-content: space-between; }
+.A .p .mini { height: 7px; border-radius: 999px; background: rgba(255,255,255,.08); margin-top: 5px; overflow: hidden; }
+.A .p .mini i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #3fbf6a, #9be36a); }
+.A .p.ally { opacity: .8; }
+.A .energy { position: absolute; left: 36px; bottom: 34px; width: 108px; height: 108px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #ffe1a1, #ff9a3c 35%, #c2431a 70%, #5a1508);
+  box-shadow: 0 0 30px rgba(255,130,40,.7), inset 0 -8px 18px rgba(0,0,0,.35); display: grid; place-items: center; }
+.A .energy .v { font-size: 44px; font-weight: 700; color: #2a0d03; text-shadow: 0 1px 0 rgba(255,255,255,.4); line-height: 1; }
+.A .energy .of { font-size: 13px; color: #3a1405; margin-top: -4px; text-align: center; }
+.A .piles { position: absolute; left: 160px; bottom: 30px; display: flex; flex-direction: column; gap: 6px; }
+.A .pile { width: 120px; padding: 6px 10px; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.A .pile b { margin-left: auto; font-size: 16px; }
+.A .endturn { position: absolute; right: 24px; bottom: 34px; width: 170px; height: 58px; border-radius: 16px; border: 0;
+  background: linear-gradient(180deg, #ffb46a, #f0702c); color: #2a0e02; font-size: 18px; font-weight: 700; letter-spacing: .04em;
+  box-shadow: 0 0 0 1px rgba(255,220,180,.4) inset, 0 8px 24px rgba(240,110,40,.55); }
+.A .switch { position: absolute; right: 24px; bottom: 102px; width: 170px; height: 40px; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.A .climb { position: absolute; right: 24px; top: 180px; width: 56px; height: 300px; padding: 10px 0; display: flex; flex-direction: column; align-items: center; }
+.A .climb .track { flex: 1; width: 6px; border-radius: 999px; background: rgba(255,255,255,.1); position: relative; margin: 10px 0; }
+.A .climb .fill { position: absolute; bottom: 0; left: 0; right: 0; height: 18%; border-radius: 999px; background: linear-gradient(0deg, #3fbf6a, #ffb15c); }
+.A .climb .dot { position: absolute; left: 50%; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%, 50%); display: grid; place-items: center; font-size: 11px; }
+.A .climb .lbl { font-size: 10px; letter-spacing: .1em; opacity: .75; text-align: center; }
+.A .hpTag { padding: 3px 10px; font-size: 12px; display: flex; gap: 6px; align-items: center; border-radius: 999px; }
+
+/* ================= B. OBSIDIAN MINIMAL ================= */
+.B { --ink: #f3efe9; --line: rgba(243,239,233,.22); --hot: #ff7a3d; }
+.B .panel { background: rgba(10,9,12,.78); border: 1px solid var(--line); }
+.B .cap { font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: rgba(243,239,233,.6); }
+.B .boss { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 600px; padding: 14px 20px 14px; border-top: 0; }
+.B .boss .name { font-size: 18px; font-weight: 300; letter-spacing: .3em; text-transform: uppercase; color: var(--ink); }
+.B .boss .hp { margin-left: auto; font-size: 18px; color: var(--ink); }
+.B .bar { height: 4px; background: rgba(243,239,233,.12); margin-top: 10px; position: relative; }
+.B .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--ink); }
+.B .intentline { display: flex; gap: 18px; margin-top: 10px; font-size: 13px; color: var(--ink); }
+.B .intentline .hot { color: var(--hot); }
+.B .topl { position: absolute; left: 0; top: 0; display: flex; }
+.B .topl .panel, .B .topr .panel { border-top: 0; padding: 12px 18px; font-size: 13px; color: var(--ink); }
+.B .topl .panel { border-left: 0; }
+.B .topr { position: absolute; right: 0; top: 0; display: flex; }
+.B .topr .panel { border-right: 0; border-left: 1px solid var(--line); }
+.B .topr .panel + .panel { border-left: 0; }
+.B .party { position: absolute; left: 0; bottom: 140px; width: 220px; border-left: 0; }
+.B .p { padding: 12px 18px; display: flex; gap: 12px; align-items: baseline; }
+.B .p + .p { border-top: 1px solid var(--line); }
+.B .p .n { font-size: 26px; font-weight: 300; color: var(--ink); }
+.B .p .bar { margin-top: 6px; }
+.B .p .bar i { background: #7ee08a; }
+.B .p.ally .n { font-size: 18px; opacity: .7; }
+.B .energy { position: absolute; left: 0; bottom: 24px; width: 220px; height: 100px; border-left: 0; padding: 14px 18px; display: flex; gap: 18px; align-items: center; }
+.B .energy .v { font-size: 64px; font-weight: 200; line-height: .9; color: var(--ink); }
+.B .pips { display: flex; gap: 6px; margin-top: 8px; }
+.B .pips i { width: 14px; height: 14px; border: 1px solid var(--hot); transform: rotate(45deg); }
+.B .pips i.full { background: var(--hot); }
+.B .piles { position: absolute; left: 232px; bottom: 24px; display: flex; flex-direction: column; gap: 0; }
+.B .pile { width: 128px; padding: 7px 14px; display: flex; justify-content: space-between; font-size: 12px; color: var(--ink); }
+.B .pile + .pile { border-top: 0; }
+.B .endturn { position: absolute; right: 0; bottom: 24px; width: 220px; height: 64px; border: 0; border-left: 3px solid var(--hot);
+  background: var(--ink); color: #0b0a0d; font-size: 15px; letter-spacing: .3em; text-transform: uppercase; font-weight: 600; text-align: left; padding-left: 22px; }
+.B .switch { position: absolute; right: 0; bottom: 96px; width: 220px; height: 40px; border-right: 0; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink); display: flex; align-items: center; padding-left: 22px; }
+.B .climb { position: absolute; right: 0; top: 170px; width: 84px; height: 320px; border-right: 0; padding: 14px 0; display: flex; flex-direction: column; align-items: center; color: var(--ink); }
+.B .climb .track { flex: 1; width: 1px; background: var(--line); position: relative; margin: 12px 0; }
+.B .climb .fill { position: absolute; bottom: 0; left: -1px; right: -1px; height: 18%; background: #7ee08a; }
+.B .climb .tick { position: absolute; left: -6px; width: 13px; height: 1px; background: var(--line); }
+.B .climb .tick.goal { background: var(--hot); width: 21px; left: -10px; height: 2px; }
+.B .hpTag { font-size: 12px; color: var(--ink); background: rgba(10,9,12,.78); border: 1px solid var(--line); padding: 2px 8px; }
+
+/* ================= C. FORGED RUNE ================= */
+.C { --gold: #ffcf7a; --gold2: #d9822b; --deep: #1b0f12; }
+.C .plate { background: linear-gradient(180deg, rgba(48,24,22,.92), rgba(20,10,12,.92)); position: relative; }
+.C .plate::before { content: ""; position: absolute; inset: 0; padding: 1.5px; background: linear-gradient(180deg, var(--gold), var(--gold2) 50%, #6a2a12);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; clip-path: inherit; }
+.C .cham { clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px); }
+.C .boss { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); width: 500px; height: 70px; padding: 10px 22px; }
+.C .boss .name { font-family: "Bahnschrift", sans-serif; font-weight: 700; font-size: 17px; letter-spacing: .06em; text-transform: uppercase;
+  background: linear-gradient(180deg, #fff4d6, var(--gold) 60%, var(--gold2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.C .boss .hp { margin-left: auto; font-size: 16px; font-weight: 700; color: #fff1dc; }
+.C .bar { height: 14px; margin-top: 7px; background: #120808; position: relative; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.C .bar i { position: absolute; inset: 2px; background: linear-gradient(180deg, #ff8b4a, #d8301b 55%, #8a1610); clip-path: inherit; }
+.C .bar i::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 40%; background: rgba(255,255,255,.25); }
+.C .intent { position: absolute; left: calc(50% + 262px); top: 14px; width: 64px; height: 66px; display: grid; place-items: center;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: linear-gradient(180deg, #ff9a56, #c0301a); }
+.C .intent .v { font-family: "Bahnschrift"; font-weight: 800; font-size: 24px; color: #fff; text-shadow: 0 2px 0 #5a1208; line-height: 1; }
+.C .intent .l { font-size: 9px; color: #ffe; text-align: center; letter-spacing: .1em; }
+.C .party { position: absolute; left: 14px; top: 12px; display: flex; gap: 8px; }
+.C .p { width: 170px; height: 58px; padding: 8px 12px 8px 62px; }
+.C .p .av { position: absolute; left: 6px; top: 6px; width: 46px; height: 46px; display: grid; place-items: center; font-size: 24px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: linear-gradient(180deg, #4b8a4a, #1e4a26); }
+.C .p.ally .av { background: linear-gradient(180deg, #4a6a9a, #1e2c4a); }
+.C .p .who { font-size: 12px; font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: .06em; }
+.C .p .bar { height: 10px; margin-top: 5px; }
+.C .p .bar i { background: linear-gradient(180deg, #a6f07a, #3d9a3a 60%, #1e5a20); }
+.C .p .n { font-size: 11px; color: #fff1dc; margin-top: 2px; }
+.C .topr { position: absolute; right: 14px; top: 12px; display: flex; gap: 8px; }
+.C .gem { width: 46px; height: 46px; display: grid; place-items: center; color: var(--gold); }
+.C .energy { position: absolute; left: 30px; bottom: 30px; width: 120px; height: 120px; display: grid; place-items: center;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: radial-gradient(circle at 50% 40%, #fff0b8, #ffb43c 35%, #e0601c 65%, #6a1a0a); }
+.C .energy::after { content: ""; position: absolute; inset: 6px; clip-path: inherit; border: 0; box-shadow: inset 0 0 0 3px rgba(255,240,200,.55); }
+.C .energy .v { font-family: "Bahnschrift"; font-weight: 800; font-size: 52px; color: #fff; text-shadow: 0 3px 0 #7a2208, 0 0 18px rgba(255,200,120,.8); line-height: 1; }
+.C .energy .of { font-size: 12px; color: #fff3d0; text-align: center; font-weight: 700; }
+.C .piles { position: absolute; left: 162px; bottom: 32px; display: flex; gap: 8px; align-items: flex-end; }
+.C .pile { width: 58px; height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.C .pile b { font-family: "Bahnschrift"; font-size: 22px; color: #fff1dc; }
+.C .pile span { font-size: 10px; color: var(--gold); text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+.C .endturn { position: absolute; right: 20px; bottom: 30px; width: 186px; height: 66px; border: 0; cursor: pointer;
+  clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  background: linear-gradient(180deg, #fff0b0, #ffb340 45%, #d9641c); color: #3a1204; font-family: "Bahnschrift"; font-weight: 800; font-size: 20px;
+  text-transform: uppercase; letter-spacing: .05em; text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+.C .switch { position: absolute; right: 30px; bottom: 104px; width: 166px; height: 40px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 12px; color: var(--gold); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.C .climb { position: absolute; right: 22px; top: 170px; width: 60px; height: 300px; display: flex; flex-direction: column; align-items: center; padding: 14px 0; }
+.C .climb .track { flex: 1; width: 10px; background: #120808; position: relative; margin: 10px 0; }
+.C .climb .fill { position: absolute; bottom: 2px; left: 2px; right: 2px; height: 18%; background: linear-gradient(0deg, #3d9a3a, #a6f07a); }
+.C .climb .rune { position: absolute; left: 50%; transform: translate(-50%, 50%); width: 26px; height: 26px; display: grid; place-items: center; font-size: 12px;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: linear-gradient(180deg, var(--gold), var(--gold2)); color: #3a1204; font-weight: 800; }
+.C .climb .lbl { font-size: 10px; color: var(--gold); font-weight: 700; letter-spacing: .08em; }
+.C .hpTag { padding: 3px 12px; font-size: 12px; font-weight: 700; color: #fff1dc; }
+
+/* ---------- live bits ---------- */
+@keyframes pulse { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
+.endturn { animation: pulse 2.4s ease-in-out infinite; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HUD mockups · Cinder Jackal</h1>
+  <button data-s="A" class="on">A · Ember Glass</button>
+  <button data-s="B">B · Obsidian Minimal</button>
+  <button data-s="C">C · Forged Rune</button>
+  <button data-s="now">Today's HUD</button>
+  <span class="note">Keys 1–4 switch · the scene and hand are the real game</span>
+</header>
+<div class="wrap">
+  <p class="desc" id="desc"></p>
+  <div class="fit" id="fit">
+    <div class="stage" id="stage">
+
+      <!-- ============ A ============ -->
+      <div class="hud A on" data-s="A">
+        <div class="glass boss">
+          <div class="row"><span class="name">The Cinder Jackal</span><span class="hp num">70 / 70</span></div>
+          <div class="bar"><i></i><span class="notch" style="left:25%"></span><span class="notch" style="left:50%"></span><span class="notch" style="left:75%"></span></div>
+          <div class="chips"><span class="chip">🔥 Burning aura</span><span class="chip">⛰ Climb to the sigil</span></div>
+          <div class="glass intent"><span class="v num">⚔ 7</span><span class="l">NEXT</span></div>
+        </div>
+        <div class="glass party">
+          <div class="p"><div class="glass av">🐸</div><div class="meta"><div class="who"><span>Frog · you</span><span class="num">42/42</span></div><div class="mini"><i style="width:100%"></i></div></div></div>
+          <div class="p ally"><div class="glass av">👺</div><div class="meta"><div class="who"><span>Goblin · 2 energy</span><span class="num">38/40</span></div><div class="mini"><i style="width:95%"></i></div></div></div>
+        </div>
+        <div class="topr"><div class="glass iconbtn" title="Log">📜</div><div class="glass iconbtn" title="Menu">☰</div></div>
+        <div class="glass climb"><span class="lbl">SIGIL</span><div class="track"><div class="fill"></div><span class="glass dot" style="bottom:18%">🐸</span><span class="glass dot" style="bottom:12%;left:120%">👺</span></div><span class="lbl num">5 UP</span></div>
+        <div class="frog-tag"><span class="glass hpTag num">❤ 42</span></div>
+        <div class="energy"><div><div class="v num">3</div><div class="of num">of 3</div></div></div>
+        <div class="piles"><div class="glass pile">🂠 Draw<b class="num">5</b></div><div class="glass pile">♻ Discard<b class="num">0</b></div><div class="glass pile">🔥 Burn<b class="num">0</b></div></div>
+        <div class="glass switch">👺 Switch to Goblin</div>
+        <button class="endturn">End Turn</button>
+      </div>
+
+      <!-- ============ B ============ -->
+      <div class="hud B" data-s="B">
+        <div class="panel boss">
+          <div class="row"><span class="name">The Cinder Jackal</span><span class="hp num">70<span style="opacity:.45"> / 70</span></span></div>
+          <div class="bar"><i></i></div>
+          <div class="intentline"><span class="hot">Attacks for 7 next</span><span style="opacity:.6">Burning aura</span><span style="opacity:.6">Climb to the sigil</span></div>
+        </div>
+        <div class="topl"><div class="panel"><span class="cap">Act 1 · Ember</span></div></div>
+        <div class="topr"><div class="panel">Log</div><div class="panel">Menu</div></div>
+        <div class="panel party">
+          <div class="p"><div style="flex:1"><div class="cap">Frog · you</div><div class="row" style="gap:8px;align-items:baseline"><span class="n num">42</span><span style="opacity:.5;font-size:12px">/ 42</span></div><div class="bar"><i></i></div></div></div>
+          <div class="p ally"><div style="flex:1"><div class="cap">Goblin · ally</div><div class="row" style="gap:8px;align-items:baseline"><span class="n num">38</span><span style="opacity:.5;font-size:12px">/ 40 · 2 energy</span></div><div class="bar"><i style="width:95%"></i></div></div></div>
+        </div>
+        <div class="panel climb"><span class="cap">Sigil</span><div class="track"><span class="tick goal" style="top:0"></span><span class="tick" style="top:20%"></span><span class="tick" style="top:40%"></span><span class="tick" style="top:60%"></span><span class="tick" style="top:80%"></span><div class="fill"></div></div><span class="num" style="font-size:20px;font-weight:300">5</span><span class="cap">to go</span></div>
+        <div class="frog-tag"><span class="hpTag num">42</span></div>
+        <div class="panel energy"><div class="v num">3</div><div><div class="cap">Energy</div><div class="pips"><i class="full"></i><i class="full"></i><i class="full"></i></div></div></div>
+        <div class="piles"><div class="panel pile"><span>Draw</span><span class="num">5</span></div><div class="panel pile"><span>Discard</span><span class="num">0</span></div><div class="panel pile"><span>Burn</span><span class="num">0</span></div></div>
+        <div class="panel switch">Switch → Goblin</div>
+        <button class="endturn">End turn</button>
+      </div>
+
+      <!-- ============ C ============ -->
+      <div class="hud C" data-s="C">
+        <div class="plate cham boss">
+          <div class="row"><span class="name">The Cinder Jackal</span><span class="hp num">70 / 70</span></div>
+          <div class="bar"><i></i></div>
+        </div>
+        <div class="intent"><div><div class="v">7</div><div class="l">ATTACK</div></div></div>
+        <div class="party">
+          <div class="plate cham p"><div class="av">🐸</div><div class="who">Frog</div><div class="bar"><i></i></div><div class="n num">42 / 42</div></div>
+          <div class="plate cham p ally"><div class="av">👺</div><div class="who">Goblin</div><div class="bar"><i style="right:7%"></i></div><div class="n num">38 / 40 · ⚡2</div></div>
+        </div>
+        <div class="topr"><div class="plate cham gem">📜</div><div class="plate cham gem">☰</div></div>
+        <div class="plate cham climb"><span class="lbl">SIGIL</span><div class="track"><div class="fill"></div><span class="rune" style="bottom:18%">5</span></div><span class="lbl">CLIMB</span></div>
+        <div class="frog-tag"><span class="plate cham hpTag num">42</span></div>
+        <div class="energy"><div><div class="v num">3</div><div class="of">/ 3</div></div></div>
+        <div class="piles"><div class="plate cham pile"><b>5</b><span>Draw</span></div><div class="plate cham pile"><b>0</b><span>Discard</span></div><div class="plate cham pile"><b>0</b><span>Burn</span></div></div>
+        <div class="plate cham switch">⇄ Goblin</div>
+        <button class="endturn">End Turn</button>
+      </div>
+
+      <div class="hud now" data-s="now" style="background:url(with_hud_now.png) 0 0 / 1280px 720px"></div>
+      <div class="hand" id="hand"></div>
+    </div>
+  </div>
+</div>
+<script>
+const DESC = {
+  A: "<b>Ember Glass.</b> Frosted dark glass with a thin ember edge, rounded corners, and a glowing energy orb. Boss banner top-centre with its next attack beside it; both hunters top-left. Soft, warm, modern — closest to the lava scene.",
+  B: "<b>Obsidian Minimal.</b> Flat near-black panels docked to the screen edges, hairline borders, light thin numbers, one hot accent colour for what matters (the boss's attack, End Turn). Premium and quiet: the scene does the talking.",
+  C: "<b>Forged Rune.</b> Chamfered plates with gold-to-ember edges, hexagon gems for energy, portraits and the boss's attack, chunky bold numbers. The most 'game-y' and punchy — modern stylised fantasy.",
+  now: "<b>Today's HUD</b>, for comparison.",
+};
+const fit = document.getElementById('fit'), stage = document.getElementById('stage'), hand = document.getElementById('hand');
+function scale() { stage.style.transform = `scale(${fit.clientWidth / 1280})`; }
+addEventListener('resize', scale); scale();
+function show(s) {
+  document.querySelectorAll('.hud').forEach(h => h.classList.toggle('on', h.dataset.s === s));
+  document.querySelectorAll('header button').forEach(b => b.classList.toggle('on', b.dataset.s === s));
+  hand.style.display = s === 'now' ? 'none' : '';
+  document.getElementById('desc').innerHTML = DESC[s];
+}
+document.querySelectorAll('header button').forEach(b => b.onclick = () => show(b.dataset.s));
+addEventListener('keydown', e => { const k = {1:'A',2:'B',3:'C',4:'now'}[e.key]; if (k) show(k); });
+show('A');
+</script>
+</body>
+</html>

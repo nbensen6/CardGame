@@ -116,6 +116,9 @@ var _play := false
 ## bake_arena — once the fight is on screen, write its hand-editable arena
 ## scene and Ghost (combat_3d.bake_arena). Run through tools\bake_arena.cmd.
 var _bake := false
+## nohud — hide every 2D layer (HUD, hand, overlays) before the capture: the
+## bare 3D scene, as a background for HUD mockups (2026-12-06).
+var _nohud := false
 
 
 ## Take the shot without stealing the screen.
@@ -165,6 +168,8 @@ func _initialize() -> void:
 		var a: String = raw.replace("+", " ") if _play else raw
 		if a == "bake_arena":
 			_bake = true
+		if a == "nohud":
+			_nohud = true
 		if a == "foil":
 			CardView.force_foil = true
 		if a == "borderless":
@@ -1948,10 +1953,24 @@ func _grid(shots: Array[Image]) -> void:
 		_strip.blit_rect(im, Rect2i(0, 0, w, h), Vector2i((i % cols) * w, (i / cols) * h))
 
 
+## Hide every CanvasLayer and top-level Control under n (nohud).
+func _hide_2d(n: Node) -> void:
+	for c in n.get_children():
+		if c is CanvasLayer:
+			(c as CanvasLayer).visible = false
+		elif c is Control:
+			(c as Control).visible = false
+		else:
+			_hide_2d(c)
+
+
 func _save_and_quit() -> void:
 	if not quits_after_shot(OS.get_cmdline_user_args()):
 		print("PLAY READY: scenario is live. Close the window when done.")
 		return
+	if _nohud:
+		_hide_2d(root)
+		await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var img := root.get_viewport().get_texture().get_image() if _strip == null else _strip
 	var saved: Error = img.save_png(_out)
