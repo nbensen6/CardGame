@@ -28,6 +28,7 @@
         "take_aim"
       ],
       "portrait": "res://assets/portraits/frog.png",
+      "hud_icon": "res://assets/portraits/frog_icon.png",
       "reward_pool": [
         "finale",
         "drumroll",
@@ -285,6 +286,7 @@
         "catapult"
       ],
       "portrait": "res://assets/portraits/goblin_mech.png",
+      "hud_icon": "res://assets/portraits/goblin_icon.png",
       "reward_pool": [
         "grand_contraption",
         "wrecking_ball",

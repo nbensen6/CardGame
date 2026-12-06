@@ -1800,6 +1800,15 @@ func _glass_face(path: String) -> Texture2D:
 	return _glass_faces[path]
 
 
+## The party HUD's face for a player: the character's flat icon, shown whole,
+## or the old portrait zoomed onto the face when it has none.
+static func hud_face(p: Dictionary) -> Dictionary:
+	var icon := Content.character_hud_icon(String(p.get("character", "")))
+	if icon != "" and ResourceLoader.exists(icon):
+		return {"path": icon, "zoom": 1.0}
+	return {"path": String(p.get("portrait", "")), "zoom": 1.8}
+
+
 ## "The Goblin Engineer" -> "Goblin": the party strip's short name.
 static func glass_short_name(full: String) -> String:
 	var n := full.strip_edges()
@@ -12594,7 +12603,8 @@ func _render_party(s: Dictionary, boss_target: int, move: Dictionary, add_attack
 		var pl: Array = s.get("players", [])
 		for i in pl.size():
 			var p: Dictionary = pl[i]
-			rows.append({"face": _glass_face(String(p.get("portrait", ""))),
+			var hf := hud_face(p)
+			rows.append({"face": _glass_face(String(hf["path"])), "zoom": float(hf["zoom"]),
 				"name": glass_short_name(String(p.get("name", ""))), "hp": int(p.get("hp", 0)),
 				"max_hp": int(p.get("max_hp", 1)), "energy": int(p.get("energy", 0)), "you": i == _me()})
 		_glass.set_party(rows)
@@ -12655,7 +12665,8 @@ func _show_switch_target(players: Array) -> void:
 		var who := glass_short_name(String(op.get("name", "")))
 		if String(_switch_btn.get_meta("glass_who", "")) != who:
 			_switch_btn.set_meta("glass_who", who)
-			GlassHud.dress_switch(_switch_btn, _glass_face(String(op.get("portrait", ""))), who)
+			var of := hud_face(op)
+			GlassHud.dress_switch(_switch_btn, _glass_face(String(of["path"])), who, float(of["zoom"]))
 		else:
 			_switch_btn.text = ""
 			_switch_btn.icon = null

@@ -289,6 +289,14 @@ static func character_name(id: String) -> String:
 	var chars: Dictionary = _read_json(CHARACTERS_PATH).get("characters", {})
 	return String((chars.get(id, {}) as Dictionary).get("name", id))
 
+## The party HUD's face: a flat icon in the card art's style (Nick, 2026-12-06:
+## "change the hud of the frog and goblin in the corner to match how they look
+## on cards"). Already framed on the face, so the tile shows it whole. "" when a
+## character has none; the HUD then falls back to the portrait.
+static func character_hud_icon(id: String) -> String:
+	var chars: Dictionary = _read_json(CHARACTERS_PATH).get("characters", {})
+	return String((chars.get(id, {}) as Dictionary).get("hud_icon", ""))
+
 static func character_portrait(id: String) -> String:
 	var chars: Dictionary = _read_json(CHARACTERS_PATH).get("characters", {})
 	return String((chars.get(id, {}) as Dictionary).get("portrait", ""))

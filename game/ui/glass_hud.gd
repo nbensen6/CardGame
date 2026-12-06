@@ -220,7 +220,9 @@ static func fill_to(rect: ColorRect, host: Control) -> void:
 
 ## A portrait cut to a rounded tile, the face filling it (the mockup's
 ## object-fit: cover, zoomed 1.8x about its centre).
-static func face_tile(tex: Texture2D, side: float, radius: int, glassy: bool = true) -> Panel:
+## `zoom` 1.0 shows a face-framed icon whole.
+static func face_tile(tex: Texture2D, side: float, radius: int, glassy: bool = true,
+		zoom: float = 1.8) -> Panel:
 	var tile := Panel.new()
 	tile.custom_minimum_size = Vector2(side, side)
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -248,7 +250,6 @@ static func face_tile(tex: Texture2D, side: float, radius: int, glassy: bool = t
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var zoom := 1.8
 	t.size = Vector2(side, side) * zoom
 	t.position = Vector2(side * (1.0 - zoom) * 0.5, side * (1.0 - zoom) * 0.5)
 	mask.add_child(t)
@@ -593,7 +594,8 @@ func _party_row(d: Dictionary) -> HBoxContainer:
 	row.add_theme_constant_override("separation", 10)
 	if not bool(d.get("you", false)):
 		row.modulate = Color(1, 1, 1, 0.8)
-	var face := face_tile(d.get("face") as Texture2D, 40, 12)
+	var face := face_tile(d.get("face") as Texture2D, 40, 12, true,
+		float(d.get("zoom", 1.8)))
 	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(face)
 	var meta := VBoxContainer.new()
@@ -837,7 +839,7 @@ static func dress_icon_button(b: Button, icon_name: String) -> void:
 
 
 ## Switch: glass, the other hunter's face in a 22 px tile and "Switch to <name>".
-static func dress_switch(b: Button, face: Texture2D, who: String) -> void:
+static func dress_switch(b: Button, face: Texture2D, who: String, zoom: float = 1.8) -> void:
 	dress_glass_button(b, GLASS_RADIUS, 0.0, 0.0)
 	b.text = ""
 	b.icon = null
@@ -853,7 +855,7 @@ static func dress_switch(b: Button, face: Texture2D, who: String) -> void:
 		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for c in row.get_children():
 		c.queue_free()
-	var tile := face_tile(face, 22, 6, false)
+	var tile := face_tile(face, 22, 6, false, zoom)
 	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(tile)
 	row.add_child(label("Switch to %s" % who, 13))

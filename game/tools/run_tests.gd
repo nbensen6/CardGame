@@ -2429,6 +2429,7 @@ func _init() -> void:
 	_test_cut_box_drops_only_inside()
 	_test_lab_card_prints_like_the_lab()
 	_test_lab_card_is_round_and_rings_on_hover()
+	_test_party_hud_uses_the_card_style_icons()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -32480,3 +32481,22 @@ func _test_lab_card_is_round_and_rings_on_hover() -> void:
 	cv._on_unhover()
 	_expect(ring != null and not ring.visible, "leaving hides it again")
 	cv.free()
+
+
+## Nick, 2026-12-06: the corner HUD's frog and goblin should look like they do
+## on the cards. Each has a flat icon framed on the face, shown whole (zoom 1);
+## anyone without one keeps the old portrait, zoomed onto the face.
+func _test_party_hud_uses_the_card_style_icons() -> void:
+	for id in ["frog", "goblin_mech"]:
+		var f: Dictionary = Combat3D.hud_face({"character": id, "portrait": "x.png"})
+		_expect(String(f["path"]).ends_with("_icon.png") and ResourceLoader.exists(String(f["path"])),
+			"%s's HUD face is its card-style icon" % id)
+		_expect(is_equal_approx(float(f["zoom"]), 1.0), "%s's icon is shown whole" % id)
+	var other: Dictionary = Combat3D.hud_face({"character": "nobody", "portrait": "res://p.png"})
+	_expect(String(other["path"]) == "res://p.png" and is_equal_approx(float(other["zoom"]), 1.8),
+		"a hunter with no icon keeps its portrait, zoomed")
+	var tile := GlassHud.face_tile(null, 40, 12, true, 1.0)
+	var face := tile.get_node("Mask/Face") as TextureRect
+	_expect(face.size == Vector2(40, 40) and face.position == Vector2.ZERO,
+		"zoom 1 fills the tile exactly, no crop")
+	tile.free()
