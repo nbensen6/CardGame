@@ -260,6 +260,11 @@ const BEAST_CLIPS := {
 				"LeftShoulder": 0.3, "RightShoulder": 0.3, "LeftArm": 0.3, "RightArm": 0.3}},
 		"attack": {"from": "cinder_jackal_v3.glb", "clip": "Punch_Combo", "hit": 0.65, "lunge": 0.3, "slow": 1.35},
 		"hit": {"from": "cinder_jackal_v3.glb", "clip": "Hit_Reaction", "slow": 1.3},
+		# After "hit", the walk home (walk_back_clip): the stagger's steps in
+		# reverse, slower than the stagger itself, upper body in the calm idle.
+		"recover": {"walk_back": ["hit", "idle"], "slow": 1.6,
+			"legs": ["Hips", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase",
+				"RightUpLeg", "RightLeg", "RightFoot", "RightToeBase"]},
 		"death": {"from": "cinder_jackal_v3.glb", "clip": "dying_backwards", "slow": 1.4},
 	},
 }
@@ -313,6 +318,41 @@ static func calm_clip(a: Animation, amounts: Dictionary) -> void:
 					a.track_set_key_value(t, k, (a.track_get_key_value(t, k) as Vector3).lerp(p0, w))
 
 
+## The walk home after a stagger: `legs` (hips included) step back along
+## `from`'s own footwork played in reverse, stretched by `k`, while every other
+## bone holds `rest`'s pose (the calm idle). Nick, 2026-12-05: "after taking
+## damage make it walk back to its starting position" -- Hit_Reaction knocks
+## the jackal about a metre sideways, and the crossfade into idle slid it home
+## across the ground. Reversed, the stagger's own steps carry it back.
+static func walk_back_clip(from: Animation, rest: Animation, legs: Array, k: float) -> Animation:
+	var out := Animation.new()
+	var span := from.length
+	out.length = span * k
+	for t in from.get_track_count():
+		var bone := String(from.track_get_path(t).get_concatenated_subnames())
+		if not bone in legs:
+			continue
+		var nt := out.add_track(from.track_get_type(t))
+		out.track_set_path(nt, from.track_get_path(t))
+		out.track_set_interpolation_type(nt, from.track_get_interpolation_type(t))
+		for i in from.track_get_key_count(t):
+			out.track_insert_key(nt, (span - from.track_get_key_time(t, i)) * k, from.track_get_key_value(t, i))
+	for t in rest.get_track_count():
+		var bone := String(rest.track_get_path(t).get_concatenated_subnames())
+		if bone in legs or rest.track_get_key_count(t) == 0:
+			continue
+		var nt := out.add_track(rest.track_get_type(t))
+		out.track_set_path(nt, rest.track_get_path(t))
+		out.track_set_interpolation_type(nt, rest.track_get_interpolation_type(t))
+		for i in rest.track_get_key_count(t):
+			var at := rest.track_get_key_time(t, i)
+			if at > out.length:
+				break
+			out.track_insert_key(nt, at, rest.track_get_key_value(t, i))
+	out.loop_mode = Animation.LOOP_NONE
+	return out
+
+
 ## Stretches every key of `a` in time by `k` (2 plays it at half speed).
 static func slow_clip(a: Animation, k: float) -> void:
 	if is_equal_approx(k, 1.0) or k <= 0.0:
@@ -339,6 +379,8 @@ static func graft_beast_clips(anim: AnimationPlayer, table: Dictionary) -> float
 	var lib := anim.get_animation_library("")
 	for clip_name in table:
 		var spec: Dictionary = table[clip_name]
+		if spec.has("walk_back"):
+			continue  # made from two grafted clips, below
 		var src_path: String = CAST + String(spec["from"])
 		if not ResourceLoader.exists(src_path):
 			continue
@@ -358,6 +400,14 @@ static func graft_beast_clips(anim: AnimationPlayer, table: Dictionary) -> float
 			if spec.has("hit"):
 				hit = float(spec["hit"])
 		src.free()
+	for clip_name in table:
+		var spec: Dictionary = table[clip_name]
+		var wb: Array = spec.get("walk_back", [])
+		if wb.size() == 2 and lib.has_animation(wb[0]) and lib.has_animation(wb[1]):
+			if lib.has_animation(clip_name):
+				lib.remove_animation(clip_name)
+			lib.add_animation(clip_name, walk_back_clip(lib.get_animation(wb[0]),
+				lib.get_animation(wb[1]), spec.get("legs", []), float(spec.get("slow", 1.0))))
 	for from in table:
 		for to in table:
 			if from != to:
@@ -10637,7 +10687,13 @@ func _beast_play(anim: String) -> void:
 		return
 	var blend := _beast_anim.get_blend_time(_beast_anim.current_animation, anim) \
 		if _beast_anim.current_animation != "" else 0.0
+	# What the last clip queued (its walk home, its idle) is dropped: play()
+	# keeps the queue, and an attack mid-walk would otherwise walk again after.
+	_beast_anim.clear_queue()
 	_beast_anim.play(anim, blend if blend > 0.0 else 0.08)
+	# A stagger walks itself home before it settles (BEAST_CLIPS "recover").
+	if anim == "hit" and _beast_anim.has_animation("recover"):
+		_beast_anim.queue("recover")
 	if _beast_anim.has_animation("idle"):
 		_beast_anim.queue("idle")
 

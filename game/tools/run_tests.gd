@@ -2422,6 +2422,7 @@ func _init() -> void:
 	_test_staircase_slabs_sit_on_the_eyes_sight_line()
 	_test_staircase_slabs_are_chipped_flagstones_with_a_lit_bevel()
 	_test_rigged_jackal_idles_and_punches()
+	_test_titan_walks_home_after_a_hit()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -32249,3 +32250,36 @@ func _test_pedestal_is_a_deep_hex_with_a_plum_top() -> void:
 		"wound_lit() carries each corner's colour with it when it swaps")
 	_expect(((lit[1][0] as Vector3) - (lit[0][0] as Vector3)).cross((lit[2][0] as Vector3) - (lit[0][0] as Vector3)).dot(up) < 0.0,
 		"wound_lit() winds the same way wound() does")
+
+## Nick, 2026-12-05: "after taking damage make it walk back to its starting
+## position". Hit_Reaction staggers the titan about a metre sideways; its
+## "recover" clip has to begin where the stagger left the hips and end back
+## where the idle stands, stepping (the legs move), not sliding.
+func _test_titan_walks_home_after_a_hit() -> void:
+	var path: String = Combat3D.beast_variant_path("cinder_jackal", "_v3")
+	var root: Node3D = (load(path) as PackedScene).instantiate()
+	var ap := Combat3D._find_anim(root)
+	var table: Dictionary = Combat3D.BEAST_CLIPS.get("cinder_jackal_v3", {})
+	if ap == null or table.is_empty():
+		_expect(false, "the titan has its clips")
+		root.free()
+		return
+	Combat3D.graft_beast_clips(ap, table)
+	_expect(ap.has_animation("recover"), "the titan has a walk home")
+	if ap.has_animation("recover"):
+		var hit := ap.get_animation("hit")
+		var rec := ap.get_animation("recover")
+		var idle := ap.get_animation("idle")
+		var hips := func(a: Animation, t: float) -> Vector3:
+			for i in a.get_track_count():
+				if a.track_get_type(i) == Animation.TYPE_POSITION_3D and String(a.track_get_path(i).get_concatenated_subnames()) == "Hips":
+					return a.position_track_interpolate(i, t)
+			return Vector3.INF
+		var knocked: Vector3 = hips.call(hit, hit.length)
+		var home: Vector3 = hips.call(idle, 0.0)
+		_expect(knocked.distance_to(home) > 50.0, "the stagger does knock it off its spot -- %.0f cm" % knocked.distance_to(home))
+		_expect((hips.call(rec, 0.0) as Vector3).distance_to(knocked) < 1.0, "the walk starts where the stagger ended")
+		_expect((hips.call(rec, rec.length) as Vector3).distance_to(home) < 3.0, "and ends back on its spot -- %v vs %v" % [hips.call(rec, rec.length), home])
+		_expect(rec.length > hit.length, "walking home is slower than being knocked away")
+		_expect(rec.loop_mode == Animation.LOOP_NONE, "the walk plays once")
+	root.free()

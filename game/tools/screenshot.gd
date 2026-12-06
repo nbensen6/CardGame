@@ -66,6 +66,7 @@ var _devzoom := 0  # devzoom=N — Dev camera on, then N wheel-ups at the centre
 var _devfly := 0.0  # devfly=secs — Dev camera on, hold W that long in real time
 var _devorbit := 0.0  # devorbit=deg — with devzoom, then swing the dev camera this far round
 var _orbit := 999.0  # 3D combat: drive the orbit camera to this yaw, in degrees
+var _strikeevery := 0.0  # strikeevery=secs — with play: the beast takes a hit every secs
 var _hopevery := 0.0  # hopevery=secs — with play: hunter 0 climbs one Height every secs, wrapping
 var _size := Vector2i.ZERO  # size=WxH — shoot at a different screen shape
 var _slot := -1  # slot=N — force the active hunter, so camera framing can be compared
@@ -251,6 +252,8 @@ func _initialize() -> void:
 			_devfly = float(a.substr(7))
 		elif a.begins_with("devorbit="):
 			_devorbit = float(a.substr(9))
+		elif a.begins_with("strikeevery="):
+			_strikeevery = float(a.substr(12))
 		elif a.begins_with("hopevery="):
 			_hopevery = float(a.substr(9))
 		elif a.begins_with("orbit="):
@@ -1068,6 +1071,8 @@ func _capture() -> void:
 
 	if _hopevery > 0.0:
 		_hop_loop()
+	if _strikeevery > 0.0:
+		_struck_loop()
 
 	if not _deathat.is_empty():
 		await _shoot_death()
@@ -2217,3 +2222,12 @@ func _hop_loop() -> void:
 		var top: int = c.boss.weak_point_height
 		c.players[0].foothold = 0 if c.players[0].foothold >= top else c.players[0].foothold + 1
 		Session.host._broadcast_state()
+
+
+## strikeevery=: the beast is struck again and again, so a recording shows
+## the hit and what it does after it.
+func _struck_loop() -> void:
+	while true:
+		await create_timer(_strikeevery).timeout
+		if current_scene != null and current_scene.has_method("_strike"):
+			current_scene.call("_strike", false)
