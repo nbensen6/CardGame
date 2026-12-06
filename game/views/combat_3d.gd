@@ -11425,16 +11425,20 @@ func _hunter_tween_act(slot: int, anim: String) -> void:
 
 
 ## A point `u` of the way along a lunging hunter's tongue (0 in the mouth, 1
-## at the beast). The beast stands straight behind the hunter from the rest
-## camera, so a straight tongue points into the screen and shows as a sliver;
-## it arcs up by TONGUE_ARC of its length, a lash, and ends TONGUE_SHORT short
-## of the aim point so it lands on the hide rather than inside it.
+## fully out). It flicks TONGUE_REACH toward the beast and no further (Nick,
+## 2026-12-06: "just reach out a bit towards the boss it doesnt need to
+## connect"); it used to stretch the whole gap, tens of metres, and swell.
+## The beast stands straight behind the hunter from the rest camera, so a
+## straight tongue points into the screen and shows as a sliver; it arcs up
+## by TONGUE_ARC of its length. TONGUE_SHORT still stops it short of a beast
+## that is closer than the reach.
 const TONGUE_SHORT := 0.15
-const TONGUE_ARC := 0.05
+const TONGUE_REACH := HUNTER_HEIGHT * 1.6
+const TONGUE_ARC := 0.15
 const TONGUE_SEGMENTS := 14
 static func tongue_point(mouth: Vector3, target: Vector3, u: float) -> Vector3:
 	var gap := target - mouth
-	var reach := maxf(gap.length() - TONGUE_SHORT, 0.0)
+	var reach := minf(maxf(gap.length() - TONGUE_SHORT, 0.0), TONGUE_REACH)
 	if reach <= 0.0:
 		return mouth
 	var end := mouth + gap.normalized() * reach
@@ -11490,8 +11494,8 @@ func _aim_tongue(t: float, slot: int) -> void:
 	var rest := hunter_rest_scale(body)
 	var grow: float = body.scale.y / maxf(rest.y, 0.001)
 	var mouth: Vector3 = holder.transform * (body.position + Vector3(0.0, HUNTER_HEIGHT * 0.55 * grow, 0.0))
-	var target := _beast_box.get_center()
-	var r0 := HUNTER_HEIGHT * 0.14
+	var target := _yaw_point()  # where the beast stands, not its old box
+	var r0 := HUNTER_HEIGHT * 0.05 * grow
 	for i in TONGUE_SEGMENTS:
 		var a := tongue_point(mouth, target, t * float(i) / TONGUE_SEGMENTS)
 		var b := tongue_point(mouth, target, t * float(i + 1) / TONGUE_SEGMENTS)
@@ -11507,13 +11511,13 @@ func _aim_tongue(t: float, slot: int) -> void:
 			side = dir.cross(Vector3.RIGHT)
 		side = side.normalized()
 		var fwd := side.cross(dir).normalized()
-		# Tapers from the mouth, but grows with distance so the far end still
-		# reads from a camera beside the hunter.
-		var r := r0 * (1.0 + 6.0 * float(i) / TONGUE_SEGMENTS * t)
+		# A short tongue needs no swelling to read: an even width, a touch
+		# thinner toward the tip.
+		var r := r0 * (1.0 - 0.3 * float(i) / TONGUE_SEGMENTS)
 		seg.transform = Transform3D(Basis(side * r, dir * length, fwd * r), a + span * 0.5)
 		seg.visible = true
 	var pad := tongue.get_child(TONGUE_SEGMENTS) as MeshInstance3D
-	pad.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * r0 * (1.0 + 10.0 * t)),
+	pad.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * r0 * 1.5),
 		tongue_point(mouth, target, t))
 	tongue.visible = true
 

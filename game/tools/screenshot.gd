@@ -40,6 +40,7 @@
 ##     forces the move it makes, so each move's clip can be shot)
 ##   strikeat=0,0.2,0.5 (a blow lands on the beast, then a grid of its
 ##     reaction; add `weak` for a weak-point blow, the full stagger)
+##   closeup=N lungeat=0.1,0.2 (the close-up while hunter N attacks, a grid)
 ##   closeup=N (a camera a few metres from hunter N, on the main camera's side,
 ##     looking at it: its back shows if it faces the beast, its face if not)
 ##   idleat=0,0.4,0.8,1.2 (a grid of whole frames that many real seconds after
@@ -71,6 +72,7 @@ var _turnat: Array = []  # turnat=0.2,0.8 — the beast's turn over real time
 var _strikeat: Array = []  # strikeat=0,0.2 — the beast's reaction to a blow
 var _move := ""  # move=block — the move the beast makes in turnat
 var _closeup := -1  # closeup=N — a camera beside hunter N
+var _lungeat: Array = []  # lungeat=0.1,0.2 — with closeup=N, hunter N attacks; a grid
 var _pickrect := Rect2()  # pickrect=x0,y0,x1,y1 — with closeup=beast, which mesh verts land there
 var _weak := false  # weak — strikeat lands on the weak point
 var _anim := ""  # anim=attack@0.5 — pose the beast's own animation; see _capture
@@ -253,6 +255,9 @@ func _initialize() -> void:
 		elif a.begins_with("pickrect="):
 			var pr := a.substr(9).split(",")
 			_pickrect = Rect2(float(pr[0]), float(pr[1]), float(pr[2]) - float(pr[0]), float(pr[3]) - float(pr[1]))
+		elif a.begins_with("lungeat="):
+			for t in a.substr(8).split(","):
+				_lungeat.append(float(t))
 		elif a == "closeup=beast":
 			_closeup = 99
 		elif a.begins_with("closeup="):
@@ -2010,6 +2015,9 @@ func _shoot_closeup() -> void:
 		look = box.get_center()
 		aabb_h = box.size.y
 		print("BEASTBOX ", box)
+	if not _lungeat.is_empty():  # the lunge leaps up and forward: room for it
+		look += Vector3.UP * aabb_h * 1.2
+		aabb_h *= 2.2
 	var away := main_cam.global_position - look
 	away.y = 0.0
 	var cam := Camera3D.new()
@@ -2027,6 +2035,16 @@ func _shoot_closeup() -> void:
 		await process_frame
 	if _pickrect.size.x > 0.0:
 		_pick_verts(body, cam)
+	if not _lungeat.is_empty() and _closeup != 99:
+		fight.call("_hunter_tween_act", _closeup, "attack")
+		var t0 := Time.get_ticks_msec()
+		var shots: Array[Image] = []
+		for t in _lungeat:
+			while Time.get_ticks_msec() - t0 < int(float(t) * 1000.0):
+				await process_frame
+			await RenderingServer.frame_post_draw
+			shots.append(root.get_viewport().get_texture().get_image())
+		_grid(shots)
 	await RenderingServer.frame_post_draw
 	await _save_and_quit()
 
