@@ -2424,6 +2424,8 @@ func _init() -> void:
 	_test_rigged_jackal_idles_and_punches()
 	_test_titan_walks_home_after_a_hit()
 	_test_titan_idle_holds_still_and_breathes()
+	_test_titan_clips_face_the_hunters_and_join()
+	_test_titan_reacts_by_blow_and_move()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -32325,3 +32327,80 @@ func _test_titan_idle_holds_still_and_breathes() -> void:
 	_expect(seam < 1e-3, "the breath ends where it starts, so the loop does not jump")
 	_expect(idle.loop_mode == Animation.LOOP_LINEAR, "the idle still loops")
 	root.free()
+
+
+## design/JACKAL-ANIMATION.md, 1 and 2: every titan clip starts facing the
+## idle's front (Meshy's stood 40-60 degrees off), the flinch and the walk
+## home join the idle with no jump, and the punch is one blow.
+func _test_titan_clips_face_the_hunters_and_join() -> void:
+	var path: String = Combat3D.beast_variant_path("cinder_jackal", "_v3")
+	var root: Node3D = (load(path) as PackedScene).instantiate()
+	var ap := Combat3D._find_anim(root)
+	Combat3D.graft_beast_clips(ap, Combat3D.BEAST_CLIPS["cinder_jackal_v3"])
+	var hips_yaw := func(a: Animation) -> float:
+		for i in a.get_track_count():
+			if a.track_get_type(i) == Animation.TYPE_ROTATION_3D and String(a.track_get_path(i).get_concatenated_subnames()) == "Hips":
+				return rad_to_deg(Basis(a.track_get_key_value(i, 0) as Quaternion).get_euler().y)
+		return INF
+	for clip in ["idle", "attack", "hit", "flinch", "slam", "taunt", "guard"]:
+		_expect(ap.has_animation(clip), "the titan has a %s clip" % clip)
+		if ap.has_animation(clip):
+			_expect(absf(float(hips_yaw.call(ap.get_animation(clip)))) < 1.0,
+				"%s starts facing the front -- %.1f deg" % [clip, hips_yaw.call(ap.get_animation(clip))])
+	# Pose gaps, per bone track, at the joins.
+	var gap := func(a: Animation, ta: float, b: Animation, tb: float) -> float:
+		var worst := 0.0
+		for i in a.get_track_count():
+			var j := b.find_track(a.track_get_path(i), a.track_get_type(i))
+			if j < 0:
+				continue
+			match a.track_get_type(i):
+				Animation.TYPE_ROTATION_3D:
+					worst = maxf(worst, a.rotation_track_interpolate(i, ta).angle_to(b.rotation_track_interpolate(j, tb)))
+				Animation.TYPE_POSITION_3D:
+					worst = maxf(worst, a.position_track_interpolate(i, ta).distance_to(b.position_track_interpolate(j, tb)) * 0.01)
+		return worst
+	var idle := ap.get_animation("idle")
+	var fl := ap.get_animation("flinch")
+	var hit := ap.get_animation("hit")
+	var rec := ap.get_animation("recover")
+	_expect(float(gap.call(idle, 0.0, fl, 0.0)) < 0.01, "a flinch starts in the idle's pose")
+	_expect(float(gap.call(fl, fl.length, idle, 0.0)) < 0.01, "and ends in it")
+	_expect(float(gap.call(hit, hit.length, rec, 0.0)) < 0.01, "the walk home starts where the stagger ends, arms too")
+	_expect(float(gap.call(rec, rec.length, idle, 0.0)) < 0.01, "and ends in the idle's stance, hips and all")
+	var atk := ap.get_animation("attack")
+	_expect(atk.length < 3.0, "the punch is one wind-up and one blow, not a three-punch combo -- %.2fs" % atk.length)
+	var hitf := float(atk.get_meta("hit", -1.0))
+	_expect(hitf > 0.2 and hitf < 0.6, "the blow lands inside the cut clip -- %.2f" % hitf)
+	_expect(ap.get_blend_time("idle", "attack") >= 0.5 and ap.get_blend_time("attack", "idle") >= 0.6,
+		"the guard pose gets time to rise and fall")
+	_expect(ap.get_blend_time("hit", "recover") < 0.1, "the walk home needs no blend")
+	var b: Dictionary = Combat3D.enemy_turn_beats(atk.length, hitf)
+	_expect(float(b["hand"]) >= Combat3D.ENEMY_HOLD + atk.length - 0.31,
+		"the new hand waits for the swing to come home")
+	root.free()
+
+
+## design/JACKAL-ANIMATION.md, 3 and 4: the full stagger is for the weak
+## point, a chip flinches, a stagger is never restarted mid-walk, and each
+## move plays its own clip.
+func _test_titan_reacts_by_blow_and_move() -> void:
+	_expect(Combat3D.strike_clip(true, "idle", true) == "hit", "a weak-point blow staggers")
+	_expect(Combat3D.strike_clip(false, "idle", true) == "flinch", "a chip flinches")
+	_expect(Combat3D.strike_clip(false, "flinch", true) == "flinch", "flinches can follow each other")
+	_expect(Combat3D.strike_clip(true, "recover", true) == "", "a stagger walking home is not restarted")
+	_expect(Combat3D.strike_clip(false, "hit", true) == "", "nor interrupted by a chip")
+	_expect(Combat3D.strike_clip(false, "idle", false) == "hit", "a beast with no flinch staggers as before")
+	var all := func(_c: String) -> bool: return true
+	var only_attack := func(c: String) -> bool: return c == "attack"
+	_expect(Combat3D.beast_move_clip("attack", all) == "attack", "an attack punches")
+	_expect(Combat3D.beast_move_clip("claw_sweep", all) == "slam", "the claw sweep slams")
+	_expect(Combat3D.beast_move_clip("attack_all", all) == "slam", "so does the attack on everyone")
+	_expect(Combat3D.beast_move_clip("enrage", all) == "taunt", "the enrage pounds its chest")
+	_expect(Combat3D.beast_move_clip("block", all) == "guard", "a block raises its guard, it does not punch the air")
+	_expect(Combat3D.beast_move_clip("block", only_attack) == "attack", "a beast with only a punch still moves")
+	_expect(Combat3D.beast_move_clip("mystery", all) == "attack", "an unknown move punches")
+	_expect(is_equal_approx(Combat3D.beast_blend("hit", "recover"), Combat3D.BEAST_BLENDS["hit>recover"]), "a named pair wins")
+	_expect(is_equal_approx(Combat3D.beast_blend("slam", "hit"), Combat3D.BEAST_BLENDS["*>hit"]), "then a wildcard")
+	_expect(is_equal_approx(Combat3D.beast_blend("x", "y"), Combat3D.BEAST_CLIP_BLEND), "then the default")
+

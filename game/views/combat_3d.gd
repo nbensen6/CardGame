@@ -220,6 +220,8 @@ var _beast_toon := false
 var _beast_anim: AnimationPlayer = null
 ## Where in the "attack" clip the blow lands, 0..1 (enemy_turn_beats).
 var _beast_hit_frac := ENEMY_BITE_FRAC
+## The clip this turn's move plays (BEAST_MOVE_CLIP).
+var _enemy_clip := "attack"
 ## How much of beast_lunge's body drive the attack gets: 1 for a clip that
 ## does not read as a blow on its own, less for one that does (BEAST_CLIPS).
 var _beast_lunge_k := 1.0
@@ -263,19 +265,78 @@ const BEAST_CLIPS := {
 			"face_front": ["Hips", "Spine02", "Spine01", "Spine", "neck", "Head"],
 			"calm": {"*": 1.0},
 			"breath": {"Spine02": 0.8, "Spine01": 0.6, "Spine": 0.4}, "breath_period": 4.0},
-		"attack": {"from": "cinder_jackal_v3.glb", "clip": "Punch_Combo", "hit": 0.65, "lunge": 0.3, "slow": 1.35, "calm": RIGID_HEAD},
-		"hit": {"from": "cinder_jackal_v3.glb", "clip": "Hit_Reaction", "slow": 1.3, "calm": RIGID_HEAD},
+		# Nick, 2026-12-06, "look into the animation of the jackal" (design/
+		# JACKAL-ANIMATION.md). Meshy's clips stand 40-60 degrees off the idle's
+		# front and the punch twists its back to the hunters, so every clip keeps
+		# one fixed turn to the front (front_clip) and a spine that twists back
+		# against the hips (counter_clip). The punch is cut to
+		# its haymaker ("trim", trim_clip): the two jabs before it hit nothing
+		# while the number waited for the third blow.
+		"attack": {"from": "cinder_jackal_v3.glb", "clip": "Punch_Combo", "hit": 0.67, "lunge": 0.3,
+			"trim": [0.46, 1.0], "slow": 1.8, "front": true, "counter": {"Spine": 0.35, "Spine01": 0.3, "Spine02": 0.25}, "calm": RIGID_HEAD},
+		# The full stagger, for a blow on the weak point: knocked a step aside,
+		# then the walk home. Anything less is a "flinch".
+		"hit": {"from": "cinder_jackal_v3.glb", "clip": "Hit_Reaction", "slow": 1.3,
+			"front": true, "calm": RIGID_HEAD},
+		# A chip of damage: a jolt from the idle a share of the way toward the
+		# stagger's recoil and back (flinch_clip), feet planted, so a three-card
+		# turn does not walk the titan about and neither end jumps.
+		"flinch": {"flinch_of": ["hit", "idle"], "at": 0.22, "amount": 0.4, "length": 0.75,
+			"legs": ["Hips", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase",
+				"RightUpLeg", "RightLeg", "RightFoot", "RightToeBase", "headfront", "head_end"]},
 		# After "hit", the walk home (walk_back_clip): the stagger's steps in
-		# reverse, slower than the stagger itself, upper body in the calm idle.
-		"recover": {"walk_back": ["hit", "idle"], "slow": 1.6,
+		# reverse, slower than the stagger itself; the upper body eases from
+		# where the stagger left it into the idle, and the legs settle into the
+		# idle's stance at the end, so neither hand-off jumps.
+		"recover": {"walk_back": ["hit", "idle"], "slow": 1.6, "settle": 0.6,
 			"legs": ["Hips", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase",
 				"RightUpLeg", "RightLeg", "RightFoot", "RightToeBase"]},
+		# A clip per move, so the telegraph is in the body (PLAYABLE-MINUTE
+		# checks 6 and 8): both fists into the ground for the claw sweep and the
+		# attack on everyone, a chest pound for the enrage, a raised guard for a
+		# block. The guard is the punch's own opening stance, held.
+		"slam": {"from": "cinder_jackal_v3.glb", "clip": "Charged_Ground_Slam", "hit": 0.63, "lunge": 0.3,
+			"slow": 1.35, "front": true, "counter": {"Spine": 0.35, "Spine01": 0.3, "Spine02": 0.25}, "calm": RIGID_HEAD},
+		"taunt": {"from": "cinder_jackal_v3.glb", "clip": "Chest_Pound_Taunt", "hit": 0.65, "lunge": 0.0,
+			"slow": 1.1, "front": true, "counter": {"Spine": 0.35, "Spine01": 0.3, "Spine02": 0.25}, "calm": RIGID_HEAD},
+		"guard": {"from": "cinder_jackal_v3.glb", "clip": "Punch_Combo", "hit": 0.5, "lunge": 0.0,
+			"trim": [0.0, 0.05], "hold": 1.6, "front": true, "counter": {"Spine": 0.35, "Spine01": 0.3, "Spine02": 0.25}, "calm": {"*": 1.0}},
 		"death": {"from": "cinder_jackal_v3.glb", "clip": "dying_backwards", "slow": 1.4, "calm": RIGID_HEAD},
 	},
 }
 ## Crossfade between grafted clips, seconds: Idle hangs the arms at the hips
 ## and Punch_Combo starts in a high guard, so a snap reads as a glitch.
-const BEAST_CLIP_BLEND := 0.3
+## The default; BEAST_BLENDS names the pairs that need their own.
+const BEAST_CLIP_BLEND := 0.4
+## Per hand-off, from anim_lab's pose gaps (design/JACKAL-ANIMATION.md):
+## into a blow or a death fast, out of a big pose slow, and into the walk
+## home almost not at all, since it starts where the stagger ends.
+const BEAST_BLENDS := {
+	"idle>attack": 0.5, "attack>idle": 0.7, "idle>slam": 0.5, "slam>idle": 0.7,
+	"idle>taunt": 0.5, "taunt>idle": 0.6, "idle>guard": 0.6, "guard>idle": 0.6,
+	"*>hit": 0.2, "*>flinch": 0.05, "flinch>idle": 0.1, "hit>recover": 0.05,
+	"recover>idle": 0.3, "*>death": 0.2,
+}
+## Which clip each move plays on the beast's turn. A move with none here,
+## or a clip the model lacks, falls back to "attack".
+const BEAST_MOVE_CLIP := {
+	"attack": "attack", "leech": "attack", "claw_sweep": "slam", "attack_all": "slam",
+	"enrage": "taunt", "frail": "taunt", "curse": "taunt", "block": "guard", "regen": "guard",
+}
+
+
+## The crossfade for one hand-off (BEAST_BLENDS, then BEAST_CLIP_BLEND).
+static func beast_blend(from: String, to: String) -> float:
+	for k in ["%s>%s" % [from, to], "*>%s" % to, "%s>*" % from]:
+		if BEAST_BLENDS.has(k):
+			return float(BEAST_BLENDS[k])
+	return BEAST_CLIP_BLEND
+
+
+## The clip a move plays: BEAST_MOVE_CLIP, when the model has it.
+static func beast_move_clip(kind: String, has: Callable) -> String:
+	var c := String(BEAST_MOVE_CLIP.get(kind, "attack"))
+	return c if bool(has.call(c)) else "attack"
 
 
 ## The clip in `anim` whose name is `clip` or carries it as a "|"-part
@@ -298,6 +359,116 @@ static func face_front(a: Animation, bone: String) -> void:
 			var e := Basis(a.track_get_key_value(t, k) as Quaternion).get_euler()
 			e.y = 0.0
 			a.track_set_key_value(t, k, Basis.from_euler(e).get_rotation_quaternion())
+
+
+## Turns the whole clip about the vertical by one fixed angle, so its first
+## frame faces the idle's front (the hips' turn at 0). One rigid turn of the
+## hips, rotation and position both, moves every bone below them together:
+## the feet keep their footwork, where scaling the turn key by key swung
+## the planted feet round (anim_lab: 45 cm of slide). Meshy's clips stand
+## 40-60 degrees off the idle (design/JACKAL-ANIMATION.md, 1).
+static func front_clip(a: Animation, hips := "Hips") -> void:
+	var rt := -1
+	var pt := -1
+	for t in a.get_track_count():
+		if String(a.track_get_path(t).get_concatenated_subnames()) != hips:
+			continue
+		if a.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+			rt = t
+		elif a.track_get_type(t) == Animation.TYPE_POSITION_3D:
+			pt = t
+	if rt < 0 or a.track_get_key_count(rt) == 0:
+		return
+	var yaw0 := Basis(a.track_get_key_value(rt, 0) as Quaternion).get_euler().y
+	var off := Quaternion(Vector3.UP, -yaw0)
+	for k in a.track_get_key_count(rt):
+		a.track_set_key_value(rt, k, off * (a.track_get_key_value(rt, k) as Quaternion))
+	if pt >= 0:
+		var b := Basis(off)
+		for k in a.track_get_key_count(pt):
+			a.track_set_key_value(pt, k, b * (a.track_get_key_value(pt, k) as Vector3))
+
+
+## Twists each named spine bone against the hips' own turn since the first
+## frame, by its share: the hips keep the clip's twist (and so its
+## footwork), the chest stays toward the hunters. Shares that add to about 1
+## cancel the twist at the shoulders. The punch twisted its back to the
+## camera this way.
+static func counter_clip(a: Animation, shares: Dictionary, hips := "Hips") -> void:
+	var rt := -1
+	for t in a.get_track_count():
+		if a.track_get_type(t) == Animation.TYPE_ROTATION_3D \
+				and String(a.track_get_path(t).get_concatenated_subnames()) == hips:
+			rt = t
+	if rt < 0 or a.track_get_key_count(rt) == 0:
+		return
+	var yaw0 := Basis(a.track_get_key_value(rt, 0) as Quaternion).get_euler().y
+	for t in a.get_track_count():
+		if a.track_get_type(t) != Animation.TYPE_ROTATION_3D:
+			continue
+		var bone := String(a.track_get_path(t).get_concatenated_subnames())
+		if not shares.has(bone):
+			continue
+		var share := float(shares[bone])
+		for k in a.track_get_key_count(t):
+			var at := a.track_get_key_time(t, k)
+			var twist := wrapf(Basis(a.rotation_track_interpolate(rt, at)).get_euler().y - yaw0, -PI, PI)
+			var q := a.track_get_key_value(t, k) as Quaternion
+			a.track_set_key_value(t, k, Quaternion(Vector3.UP, -twist * share) * q)
+
+
+## Sets every key of the named bones to `pose`'s first frame: the flinch
+## stands in the idle's own stance, so neither hand-off moves its feet.
+static func pose_from_clip(a: Animation, pose: Animation, bones: Array) -> void:
+	for t in a.get_track_count():
+		var bone := String(a.track_get_path(t).get_concatenated_subnames())
+		if not bone in bones:
+			continue
+		var pt := pose.find_track(a.track_get_path(t), a.track_get_type(t))
+		if pt < 0 or pose.track_get_key_count(pt) == 0:
+			continue
+		var v: Variant = pose.track_get_key_value(pt, 0)
+		for k in a.track_get_key_count(t):
+			a.track_set_key_value(t, k, v)
+
+
+## Cuts `a` to the span [from, to] (fractions of its length), the cut ends
+## keyed from the curve so the pose there is exact, and moves it to start at 0.
+static func trim_clip(a: Animation, from: float, to: float) -> void:
+	var t0 := a.length * clampf(from, 0.0, 1.0)
+	var t1 := a.length * clampf(to, 0.0, 1.0)
+	if t1 - t0 < 0.01 or (t0 <= 0.0 and t1 >= a.length):
+		return
+	for t in a.get_track_count():
+		var ty := a.track_get_type(t)
+		if a.track_get_key_count(t) == 0:
+			continue
+		var v0: Variant = null
+		var v1: Variant = null
+		match ty:
+			Animation.TYPE_ROTATION_3D:
+				v0 = a.rotation_track_interpolate(t, t0)
+				v1 = a.rotation_track_interpolate(t, t1)
+			Animation.TYPE_POSITION_3D:
+				v0 = a.position_track_interpolate(t, t0)
+				v1 = a.position_track_interpolate(t, t1)
+			Animation.TYPE_SCALE_3D:
+				v0 = a.scale_track_interpolate(t, t0)
+				v1 = a.scale_track_interpolate(t, t1)
+			_:
+				continue
+		var keep: Array = []
+		for k in a.track_get_key_count(t):
+			var at := a.track_get_key_time(t, k)
+			if at > t0 + 0.0001 and at < t1 - 0.0001:
+				keep.append([at - t0, a.track_get_key_value(t, k)])
+		while a.track_get_key_count(t) > 0:
+			a.track_remove_key(t, 0)
+		a.track_insert_key(t, 0.0, v0)
+		for kv in keep:
+			a.track_insert_key(t, float(kv[0]), kv[1])
+		a.track_insert_key(t, t1 - t0, v1)
+	a.length = t1 - t0
 
 
 ## Pulls each named bone's keys toward the clip's first pose by its amount: 1
@@ -362,10 +533,12 @@ static func breath_clip(a: Animation, degrees: Dictionary, period: float) -> voi
 ## damage make it walk back to its starting position" -- Hit_Reaction knocks
 ## the jackal about a metre sideways, and the crossfade into idle slid it home
 ## across the ground. Reversed, the stagger's own steps carry it back.
-static func walk_back_clip(from: Animation, rest: Animation, legs: Array, k: float) -> Animation:
+static func walk_back_clip(from: Animation, rest: Animation, legs: Array, k: float,
+		settle := 0.0) -> Animation:
 	var out := Animation.new()
 	var span := from.length
-	out.length = span * k
+	var walk := span * k
+	out.length = walk + settle
 	for t in from.get_track_count():
 		var bone := String(from.track_get_path(t).get_concatenated_subnames())
 		if not bone in legs:
@@ -375,6 +548,12 @@ static func walk_back_clip(from: Animation, rest: Animation, legs: Array, k: flo
 		out.track_set_interpolation_type(nt, from.track_get_interpolation_type(t))
 		for i in from.track_get_key_count(t):
 			out.track_insert_key(nt, (span - from.track_get_key_time(t, i)) * k, from.track_get_key_value(t, i))
+		# The stagger's first frame is not the idle's stance: settle into it,
+		# or the idle takes over with the hips somewhere else (a 0.9 m jump).
+		if settle > 0.0:
+			var rt := rest.find_track(from.track_get_path(t), from.track_get_type(t))
+			if rt >= 0 and rest.track_get_key_count(rt) > 0:
+				out.track_insert_key(nt, walk + settle, rest.track_get_key_value(rt, 0))
 	for t in rest.get_track_count():
 		var bone := String(rest.track_get_path(t).get_concatenated_subnames())
 		if bone in legs or rest.track_get_key_count(t) == 0:
@@ -382,12 +561,54 @@ static func walk_back_clip(from: Animation, rest: Animation, legs: Array, k: flo
 		var nt := out.add_track(rest.track_get_type(t))
 		out.track_set_path(nt, rest.track_get_path(t))
 		out.track_set_interpolation_type(nt, rest.track_get_interpolation_type(t))
+		# Where the stagger left this bone, then the idle's pose a third of the
+		# way in: the arms come down as the feet start back, not in one snap.
+		var ft := from.find_track(rest.track_get_path(t), rest.track_get_type(t))
+		if ft >= 0 and from.track_get_key_count(ft) > 0:
+			out.track_insert_key(nt, 0.0, from.track_get_key_value(ft, from.track_get_key_count(ft) - 1))
+			out.track_insert_key(nt, out.length * 0.35, rest.track_get_key_value(t, 0))
+			out.track_insert_key(nt, out.length, rest.track_get_key_value(t, 0))
+			continue
 		for i in rest.track_get_key_count(t):
 			var at := rest.track_get_key_time(t, i)
 			if at > out.length:
 				break
 			out.track_insert_key(nt, at, rest.track_get_key_value(t, i))
 	out.loop_mode = Animation.LOOP_NONE
+	return out
+
+
+## A flinch made from two clips: every bone but `held` starts in `rest`'s
+## pose, snaps `amount` of the way toward where `hit` has it at `at` (a
+## fraction) in the first sixth, and eases home by the end. Both ends are the
+## idle, so neither hand-off moves anything; `held` (the legs) stay planted.
+static func flinch_clip(hit: Animation, rest: Animation, at: float, amount: float,
+		length: float, held: Array) -> Animation:
+	var out := Animation.new()
+	out.length = length
+	out.loop_mode = Animation.LOOP_NONE
+	var t_hit := hit.length * clampf(at, 0.0, 1.0)
+	for t in rest.get_track_count():
+		if rest.track_get_key_count(t) == 0:
+			continue
+		var ty := rest.track_get_type(t)
+		if ty != Animation.TYPE_ROTATION_3D and ty != Animation.TYPE_POSITION_3D:
+			continue
+		var bone := String(rest.track_get_path(t).get_concatenated_subnames())
+		var nt := out.add_track(ty)
+		out.track_set_path(nt, rest.track_get_path(t))
+		var v0: Variant = rest.track_get_key_value(t, 0)
+		out.track_insert_key(nt, 0.0, v0)
+		var ht := hit.find_track(rest.track_get_path(t), ty)
+		if not bone in held and ht >= 0 and hit.track_get_key_count(ht) > 0:
+			var peak: Variant
+			if ty == Animation.TYPE_ROTATION_3D:
+				peak = (v0 as Quaternion).slerp(hit.rotation_track_interpolate(ht, t_hit), amount)
+			else:
+				peak = (v0 as Vector3).lerp(hit.position_track_interpolate(ht, t_hit), amount)
+			out.track_insert_key(nt, length * 0.16, peak)
+			out.track_insert_key(nt, length * 0.4, peak)
+		out.track_insert_key(nt, length, v0)
 	return out
 
 
@@ -417,7 +638,7 @@ static func graft_beast_clips(anim: AnimationPlayer, table: Dictionary) -> float
 	var lib := anim.get_animation_library("")
 	for clip_name in table:
 		var spec: Dictionary = table[clip_name]
-		if spec.has("walk_back"):
+		if spec.has("walk_back") or spec.has("flinch_of"):
 			continue  # made from two grafted clips, below
 		var src_path: String = CAST + String(spec["from"])
 		if not ResourceLoader.exists(src_path):
@@ -427,19 +648,51 @@ static func graft_beast_clips(anim: AnimationPlayer, table: Dictionary) -> float
 		var a: Animation = find_clip(src_anim, String(spec["clip"])) if src_anim != null else null
 		if a != null:
 			a = a.duplicate()
+			var clip_hit := float(spec.get("hit", ENEMY_BITE_FRAC))
+			if spec.has("trim"):
+				var tr: Array = spec["trim"]
+				trim_clip(a, float(tr[0]), float(tr[1]))
+				# The blow keeps its moment: re-measured inside the cut.
+				clip_hit = clampf((clip_hit - float(tr[0])) / maxf(float(tr[1]) - float(tr[0]), 0.001), 0.0, 1.0)
 			for bone in spec.get("face_front", []):
 				face_front(a, String(bone))
+			if bool(spec.get("front", false)):
+				front_clip(a)
+			counter_clip(a, spec.get("counter", {}))
 			calm_clip(a, spec.get("calm", {}))
 			slow_clip(a, float(spec.get("slow", 1.0)))
+			if spec.has("hold"):
+				# A held pose (calm "*") as long as it needs to read.
+				a.length = maxf(a.length, float(spec["hold"]))
+			a.set_meta("hit", clip_hit)
+			a.set_meta("lunge", float(spec.get("lunge", 1.0)))
 			if spec.has("breath"):
 				breath_clip(a, spec["breath"], float(spec.get("breath_period", 4.0)))
 			a.loop_mode = Animation.LOOP_LINEAR if clip_name == "idle" else Animation.LOOP_NONE
 			if lib.has_animation(clip_name):
 				lib.remove_animation(clip_name)
 			lib.add_animation(clip_name, a)
-			if spec.has("hit"):
-				hit = float(spec["hit"])
+			if clip_name == "attack":
+				hit = clip_hit
 		src.free()
+	for clip_name in table:
+		var spec: Dictionary = table[clip_name]
+		var pf := String(spec.get("pose_from", ""))
+		if pf != "" and lib.has_animation(clip_name) and lib.has_animation(pf):
+			var held: Array = []
+			for b in (spec.get("calm", {}) as Dictionary):
+				if float(spec["calm"][b]) >= 1.0:
+					held.append(b)
+			pose_from_clip(lib.get_animation(clip_name), lib.get_animation(pf), held)
+	for clip_name in table:
+		var spec: Dictionary = table[clip_name]
+		var fo: Array = spec.get("flinch_of", [])
+		if fo.size() == 2 and lib.has_animation(fo[0]) and lib.has_animation(fo[1]):
+			if lib.has_animation(clip_name):
+				lib.remove_animation(clip_name)
+			lib.add_animation(clip_name, flinch_clip(lib.get_animation(fo[0]), lib.get_animation(fo[1]),
+				float(spec.get("at", 0.25)), float(spec.get("amount", 0.4)), float(spec.get("length", 0.75)),
+				spec.get("legs", [])))
 	for clip_name in table:
 		var spec: Dictionary = table[clip_name]
 		var wb: Array = spec.get("walk_back", [])
@@ -447,11 +700,12 @@ static func graft_beast_clips(anim: AnimationPlayer, table: Dictionary) -> float
 			if lib.has_animation(clip_name):
 				lib.remove_animation(clip_name)
 			lib.add_animation(clip_name, walk_back_clip(lib.get_animation(wb[0]),
-				lib.get_animation(wb[1]), spec.get("legs", []), float(spec.get("slow", 1.0))))
+				lib.get_animation(wb[1]), spec.get("legs", []), float(spec.get("slow", 1.0)),
+				float(spec.get("settle", 0.0))))
 	for from in table:
 		for to in table:
 			if from != to:
-				anim.set_blend_time(from, to, BEAST_CLIP_BLEND)
+				anim.set_blend_time(from, to, beast_blend(String(from), String(to)))
 	return hit
 
 ## Jump-point rings. Dim for "you could stand here", warm for the next rung up.
@@ -3051,11 +3305,15 @@ func _process(delta: float) -> void:
 		# The recoil stays: that is a hit landing, and it is meant to be seen.
 		# If an idle is wanted back, it belongs in the ember pulse in
 		# creature.gdshader, which breathes LIGHT rather than size.
-		var recoil := 1.0 - _beast_punch * 0.10
-		_beast.scale = Vector3.ONE * _beast_scale * recoil
+		# No shrink on a hit either (it was 10% on the weak point, the same
+		# "bigger and smaller" by another road): the push back carries it.
+		_beast.scale = Vector3.ONE * _beast_scale
 		var lunge := 0.0
 		if _enemy_stage != "":
-			lunge = beast_lunge(_enemy_t, _enemy_beats) * _beast_lunge_k
+			var lk := _beast_lunge_k
+			if _beast_anim != null and _beast_anim.has_animation(_enemy_clip):
+				lk = float(_beast_anim.get_animation(_enemy_clip).get_meta("lunge", lk))
+			lunge = beast_lunge(_enemy_t, _enemy_beats) * lk
 		_beast.position.z = _drawn_back_z() - _beast_punch * 0.35 + lunge * _lunge_gap
 		# Toward the hunter it bites, not straight down the camera's line: seen
 		# from behind a hunter a lunge straight at the lens only grows.
@@ -10782,7 +11040,10 @@ const ENEMY_BITE_FRAC := 16.0 / 40.0
 const ENEMY_HAND_AFTER := 0.5
 static func enemy_turn_beats(clip_len: float, hit_frac := ENEMY_BITE_FRAC) -> Dictionary:
 	var bite := ENEMY_HOLD + (clip_len * hit_frac if clip_len > 0.0 else 0.3)
-	return {"hold": ENEMY_HOLD, "bite": bite, "hand": bite + ENEMY_HAND_AFTER}
+	# Not before the clip is nearly home: the hand used to deal 0.7 s into the
+	# jackal's follow-through (design/JACKAL-ANIMATION.md).
+	var hand := maxf(bite + ENEMY_HAND_AFTER, ENEMY_HOLD + clip_len - 0.3)
+	return {"hold": ENEMY_HOLD, "bite": bite, "hand": hand}
 
 
 ## How far the beast's body moves toward the hunters at time t of its turn,
@@ -10839,9 +11100,17 @@ static func enemy_turn_starts(stage: String, prev_enc: int, enc: int,
 
 func _begin_enemy_turn() -> void:
 	var clip := 0.0
-	if _beast_anim != null and _beast_anim.has_animation("attack"):
-		clip = _beast_anim.get_animation("attack").length
-	_enemy_beats = enemy_turn_beats(clip, _beast_hit_frac)
+	var hit := _beast_hit_frac
+	# The move being made is the intent still on show (the next one is set
+	# when the blow lands).
+	_enemy_clip = "attack"
+	if _beast_anim != null:
+		_enemy_clip = beast_move_clip(_intent_kind, _beast_anim.has_animation)
+		if _beast_anim.has_animation(_enemy_clip):
+			var a := _beast_anim.get_animation(_enemy_clip)
+			clip = a.length
+			hit = float(a.get_meta("hit", hit))
+	_enemy_beats = enemy_turn_beats(clip, hit)
 	_enemy_t = 0.0
 	# The lunge is measured against the nearest hunter, so it reads the same
 	# for a beast that stands close and one that fills the far distance.
@@ -10871,7 +11140,7 @@ func _step_enemy_turn(delta: float) -> void:
 	_enemy_t += delta
 	if _enemy_stage == "windup" and _enemy_t >= float(_enemy_beats["hold"]):
 		_enemy_stage = "attack"
-		_beast_play("attack")
+		_beast_play(_enemy_clip)
 	if _enemy_stage == "attack" and _enemy_t >= float(_enemy_beats["bite"]):
 		_enemy_stage = "landed"
 		_refresh()                               # damage, popups, hops, next intent
@@ -10993,7 +11262,7 @@ func _set_hand_shown(on: bool) -> void:
 ## Play one of the beast's own animations, then settle back into its idle.
 ## A no-op for the unrigged (Python-built) beasts.
 func _beast_play(anim: String) -> void:
-	if _beast_anim == null or not _beast_anim.has_animation(anim):
+	if anim == "" or _beast_anim == null or not _beast_anim.has_animation(anim):
 		return
 	var blend := _beast_anim.get_blend_time(_beast_anim.current_animation, anim) \
 		if _beast_anim.current_animation != "" else 0.0
@@ -11001,6 +11270,9 @@ func _beast_play(anim: String) -> void:
 	# keeps the queue, and an attack mid-walk would otherwise walk again after.
 	_beast_anim.clear_queue()
 	_beast_anim.play(anim, blend if blend > 0.0 else 0.08)
+	# A flinch replays from its start each time (play() would carry on).
+	if anim == "flinch":
+		_beast_anim.seek(0.0, true)
 	# A stagger walks itself home before it settles (BEAST_CLIPS "recover").
 	if anim == "hit" and _beast_anim.has_animation("recover"):
 		_beast_anim.queue("recover")
@@ -11247,10 +11519,24 @@ func _hide_tongue(slot: int) -> void:
 		tongue.visible = false
 
 
+## Which reaction a blow plays (design/JACKAL-ANIMATION.md, 3): the full
+## stagger only for the weak point, a flinch for the rest, and nothing new
+## while a stagger is still under way: restarting it mid-walk slid the hips
+## home through the blend and staggered again, so a three-card turn skated
+## the titan about. "" plays nothing.
+static func strike_clip(weak_point: bool, playing: String, has_flinch: bool) -> String:
+	if playing in ["hit", "recover", "death"]:
+		return ""
+	if weak_point or not has_flinch:
+		return "hit"
+	return "flinch"
+
+
 ## A hit on the beast: recoil, a flash of light, a kick of camera shake — much
 ## bigger when it lands on the weak point.
 func _strike(weak_point: bool) -> void:
-	_beast_play("hit")
+	_beast_play(strike_clip(weak_point, _beast_anim.current_animation if _beast_anim != null else "",
+		_beast_anim != null and _beast_anim.has_animation("flinch")))
 	Sfx.play("strike_weakpoint" if weak_point else "attack")
 	_beast_punch = 1.0 if weak_point else 0.45
 	_shake = maxf(_shake, 0.85 if weak_point else 0.3)

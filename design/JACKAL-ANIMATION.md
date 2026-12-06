@@ -1,6 +1,22 @@
 # The jackal's animation — what is wrong with it (2026-12-06)
 
-Nick: "look into the animation of the jackal. it has plenty of issues". No fixes yet; this is the list.
+Nick: "look into the animation of the jackal. it has plenty of issues". The list is below; the fixes came the same day.
+
+## Fixed (2026-12-06, later)
+
+Everything in `BEAST_CLIPS` and `graft_beast_clips` (`combat_3d.gd`); measured with `anim_lab.gd`, then shot in the real arena with `shot.cmd ... turnat=` / `strikeat=`.
+
+| Issue | Fix | Measured |
+|---|---|---|
+| 1. Swivels side-on | `front_clip` turns each clip once so frame 0 faces the hunters; `counter_clip` twists the spine against the hips' turn | Every clip starts at 0° yaw; feet slide no more than raw |
+| 2. Short blends | `BEAST_BLENDS`: 0.5–0.7 s into and out of moves; the walk home starts where the stagger ends and ends on the idle's frame 0 | hit→recover 0 m, recover→idle 0 m |
+| 3. Skating on quick hits | A small hit plays `flinch`: 0.75 s, made from the idle pose, a 40% lean toward the stagger, and back. Only a weak-point hit plays the full stagger. Nothing interrupts a stagger in progress | flinch in/out 0 m |
+| 4. Punches for Block | `BEAST_MOVE_CLIP`: attack/leech → punch; claw sweep/attack-all → **slam**; enrage/frail/curse → **taunt**; block/regen → **guard** (Punch_Combo's high guard, held) | All four seen in the arena |
+| 5. Three punches, one blow | The attack is trimmed to the haymaker (`trim [0.46, 1.0]`) | The blow lands at ~1.0 s |
+| 7. Shrinks when hit | Recoil keeps the push-back, drops the scale | — |
+| 10. Hand deals mid-swing | The hand waits for the clip, less 0.3 s; the lunge reads its strength from the clip | — |
+
+Not touched: the floating left foot (6, 2 cm), foot slide (8, back to the raw clips' numbers), the death fall (9). The guard is a held pose, not a real block; a Meshy Block clip would beat it, but every move now reads differently, so no credits were spent.
 
 **How it is built.** `cinder_jackal_v3.glb` is a Meshy model on a 24-bone humanoid rig, carrying six Meshy library clips. The fight uses four of them, reworked at load by `graft_beast_clips` in `combat_3d.gd` (`BEAST_CLIPS`):
 

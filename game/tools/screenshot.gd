@@ -35,6 +35,11 @@
 ##     shoot a grid of frames that many real seconds after it; a time past the
 ##     hold shows the cut to the reward screen)
 ##   rest=1 (3dosu: open the timed card with both hunters still on the ground)
+##   turnat=0.2,0.8,1.4 (End Turn until the beast's turn starts, then a grid of
+##     frames that many real seconds into it; move=block|claw_sweep|enrage|...
+##     forces the move it makes, so each move's clip can be shot)
+##   strikeat=0,0.2,0.5 (a blow lands on the beast, then a grid of its
+##     reaction; add `weak` for a weak-point blow, the full stagger)
 ##   idleat=0,0.4,0.8,1.2 (a grid of whole frames that many real seconds after
 ##     the camera settles, nothing pressed: proof the rest pose holds still)
 ##   press=F8 (feed one real key press before the shot — for a live-toggle key
@@ -60,6 +65,10 @@ var _flyi := -1  # fly=N — tap the Nth card of the hand
 var _flys: Array[int] = []  # fly=N,M — each tapped in turn
 var _deathat: Array = []  # deathat=0.3,1.2,2.5 — 3dreward: frames through the death
 var _idleat: Array = []  # idleat=0,0.4,0.8 — rest frames over real time
+var _turnat: Array = []  # turnat=0.2,0.8 — the beast's turn over real time
+var _strikeat: Array = []  # strikeat=0,0.2 — the beast's reaction to a blow
+var _move := ""  # move=block — the move the beast makes in turnat
+var _weak := false  # weak — strikeat lands on the weak point
 var _anim := ""  # anim=attack@0.5 — pose the beast's own animation; see _capture
 var _act := 0     # 3dmap: fast-forward to this act, so later regions get looked at
 var _devzoom := 0  # devzoom=N — Dev camera on, then N wheel-ups at the centre
@@ -231,6 +240,16 @@ func _initialize() -> void:
 			_miss = true
 		elif a == "nail=1":
 			_nail = true
+		elif a.begins_with("turnat="):
+			for t in a.substr(7).split(","):
+				_turnat.append(float(t))
+		elif a.begins_with("strikeat="):
+			for t in a.substr(9).split(","):
+				_strikeat.append(float(t))
+		elif a.begins_with("move="):
+			_move = a.substr(5)
+		elif a == "weak":
+			_weak = true
 		elif a.begins_with("idleat="):
 			for t in a.substr(7).split(","):
 				_idleat.append(float(t))
@@ -1087,6 +1106,10 @@ func _capture() -> void:
 		await _shoot_idle()
 		return
 
+	if not _turnat.is_empty() or not _strikeat.is_empty():
+		await _shoot_beast()
+		return
+
 	# thenend=N: the beast's turn resolved against a board console= set up (say,
 	# a hunter climbed into a move's reach), with the log open as the proof.
 	if _thenend > 0 and current_scene != null and current_scene.has_method("_end_turn"):
@@ -1934,6 +1957,39 @@ func _shoot_idle() -> void:
 		for h in fight.get("_hunters"):
 			ys.append("%.4f" % ((h as Dictionary)["node"] as Node3D).position.y)
 		print("IDLEAT %.2fs (real %.2fs) hunter_y=%s" % [float(t), (Time.get_ticks_msec() - t0) / 1000.0, ", ".join(ys)])
+		shots.append(root.get_viewport().get_texture().get_image())
+	_grid(shots)
+	await _save_and_quit()
+
+
+## The beast moving, on a grid: its turn (turnat=, End Turn until it starts)
+## or its reaction to a blow (strikeat=). design/JACKAL-ANIMATION.md.
+func _shoot_beast() -> void:
+	var fight: Node = current_scene.get("_view") if current_scene.get("_view") != null else current_scene
+	await _await_camera(fight)
+	var times: Array = _turnat
+	if not _turnat.is_empty():
+		for _k in 4:
+			if String(fight.get("_enemy_stage")) != "":
+				break
+			if _move != "":
+				fight.set("_intent_kind", _move)  # each render resets it
+			fight.call("_end_turn")
+			for _i in 3:
+				await process_frame
+		print("TURNAT stage=%s clip=%s" % [fight.get("_enemy_stage"), fight.get("_enemy_clip")])
+	else:
+		times = _strikeat
+		fight.call("_strike", _weak)
+	var t0 := Time.get_ticks_msec()
+	var shots: Array[Image] = []
+	for t in times:
+		while Time.get_ticks_msec() - t0 < int(float(t) * 1000.0):
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var ap: AnimationPlayer = fight.get("_beast_anim")
+		print("BEASTAT %.2fs clip=%s pos=%.2f" % [float(t), ap.current_animation if ap != null else "-",
+			ap.current_animation_position if ap != null and ap.current_animation != "" else 0.0])
 		shots.append(root.get_viewport().get_texture().get_image())
 	_grid(shots)
 	await _save_and_quit()

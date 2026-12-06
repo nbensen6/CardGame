@@ -116,6 +116,8 @@ func _run() -> void:
 		for b in bones:
 			track[b] = []
 		var poses: Array = []
+		var yaws: Array = []
+		var chest: Array = []
 		anim.play(clip, 0.0)
 		for k in n + 1:
 			var t := a.length * float(k) / float(n)
@@ -123,6 +125,10 @@ func _run() -> void:
 			anim.advance(0.0)
 			for b in bones:
 				(track[b] as Array).append(skel.global_transform * skel.get_bone_global_pose(bones[b]).origin)
+			if bones.has("Hips"):
+				yaws.append(rad_to_deg((skel.global_transform.basis * skel.get_bone_global_pose(bones["Hips"]).basis).get_euler().y))
+			if bones.has("Spine02"):
+				chest.append(rad_to_deg((skel.global_transform.basis * skel.get_bone_global_pose(bones["Spine02"]).basis).get_euler().y))
 			if k == 0 or k == n:
 				var p: Array = []
 				for bi in skel.get_bone_count():
@@ -131,6 +137,15 @@ func _run() -> void:
 		first_pose[clip] = poses[0]
 		last_pose[clip] = poses[poses.size() - 1]
 		_measure(clip, a, track, rest_feet_y, table.get(clip, {}), n)
+		if not yaws.is_empty():
+			var y0: float = yaws[0]
+			var off := 0.0
+			for y in yaws:
+				off = maxf(off, absf(wrapf(float(y), -180.0, 180.0)))
+			var coff := 0.0
+			for y in chest:
+				coff = maxf(coff, absf(wrapf(float(y), -180.0, 180.0)))
+			_say("  facing: hips turned %.0f deg at the start, up to %.0f deg off front; chest up to %.0f deg" % [wrapf(y0, -180.0, 180.0), off, coff])
 		if a.loop_mode != Animation.LOOP_NONE:
 			_say("  loop seam: %.3f m max bone jump last->first" % _pose_gap(poses[1], poses[0]))
 		# Contact sheets, front then side.
@@ -154,10 +169,12 @@ func _run() -> void:
 	# The hand-offs the fight actually plays (BEAST_CLIP_BLEND crossfades them,
 	# but a big gap still reads as a lurch through the blend).
 	_say("\n[hand-offs]  max bone gap, m (crossfade %.2fs)" % float(fight.BEAST_CLIP_BLEND))
-	for pair in [["idle", "attack"], ["attack", "idle"], ["idle", "hit"], ["hit", "recover"], ["recover", "idle"], ["idle", "death"], ["hit", "idle"]]:
+	for pair in [["idle", "attack"], ["attack", "idle"], ["idle", "slam"], ["slam", "idle"], ["idle", "taunt"], ["taunt", "idle"], ["idle", "guard"], ["guard", "idle"], ["idle", "flinch"], ["flinch", "idle"], ["idle", "hit"], ["hit", "recover"], ["recover", "idle"], ["idle", "death"]]:
 		if last_pose.has(pair[0]) and first_pose.has(pair[1]):
 			var from_pose: Array = last_pose[pair[0]] if pair[0] != "idle" else first_pose["idle"]
-			_say("  %-8s -> %-8s %.3f" % [pair[0], pair[1], _pose_gap(from_pose, first_pose[pair[1]])])
+			var bl: float = fight.beast_blend(pair[0], pair[1]) if (fight as GDScript).has_method("beast_blend") else float(fight.BEAST_CLIP_BLEND)
+			var gap := _pose_gap(from_pose, first_pose[pair[1]])
+			_say("  %-8s -> %-8s %.3f m over %.2fs blend  (%.1f m/s)" % [pair[0], pair[1], gap, bl, gap / maxf(bl, 0.01)])
 	var f := FileAccess.open(_out.path_join("report.txt"), FileAccess.WRITE)
 	f.store_string("\n".join(_lines))
 	f.close()
@@ -220,9 +237,20 @@ func _measure(clip: String, a: Animation, track: Dictionary, rest_feet_y: Dictio
 				best = (hp[k] as Vector3).z
 				at = k
 		var note := ""
-		if spec.has("hit"):
-			note = "   (the fight lands the blow at %.2f)" % float(spec["hit"])
+		if a.has_meta("hit") and spec.has("hit"):
+			note = "   (the fight lands the blow at %.2f)" % float(a.get_meta("hit"))
 		_say("  %s furthest forward at %.2f of the clip (%.2fs), z %.2f%s" % [hand, float(at) / float(n), at * dt, best, note])
+	for hand in ["RightHand", "LeftHand"]:
+		if not track.has(hand):
+			continue
+		var hp2: Array = track[hand]
+		var low := INF
+		var at2 := 0
+		for k in hp2.size():
+			if (hp2[k] as Vector3).y < low:
+				low = (hp2[k] as Vector3).y
+				at2 = k
+		_say("  %s lowest at %.2f of the clip, y %.2f" % [hand, float(at2) / float(n), low])
 	# Jitter: a bone whose velocity flips direction frame to frame.
 	var shaky: PackedStringArray = []
 	for b in track:
