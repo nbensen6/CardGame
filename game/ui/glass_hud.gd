@@ -142,9 +142,8 @@ static func glass_style(radius: int = GLASS_RADIUS, pad_x: float = 0.0, pad_y: f
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(radius)
 	st.anti_aliasing = true
-	st.shadow_color = GLASS_SHADOW
-	st.shadow_size = 12
-	st.shadow_offset = Vector2(0, 8)
+	# The drop shadow is drawn by the blur behind the panel (add_blur), outside
+	# the rectangle only; a StyleBox shadow would show through the 55% face.
 	st.content_margin_left = pad_x
 	st.content_margin_right = pad_x
 	st.content_margin_top = pad_y
@@ -167,11 +166,14 @@ static func add_blur(host: Control, radius: float = GLASS_RADIUS) -> ColorRect:
 	m.set_shader_parameter("radius_px", radius)
 	r.material = m
 	holder.add_child(r)
+	const MARGIN := 32.0          # room for the shadow: 8 down, 24 soft
+	m.set_shader_parameter("margin_px", MARGIN)
+	m.set_shader_parameter("shadow_color", GLASS_SHADOW)
 	var pin := func() -> void:
 		holder.position = Vector2.ZERO
 		holder.size = host.size
-		r.position = Vector2.ZERO
-		r.size = host.size
+		r.position = -Vector2(MARGIN, MARGIN)
+		r.size = host.size + Vector2(MARGIN, MARGIN) * 2.0
 		m.set_shader_parameter("size_px", host.size)
 	if host is Container:
 		(host as Container).sort_children.connect(pin)

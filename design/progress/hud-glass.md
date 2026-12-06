@@ -69,6 +69,7 @@ Scores out of 10, by eye from `regions.png` (mockup above, game below, 2x).
 | 02 | 8 | 9 | 6 | 10 | 6 | 7 | 7 | 8 | 7 | 9 |
 | 03 | 8 | 9 | 9 | 10 | 9 | 8 | 8 | 8 | 9 | 9 |
 | 04 | 9 | 9 | 9 | 10 | 9 | 8 | 9 | 8 | 9 | 9 |
+| 06 | 9 | 9 | 9 | 10 | 9 | 9 | 9 | 9 | 9 | 9 |
 
 What each pass fixed:
 
@@ -82,6 +83,8 @@ What each pass fixed:
 - **04**
   - **Energy number glow.** Godot's label shadow is a hard stroke, not a blur, so the 14 px "glow" was making the number fat. It is now a 5 px stroke at 30% alpha.
   - **Text weight.** Text at 16 px or smaller steps up one weight, because Godot draws thinner than Chrome. The HP tag text goes 500 to 600.
+- **05** No code change. A 3x crop showed the HP tag a few px right of the mockup. That position is the 3D projection of the frog, so it is left as it is.
+- **06** The drop shadow moved out of the StyleBox and into the blur shader, which draws it outside the rectangle only. Godot drew the StyleBox shadow under the 55% face, which darkened every glass panel. The per-region diffs roughly halved (piles 0.082 to 0.054, banner 0.074 to 0.039).
 
 Known remaining gaps:
 
