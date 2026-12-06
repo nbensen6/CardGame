@@ -17,7 +17,12 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const DATA = path.join(ROOT, "game", "data");
-const OUT = path.join(__dirname, "cardlab.html");
+// --standalone <thumbs dir> <out.html>: one self-contained file with small
+// copies of the art inside it (made by thumbs.gd), so the Lab opens on a phone
+// with no server. Upload is hidden there: it needs serve.js.
+const SA = process.argv.indexOf("--standalone");
+const STANDALONE = SA >= 0 ? { thumbs: process.argv[SA + 1], out: process.argv[SA + 2] } : null;
+const OUT = STANDALONE ? path.resolve(STANDALONE.out) : path.join(__dirname, "cardlab.html");
 
 const readJson = (f) => JSON.parse(fs.readFileSync(path.join(DATA, f), "utf8"));
 
@@ -594,6 +599,18 @@ const payload = {
   },
 };
 
+if (STANDALONE) {
+  payload.thumbs = {};
+  for (const kind of ["concept", "art", "icon"]) {
+    const dir = path.join(STANDALONE.thumbs, kind);
+    payload.thumbs[kind] = {};
+    for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+      if (!f.endsWith(".webp")) continue;
+      payload.thumbs[kind][f.slice(0, -5)] =
+        "data:image/webp;base64," + fs.readFileSync(path.join(dir, f)).toString("base64");
+    }
+  }
+}
 fs.writeFileSync(OUT, renderHtml(payload), "utf8");
 console.log(`Card Lab → ${OUT}`);
 console.log(
@@ -819,6 +836,7 @@ section#gallery.on{margin-top:18px}
 .gcard.r-rare .gem{background:#f2c14e;box-shadow:0 0 6px #f2c14e}
 .gcard.r-rare{box-shadow:0 3px 10px rgba(0,0,0,.45),inset 0 0 0 1px #f2c14e66}
 /* Art window extras: compact facts under the name. */
+.standalone .artmodal .drop,.standalone .artmodal code,.standalone .artmodal .why{display:none}
 .artmodal .facts{display:flex;flex-wrap:wrap;gap:5px}
 .artmodal .facts span{background:var(--panel2);border:1px solid var(--line);border-radius:999px;
   padding:2px 9px;font-size:12px;color:var(--ink)}
@@ -889,6 +907,13 @@ section#gallery.on{margin-top:18px}
 <script>
 const D = JSON.parse(document.getElementById("payload").textContent);
 const $ = (s,r=document)=>r.querySelector(s);
+// Where a picture comes from: the server's folders, or (standalone file) the
+// copies carried inside the page.
+function pic(kind, name, bust){
+  if (D.thumbs) return (D.thumbs[kind] || {})[name] || "";
+  return "/" + kind + "/" + encodeURIComponent(name) + ".png" + (bust ? "?t=" + bust : "");
+}
+if (D.thumbs) document.documentElement.classList.add("standalone");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 document.getElementById("stamp").textContent = "generated " + new Date(D.generated).toLocaleString();
 
@@ -1019,8 +1044,8 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>goTab(b.dataset
     // replace a card's art, close, reopen, and are shown the old picture -
     // which looks exactly like the upload having failed.
     const src = c.hasArt
-      ? "/art/" + encodeURIComponent(id) + ".png?t=" + (c.artStamp || 0)
-      : "/icon/" + encodeURIComponent(c.icon) + ".png";
+      ? pic("art", id, c.artStamp || 0)
+      : pic("icon", c.icon);
     const why = c.hasArt
       ? "Has its own art. Upload a PNG to replace it (620 x 870, portrait)."
       : "Uses the shared <b>" + esc(c.icon) + "</b> icon (" + c.iconShared
@@ -1031,7 +1056,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>goTab(b.dataset
     box.classList.toggle("wide", !!c.concept);
     box.innerHTML = (c.concept
       ? \`<div class="pair"><figure>\${cur}<figcaption>In the game now</figcaption></figure>
-          <figure><img class="has" src="/concept/\${encodeURIComponent(id)}.png" alt="New art">
+          <figure><img class="has" src="\${pic("concept", id)}" alt="New art">
           <figcaption><b>New art</b> - concept, not in the game yet<br>design/concepts/cards/deck/\${esc(id)}.png</figcaption></figure></div>\`
       : cur) + \`
       <div class="cap">
@@ -1376,9 +1401,9 @@ function rulesHtml(t){
   function artSrc(c){
     // New art first: it's what's waiting on a decision. The art window still
     // shows the in-game picture beside it.
-    if (c.concept) return { src: "/concept/" + encodeURIComponent(c.id) + ".png", cls: "full", isNew: true };
-    if (c.hasArt) return { src: "/art/" + encodeURIComponent(c.id) + ".png?t=" + (c.artStamp || 0), cls: "full" };
-    return { src: "/icon/" + encodeURIComponent(c.icon) + ".png", cls: "icon" };
+    if (c.concept) return { src: pic("concept", c.id), cls: "full", isNew: true };
+    if (c.hasArt) return { src: pic("art", c.id, c.artStamp || 0), cls: "full" };
+    return { src: pic("icon", c.icon), cls: "icon" };
   }
   // Accent = the hunter whose hand it is: the hunter you are looking at, else
   // the card's one owner. Shared and neutral cards stay a warm neutral. Same

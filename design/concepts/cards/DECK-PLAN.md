@@ -88,3 +88,5 @@ the Card Lab, or tell me to place them.
   hunter in it. Bosses now spread across all 28, a few uses each.
   Notes, not redone: some Goblin-only cards have a small Frog in the corner
   (the Canva references are frog paintings), which reads as co-op.
+- 2026-12-06: `grapple` (Grappling Hook, the tool Build Grapple creates) was
+  missed because it is in no deck list. One image, first try: **12 credits**.
