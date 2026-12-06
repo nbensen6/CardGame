@@ -2,6 +2,7 @@
 
 [ext_resource type="Material" path="res://arenas/props/ember/rock_pillar_mat.tres" id="1_voakx"]
 [ext_resource type="ArrayMesh" path="res://arenas/props/ember/rock_pillar_mesh.res" id="2_k6uyc"]
+[ext_resource type="PackedScene" path="res://arenas/props/ember/lava_drips.tscn" id="3_drips"]
 
 [node name="RockPillar" type="Node3D" unique_id=1393059448]
 metadata/depth = 12.780321
@@ -10,3 +11,5 @@ metadata/split = -1.0
 [node name="Mesh" type="MeshInstance3D" parent="." unique_id=783724038]
 material_override = ExtResource("1_voakx")
 mesh = ExtResource("2_k6uyc")
+
+[node name="LavaDripSet" parent="." instance=ExtResource("3_drips")]

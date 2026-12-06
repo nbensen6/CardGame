@@ -36,6 +36,10 @@ const PIECES := {
 	# drips from it"). Sized by its base ring, a little wider than the capstone.
 	"pillar_ancient": ["rock_pillar", "top", 4.8, 0.0],
 }
+## Scenes instanced into a built piece.
+const EXTRAS := {
+	"rock_pillar": "res://arenas/props/ember/lava_drips.tscn",
+}
 
 
 func _meshes(n: Node, xf: Transform3D, out: Array) -> void:
@@ -191,6 +195,11 @@ func _build(glb: String, spec: Array) -> void:
 	body.material_override = load(mat_path)
 	root.add_child(body)
 	body.owner = root
+	# Anything alive on the piece (the pillar's falling lava, build_lava_drips).
+	if EXTRAS.has(piece) and ResourceLoader.exists(String(EXTRAS[piece])):
+		var extra := (load(String(EXTRAS[piece])) as PackedScene).instantiate()
+		root.add_child(extra)
+		extra.owner = root
 	if String(spec[1]) == "top":
 		# For arena.gd: how deep it runs, and where its slab ends.
 		var bb := mesh.get_aabb()

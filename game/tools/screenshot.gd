@@ -66,6 +66,7 @@ var _devzoom := 0  # devzoom=N — Dev camera on, then N wheel-ups at the centre
 var _devfly := 0.0  # devfly=secs — Dev camera on, hold W that long in real time
 var _devorbit := 0.0  # devorbit=deg — with devzoom, then swing the dev camera this far round
 var _orbit := 999.0  # 3D combat: drive the orbit camera to this yaw, in degrees
+var _hopevery := 0.0  # hopevery=secs — with play: hunter 0 climbs one Height every secs, wrapping
 var _size := Vector2i.ZERO  # size=WxH — shoot at a different screen shape
 var _slot := -1  # slot=N — force the active hunter, so camera framing can be compared
 var _taps := false
@@ -250,6 +251,8 @@ func _initialize() -> void:
 			_devfly = float(a.substr(7))
 		elif a.begins_with("devorbit="):
 			_devorbit = float(a.substr(9))
+		elif a.begins_with("hopevery="):
+			_hopevery = float(a.substr(9))
 		elif a.begins_with("orbit="):
 			_orbit = float(a.substr(6))
 		elif a == "taps":
@@ -1062,6 +1065,9 @@ func _capture() -> void:
 		await process_frame
 		print("DEVFLY W held %.1fs -> pivot moved %.2f" % [_devfly,
 			(current_scene.get("_pan") as Vector3).distance_to(p0)])
+
+	if _hopevery > 0.0:
+		_hop_loop()
 
 	if not _deathat.is_empty():
 		await _shoot_death()
@@ -2200,3 +2206,14 @@ func _quality_name(q: int) -> String:
 		Combat.TIMING_GOOD: return "good"
 		Combat.TIMING_PERFECT: return "perfect"
 	return "?(%d)" % q
+
+
+## hopevery=: the hunter climbs one Height at a time, back to the ground after
+## the top, so a recording shows every hop between stones.
+func _hop_loop() -> void:
+	while true:
+		await create_timer(_hopevery).timeout
+		var c: Combat = Session.host._run.combat
+		var top: int = c.boss.weak_point_height
+		c.players[0].foothold = 0 if c.players[0].foothold >= top else c.players[0].foothold + 1
+		Session.host._broadcast_state()

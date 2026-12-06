@@ -187,8 +187,16 @@ const SURFACE_FINISH := {
 	# "strip_wisps" cuts the still smoke ribbons out of the mesh, and "smoke"
 	# puts real drifting smoke on those bones instead (beast_smoke).
 	"cinder_jackal_v3": {"painted": true, "strip_wisps": true,
-		"smoke": [{"bone": "headfront", "at": Vector3.ZERO, "size": 0.3, "rate": 10, "alpha": 0.7},
-			{"bone": "RightHand", "at": Vector3(-12.0, 0.0, 0.0), "size": 0.75, "rate": 16, "embers": true}],
+		# Both now pulse (beast_smoke's "burst"): a rare snort blown forward and
+		# down out of the muzzle (headfront's +Y is the snout's forward, -Z down),
+		# and the fist venting every few seconds (its bone axes put the model's
+		# up at about (-0.32, -0.95, 0)).
+		"smoke": [{"bone": "headfront", "at": Vector3.ZERO, "size": 0.35, "rate": 12, "alpha": 0.8,
+				"burst": [6.0, 11.0], "dir": Vector3(0.0, 1.0, -0.45), "speed": 3.2, "spread": 14.0,
+				"life": 2.0, "explode": 0.9},
+			{"bone": "RightHand", "at": Vector3(-12.0, 0.0, 0.0), "size": 0.75, "rate": 14, "embers": true,
+				"burst": [3.0, 5.5], "dir": Vector3(-0.32, -0.95, 0.0), "speed": 1.4, "spread": 30.0,
+				"life": 2.4, "explode": 0.7}],
 		"spec_strength": 0.0, "body_floor": Vector3(0.22, 0.17, 0.16),
 		"tint": Color(1.0, 0.95, 0.92), "shadow_color": Color(0.80, 0.72, 0.78), "half_level": 0.75,
 		"outline_color": Color(1.0, 0.55, 0.18), "outline_width": 0.006, "outline_energy": 1.2,
@@ -241,7 +249,15 @@ const BEAST_CLIPS := {
 		# "slow" stretches a clip in time (Nick, 2026-12-04: "its moving too
 		# fast"): Meshy's library moves at a person's pace, and a titan that
 		# fills the frame reads as weightless at it.
-		"idle": {"from": "cinder_jackal_v3.glb", "clip": "Idle", "face_front": ["Hips", "Spine02", "Spine01", "Spine"], "slow": 2.0},
+		# "calm" (calm_clip): hips and legs held, so the feet stay planted;
+		# the head and neck keep a third of their looking about, the spine
+		# half its sway, the arms most of their weight.
+		"idle": {"from": "cinder_jackal_v3.glb", "clip": "Idle", "slow": 2.0,
+			"face_front": ["Hips", "Spine02", "Spine01", "Spine", "neck", "Head"],
+			"calm": {"Hips": 1.0, "LeftUpLeg": 1.0, "LeftLeg": 1.0, "LeftFoot": 1.0, "LeftToeBase": 1.0,
+				"RightUpLeg": 1.0, "RightLeg": 1.0, "RightFoot": 1.0, "RightToeBase": 1.0,
+				"Spine02": 0.5, "Spine01": 0.5, "Spine": 0.5, "neck": 0.7, "Head": 0.7,
+				"LeftShoulder": 0.3, "RightShoulder": 0.3, "LeftArm": 0.3, "RightArm": 0.3}},
 		"attack": {"from": "cinder_jackal_v3.glb", "clip": "Punch_Combo", "hit": 0.65, "lunge": 0.3, "slow": 1.35},
 		"hit": {"from": "cinder_jackal_v3.glb", "clip": "Hit_Reaction", "slow": 1.3},
 		"death": {"from": "cinder_jackal_v3.glb", "clip": "dying_backwards", "slow": 1.4},
@@ -272,6 +288,29 @@ static func face_front(a: Animation, bone: String) -> void:
 			var e := Basis(a.track_get_key_value(t, k) as Quaternion).get_euler()
 			e.y = 0.0
 			a.track_set_key_value(t, k, Basis.from_euler(e).get_rotation_quaternion())
+
+
+## Pulls each named bone's keys toward the clip's first pose by its amount: 1
+## holds the bone still, 0.5 halves every move it makes. Rotation and position
+## both, so a held hip neither sways nor shuffles. Nick, 2026-12-05: "the
+## jackal still looks around too much. and its feet dont move around
+## naturally": the idle swings its head and shuffles its weight foot to foot,
+## which on a titan reads as fidgeting and as feet sliding over the ground.
+static func calm_clip(a: Animation, amounts: Dictionary) -> void:
+	for t in a.get_track_count():
+		var bone := String(a.track_get_path(t).get_concatenated_subnames())
+		if not amounts.has(bone) or a.track_get_key_count(t) == 0:
+			continue
+		var w := clampf(float(amounts[bone]), 0.0, 1.0)
+		match a.track_get_type(t):
+			Animation.TYPE_ROTATION_3D:
+				var q0 := a.track_get_key_value(t, 0) as Quaternion
+				for k in a.track_get_key_count(t):
+					a.track_set_key_value(t, k, (a.track_get_key_value(t, k) as Quaternion).slerp(q0, w))
+			Animation.TYPE_POSITION_3D:
+				var p0 := a.track_get_key_value(t, 0) as Vector3
+				for k in a.track_get_key_count(t):
+					a.track_set_key_value(t, k, (a.track_get_key_value(t, k) as Vector3).lerp(p0, w))
 
 
 ## Stretches every key of `a` in time by `k` (2 plays it at half speed).
@@ -310,6 +349,7 @@ static func graft_beast_clips(anim: AnimationPlayer, table: Dictionary) -> float
 			a = a.duplicate()
 			for bone in spec.get("face_front", []):
 				face_front(a, String(bone))
+			calm_clip(a, spec.get("calm", {}))
 			slow_clip(a, float(spec.get("slow", 1.0)))
 			a.loop_mode = Animation.LOOP_LINEAR if clip_name == "idle" else Animation.LOOP_NONE
 			if lib.has_animation(clip_name):
@@ -8664,7 +8704,12 @@ static func stair_mirror(anchor: Vector3, about: float) -> Vector3:
 
 
 func _staircase() -> bool:
-	return _beast_drawn and STAIRCASE.has(_beast_id) and _climb_points.size() > 1
+	# Or a 3D beast in an arena whose stones were placed by hand: the pillars
+	# stand under those markers, so the hunters must land on them too (Nick,
+	# 2026-12-05, with the 3D jackal: "it looks like they are jumping to mid
+	# air" -- the route was being computed off the model and ignored them).
+	return (_beast_drawn or _arena_marker(stone_marker_path(-1.0, 0)) != null) \
+		and STAIRCASE.has(_beast_id) and _climb_points.size() > 1
 
 
 func _stair_keys() -> Array:
@@ -11011,6 +11056,8 @@ static func beast_smoke(beast: Node, spec: Dictionary) -> void:
 		var k := holder.global_transform.basis.get_scale().x
 		for n in holder.get_children():
 			var cp := n as CPUParticles3D
+			if cp == null:
+				continue  # the pulse timer
 			var base: float = cp.get_meta("size_m", size)
 			(cp.mesh as QuadMesh).size = Vector2.ONE * base * k
 			# Spawn spot and launch speed go through the emitter's own (scaled)
@@ -11019,9 +11066,44 @@ static func beast_smoke(beast: Node, spec: Dictionary) -> void:
 			cp.initial_velocity_min = float(cp.get_meta("v0", 0.25)) * size
 			cp.initial_velocity_max = float(cp.get_meta("v1", 0.6)) * size
 			cp.gravity = Vector3(size * 0.08 * k, size * 0.35 * k, 0)
+			if cp.has_meta("damp"):
+				cp.damping_min = float(cp.get_meta("damp")) * size * k
+				cp.damping_max = cp.damping_min * 1.4
+			if cp.one_shot:
+				cp.emitting = false  # waits for its pulse
+				continue
 			cp.preprocess = cp.lifetime
 			cp.restart()
 	p.set_meta("size_m", size)
+	# A pulse instead of a stream: `burst` is [shortest, longest] seconds between
+	# puffs (Nick, 2026-12-05: "have the smoke thats coming from his nose be rare
+	# but look like its puffing out smoke and the smoke on his arm only come out
+	# like a pulse every so often"). The puff leaves along `dir` (bone axes) fast
+	# and is braked by drag, so it reads as breath blown out, not a chimney.
+	var burst: Array = spec.get("burst", [])
+	if burst.size() == 2:
+		p.one_shot = true
+		p.emitting = false
+		p.explosiveness = float(spec.get("explode", 0.85))
+		p.amount = int(spec.get("rate", 10))
+		p.lifetime = float(spec.get("life", 2.2))
+		p.direction = spec.get("dir", Vector3.UP)
+		p.spread = float(spec.get("spread", 18.0))
+		p.set_meta("v0", float(spec.get("speed", 0.6)) * 0.6)
+		p.set_meta("v1", float(spec.get("speed", 0.6)))
+		p.set_meta("damp", float(spec.get("speed", 0.6)) * 0.9)
+		var pulse := Timer.new()
+		pulse.one_shot = true
+		pulse.wait_time = randf_range(float(burst[0]) * 0.3, float(burst[1]))
+		pulse.autostart = true
+		holder.add_child(pulse)
+		if pulse.is_inside_tree():
+			pulse.start()
+		pulse.timeout.connect(func() -> void:
+			for n in holder.get_children():
+				if n is CPUParticles3D and (n as CPUParticles3D).one_shot:
+					(n as CPUParticles3D).restart()
+			pulse.start(randf_range(float(burst[0]), float(burst[1]))))
 	if holder.is_inside_tree():
 		holder.get_tree().create_timer(0.4).timeout.connect(fit)
 	if bool(spec.get("embers", false)):
