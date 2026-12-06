@@ -55,6 +55,17 @@ extends Node3D
 ## The code's own climb stones. Turn this off when Stone Column brings its own
 ## slab (the hunters stand at each marker's height either way).
 @export var keep_built_stones := true
+## The code's own dark pedestals the hunters wait on. Turn this off when
+## Stone Column also stands under FrogStart and GoblinStart (Start Columns).
+@export var keep_built_rest := true
+## A column under FrogStart and GoblinStart too, so the hunters start on the
+## same stone they climb (Nick, 2026-12-05: open lava, no floor, the heroes
+## on a slab).
+@export var start_columns := false:
+	set(v):
+		start_columns = v
+		if is_inside_tree():
+			_add_columns()
 ## A column under each climb stone, from just under its top down into the
 ## floor. It follows its stone's marker. Empty for no columns.
 @export var stone_column: PackedScene:
@@ -139,21 +150,26 @@ func _add_columns() -> void:
 	_columns.clear()
 	if stone_column == null:
 		return
+	var marks: Array = []
 	for path in ["FrogPath", "GoblinPath"]:
 		var holder := get_node_or_null(path)
-		if holder == null:
+		if holder != null:
+			marks.append_array(holder.get_children())
+	if start_columns:
+		for path in ["FrogStart", "GoblinStart"]:
+			if get_node_or_null(path) != null:
+				marks.append(get_node(path))
+	for m in marks:
+		if not (m is Node3D):
 			continue
-		for m in holder.get_children():
-			if not (m is Node3D):
-				continue
-			var col := stone_column.instantiate() as Node3D
-			col.name = "Column"
-			# INTERNAL, and in the editor owned by the marker like the previews:
-			# a click on it selects the stone, and it is never saved.
-			(m as Node).add_child(col, false, Node.INTERNAL_MODE_BACK)
-			if Engine.is_editor_hint():
-				_own(col, m)
-			_columns.append([m, col])
+		var col := stone_column.instantiate() as Node3D
+		col.name = "Column"
+		# INTERNAL, and in the editor owned by the marker like the previews:
+		# a click on it selects the stone, and it is never saved.
+		(m as Node).add_child(col, false, Node.INTERNAL_MODE_BACK)
+		if Engine.is_editor_hint():
+			_own(col, m)
+		_columns.append([m, col])
 	_fit_columns()
 
 

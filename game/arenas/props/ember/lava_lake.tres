@@ -1,0 +1,7 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://arenas/props/ember/lava_lake.gdshader" id="1_lake"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_lake")

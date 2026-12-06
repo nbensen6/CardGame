@@ -5206,7 +5206,7 @@ func _place_backdrop() -> void:
 	# 2026-10-09, "Frog's pedestal").
 	if _floor_art != null and _rest_rocks.size() > 0 and _rest_rocks[0] is Node3D \
 			and is_instance_valid(_rest_rocks[0]):
-		(_rest_rocks[0] as Node3D).visible = _climb_t > BACKDROP_REST_CLIMB
+		(_rest_rocks[0] as Node3D).visible = _climb_t > BACKDROP_REST_CLIMB and _keeps("keep_built_rest")
 	var vs := get_viewport().get_visible_rect().size
 	var side := minf(vs.x, vs.y)
 	var x0 := (vs.x - side) * 0.5
@@ -8961,6 +8961,8 @@ func _put_rest_rock(slot: int, top: Vector3) -> void:
 	# camera, which stands behind the hunter along the beast-to-hunter yaw.
 	rock.position = top
 	rock.rotation.y = yaw
+	# An arena that stands its own stone under each start hides this one.
+	rock.visible = _keeps("keep_built_rest")
 	_rig.add_child(rock)
 	_rest_rocks[slot] = rock
 
