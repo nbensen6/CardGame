@@ -110,6 +110,8 @@ const HUNTER_CLIPS := {
 ## 1.8 s; the beat it rides (hunter_act_beat) is over in under half a second,
 ## so at 1x the wrench was still winding up after the lunge came home.
 const HUNTER_CLIP_SPEED := 1.6
+## How long the held "idle" stance lasts: one frame, so it never moves.
+const HUNTER_STILL_LENGTH := 1.0 / 30.0
 ## outline.gdshader draws one fixed screen-space line weight on every model,
 ## tuned against thick rounded masses (the jackal, the Frog). A HUNTER_AI_ART
 ## model built from many thin parts (straps, tank fittings, limb segments)
@@ -6021,9 +6023,9 @@ func _add_embers(beast_id: String) -> void:
 	# The rising field: off the lava ring only (ember_band), never the rock
 	# the hunters stand on. Preprocessed so a still frame already has it full.
 	var band := ember_band(String(BEAST_BIOME.get(beast_id, "crag")))
-	var air := _mote_particles(maxf(r * 0.03, 0.07))
+	var air := _ember_particles(maxf(r * 0.02, 0.045))
 	air.name = "Rising"
-	air.amount = 360
+	air.amount = 420
 	air.lifetime = 7.0
 	air.preprocess = 7.0
 	air.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
@@ -6038,25 +6040,6 @@ func _add_embers(beast_id: String) -> void:
 	air.initial_velocity_min = 0.06 * r
 	air.initial_velocity_max = 0.16 * r
 	_ember_field.add_child(air)
-	# A sparser second layer: bigger, dimmer, slower glows, so the air has
-	# depth instead of one even size of dot.
-	var glow := _mote_particles(maxf(r * 0.07, 0.16), 0.22)
-	glow.name = "RisingGlow"
-	glow.amount = 60
-	glow.lifetime = 9.0
-	glow.preprocess = 9.0
-	glow.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-	glow.emission_ring_axis = Vector3.UP
-	glow.emission_ring_radius = band.y * r
-	glow.emission_ring_inner_radius = band.x * r
-	glow.emission_ring_height = 0.05 * r
-	glow.position.y = 0.05 * r
-	glow.direction = Vector3(0, 1, 0)
-	glow.spread = 25.0
-	glow.gravity = Vector3(0.015, 0.012, 0) * r
-	glow.initial_velocity_min = 0.03 * r
-	glow.initial_velocity_max = 0.08 * r
-	_ember_field.add_child(glow)
 	for p in seam_points(SEAMS):
 		var at := p * r
 		var l := OmniLight3D.new()
@@ -6085,37 +6068,6 @@ func _add_embers(beast_id: String) -> void:
 		drip.initial_velocity_max = 0.06 * r
 		drip.position = at
 		_ember_field.add_child(drip)
-
-
-## The rising embers' emitter (Nick, 2026-12-06: "the dots floating from the
-## lava" higher quality): ember_mote.gdshader's additive core and halo, each
-## mote flickering and swaying on its own phase. `size` is the quad's side;
-## `peak` its brightest alpha.
-const MOTE_SHADER := preload("res://arenas/props/ember/ember_mote.gdshader")
-func _mote_particles(size: float, peak: float = EMBER_PEAK_ALPHA) -> CPUParticles3D:
-	var e := CPUParticles3D.new()
-	e.local_coords = false
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * size
-	var mat := ShaderMaterial.new()
-	mat.shader = MOTE_SHADER
-	# Behind the drawn jackal, never on it (as _ember_particles).
-	mat.render_priority = -1
-	quad.material = mat
-	e.mesh = quad
-	e.scale_amount_min = 0.4
-	e.scale_amount_max = 1.5
-	# The shader's per-mote seed (INSTANCE_CUSTOM.z).
-	e.anim_offset_min = 0.0
-	e.anim_offset_max = 1.0
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1.0, 0.8, 0.45, 0.0))
-	ramp.set_color(1, Color(0.85, 0.15, 0.04, 0.0))
-	ramp.add_point(0.12, Color(1.0, 0.68, 0.3, peak))
-	ramp.add_point(0.6, Color(1.0, 0.42, 0.12, peak * 0.8))
-	ramp.add_point(0.85, Color(0.9, 0.24, 0.06, peak * 0.4))
-	e.color_ramp = ramp
-	return e
 
 
 ## One ember emitter: unshaded, billboarded, out of the fog, hot white fading
@@ -8972,7 +8924,12 @@ func _spawn_hunter(slot: int, players: Array) -> Dictionary:
 	if ResourceLoader.exists(path):
 		var m := (load(path) as PackedScene).instantiate()
 		holder.add_child(m)
-		_shade_model(m, false, hunter_toon, cid)
+		# The rebuilt hunters (2026-12-06) wear Meshy's own painted material,
+		# lit by the scene: Nick, "can you remove the toon shader". The toon
+		# cut and its ink line made the card-art frog read as a different
+		# animal. Only the old models still go through _shade_model.
+		if not hunter_toon:
+			_shade_model(m, false, false, cid)
 		_fit_height(m, HUNTER_HEIGHT * HUNTER_DRAW_SCALE)
 		# The hop squashes and restores the body's scale; this is the size it
 		# restores TO. Restoring to Vector3.ONE threw away the fit above, so
@@ -8980,15 +8937,12 @@ func _spawn_hunter(slot: int, players: Array) -> Dictionary:
 		# 2026-09-28: "model of frog got changed when i got knocked back").
 		m.set_meta("rest_scale", m.scale)
 		body = m
-		# Same idle-loop wiring _show_beast gives a rigged beast — a no-op for
-		# a model with no AnimationPlayer (every hunter today).
+		# A rigged hunter starts in its held stance (alias_hunter_clips) — a
+		# no-op for a model with no AnimationPlayer (the Frog).
 		anim = _find_anim(m)
 		if anim != null:
 			alias_hunter_clips(anim, HUNTER_CLIPS.get(cid, {}))
-		elif hunter_toon:
-			anim = _give_breath(m)
 		if anim != null and anim.has_animation("idle"):
-			anim.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
 			anim.play("idle")
 	# Nick, 2026-10-20: "remove the icon above the characters". The pip existed
 	# so a hunter stayed findable while the camera orbited behind the beast;
@@ -11392,50 +11346,11 @@ func _hunter_play(slot: int, anim: String) -> void:
 		player.queue("idle")
 
 
-## A hunter Meshy cannot rig (the Frog: its auto-rig is humanoid-only) still
-## breathes: an AnimationPlayer whose looping "idle" swells and settles the
-## model's meshes. It drives the MESH nodes, never the model root, because the
-## attack lunge, hit knock-back and climb hop all tween the root's own scale
-## and position. attack and hit stay rigless beats (_hunter_tween_act, with
-## the Frog's tongue flick), since this player has no clip by those names.
-const BREATH_PERIOD := 1.6
-const BREATH_SWELL := Vector3(0.025, -0.03, 0.025)
-func _give_breath(model: Node3D) -> AnimationPlayer:
-	var meshes := model.find_children("*", "MeshInstance3D", true, false)
-	if meshes.is_empty():
-		return null
-	var player := AnimationPlayer.new()
-	player.name = "Breath"
-	model.add_child(player)
-	var lib := AnimationLibrary.new()
-	var a := breath_idle_clip(meshes.map(func(mi: Node) -> NodePath: return model.get_path_to(mi)),
-		meshes.map(func(mi: Node) -> Vector3: return (mi as Node3D).scale))
-	lib.add_animation(&"idle", a)
-	player.add_animation_library(&"", lib)
-	return player
-
-
-## The breath itself, one loop: each mesh's scale out to rest * (1 + swell)
-## and back, eased, over BREATH_PERIOD. Wider and a touch lower on the
-## in-breath, so a squat body puffs its throat rather than stretching tall.
-static func breath_idle_clip(paths: Array, rests: Array) -> Animation:
-	var a := Animation.new()
-	a.length = BREATH_PERIOD
-	a.loop_mode = Animation.LOOP_LINEAR
-	for i in paths.size():
-		var t := a.add_track(Animation.TYPE_VALUE)
-		a.track_set_path(t, NodePath(String(paths[i]) + ":scale"))
-		a.track_set_interpolation_type(t, Animation.INTERPOLATION_CUBIC)
-		var rest: Vector3 = rests[i]
-		a.track_insert_key(t, 0.0, rest)
-		a.track_insert_key(t, BREATH_PERIOD * 0.5, rest * (Vector3.ONE + BREATH_SWELL))
-		a.track_insert_key(t, BREATH_PERIOD, rest)
-	return a
-
-
 ## Copy each `from` clip of `player` to its `to` name (HUNTER_CLIPS), so the
-## fight's idle/attack/hit find it. The copy loops when it is the idle. A clip
-## the model lacks, or a name already taken, is left alone.
+## fight's idle/attack/hit find it. A clip the model lacks, or a name already
+## taken, is left alone. The "idle" is cut to its first frame and held: a
+## still stance, not a loop (Nick, 2026-12-06: "remove ... the idle
+## animation"). It is still a clip so attack and hit settle back into it.
 static func alias_hunter_clips(player: AnimationPlayer, names: Dictionary) -> void:
 	for want in names:
 		var src := String(names[want])
@@ -11445,7 +11360,9 @@ static func alias_hunter_clips(player: AnimationPlayer, names: Dictionary) -> vo
 		if lib == null:
 			continue
 		var a := player.get_animation(src).duplicate() as Animation
-		a.loop_mode = Animation.LOOP_LINEAR if want == "idle" else Animation.LOOP_NONE
+		a.loop_mode = Animation.LOOP_NONE
+		if want == "idle":
+			a.length = HUNTER_STILL_LENGTH
 		lib.add_animation(StringName(want), a)
 
 

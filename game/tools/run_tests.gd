@@ -2431,7 +2431,6 @@ func _init() -> void:
 	_test_lab_card_prints_like_the_lab()
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
-	_test_lava_drips_and_motes_glow()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -9239,8 +9238,8 @@ func _test_backlog86_soft_fall_drops_to_base_when_only_hold_below_is_unsafe() ->
 
 ## Nick, 2026-12-06: the hunters rebuilt from their card art. The goblin is
 ## a Meshy auto-rig whose library clips must answer to the fight's
-## idle/attack/hit; the frog has no rig, so it breathes on a player
-## _give_breath builds, and still lunges with its tongue (no "attack" clip).
+## idle/attack/hit; the frog has no rig and still lunges with its tongue.
+## Neither breathes or sways: Nick asked for no idle animation.
 func _test_hunter_redesign_2026_12_06() -> void:
 	var gob := (load("res://assets/3d/cast/goblin_mech_ai.glb") as PackedScene).instantiate()
 	var ap: AnimationPlayer = Combat3D._find_anim(gob)
@@ -9250,7 +9249,9 @@ func _test_hunter_redesign_2026_12_06() -> void:
 		for want in ["idle", "attack", "hit"]:
 			_expect(ap.has_animation(want), "the goblin answers to '%s' after its clips are aliased" % want)
 		if ap.has_animation("idle"):
-			_expect(ap.get_animation("idle").loop_mode == Animation.LOOP_LINEAR, "the goblin's idle loops")
+			_expect(ap.get_animation("idle").loop_mode == Animation.LOOP_NONE
+				and ap.get_animation("idle").length <= 0.05,
+				"the goblin's idle is a held stance, not a loop (Nick: remove the idle animation)")
 		if ap.has_animation("attack"):
 			_expect(ap.get_animation("attack").loop_mode == Animation.LOOP_NONE, "the goblin's swing plays once")
 	gob.free()
@@ -9262,12 +9263,8 @@ func _test_hunter_redesign_2026_12_06() -> void:
 		low = minf(low, b.position.y)
 	_expect(absf(low) < 0.01, "the frog stands on y = 0 like every cast model (tools/glb_ground.gd), got %.3f" % low)
 	frog.free()
-	var a: Animation = Combat3D.breath_idle_clip([NodePath("Body")], [Vector3.ONE])
-	_expect(a.loop_mode == Animation.LOOP_LINEAR and is_equal_approx(a.length, Combat3D.BREATH_PERIOD),
-		"the breath idle loops once per BREATH_PERIOD")
-	_expect(a.track_get_key_value(0, 0) == Vector3.ONE and a.track_get_key_value(0, 2) == Vector3.ONE,
-		"the breath starts and ends at the mesh's rest scale, so the loop joins")
-	_expect(String(a.track_get_path(0)) == "Body:scale", "the breath drives the mesh, not the model root the lunge tweens")
+	_expect(not Combat3D.HUNTER_AI_ART.is_empty(),
+		"the rebuilt hunters are still listed; _spawn_hunter leaves their own material on (no toon shader)")
 
 
 func _test_backlog86_cast_model_path_prefers_your_own_art() -> void:
@@ -32535,18 +32532,3 @@ func _test_party_hud_uses_the_card_style_icons() -> void:
 	_expect(face.size == Vector2(40, 40) and face.position == Vector2.ZERO,
 		"zoom 1 fills the tile exactly, no crop")
 	tile.free()
-
-
-## Nick, 2026-12-06: "make the dripping of lava from the pillars higher quality.
-## as well as the whatever the dots are floating from the lava". The drops were
-## opaque capsules (orange bars on the rock); the motes flat alpha dots.
-func _test_lava_drips_and_motes_glow() -> void:
-	var set := (load("res://arenas/props/ember/lava_drips.tscn") as PackedScene).instantiate()
-	var drops := set.get_node("LavaDrips") as CPUParticles3D
-	_expect(drops.mesh is QuadMesh, "a drop is a camera-facing quad, not a capsule")
-	var sh := ((drops.mesh as QuadMesh).material as ShaderMaterial).shader
-	_expect(sh.code.contains("blend_add") and sh.code.contains("skip_vertex_transform"),
-		"the drop glows and turns about its fall axis")
-	_expect(drops.split_scale and drops.scale_curve_y != null, "the drop stretches as it falls")
-	set.free()
-	_expect(Combat3D.MOTE_SHADER.code.contains("blend_add"), "the rising motes glow additively")
