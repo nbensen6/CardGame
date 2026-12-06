@@ -169,6 +169,18 @@ rhythm, and everything above is about giving it stakes.
 1, 4, 6, 8, 9 — the opening decision, arriving at the sigil, the claw's
 telegraph, the 40% gear change, and whether a loss reads as your fault.
 
+## Before you play, 2026-12-06
+
+Run the desktop shortcut **Test Jackal Fight** (`tools\test_fight.cmd`). What changed since the last time you played, and which check it bears on:
+
+- **6 · the claw's telegraph.** The jackal no longer punches for every move. A claw sweep or attack-all is a **leap and ground slam**; Block is a **raised guard** it holds; enrage, frail and curse are a **chest-pound**. The plain attack is one haymaker, not three punches. Can you tell what's coming from the body before you read the number?
+- **8 · the 40% gear change.** Enrage now has its own clip (the chest-pound), so the turn it fires should look different.
+- **Hits.** A normal blow makes it flinch and settle. Only a weak-point blow staggers it back and walks it home. It no longer shrinks when hit, and it faces you for every move.
+- **The new hand** waits until the swing finishes.
+- **Grip** is still off (your call, 2026-09-29), so check 2 can't pass as written. Say if you want it back.
+
+See [[JACKAL-ANIMATION]] for what was fixed and what wasn't.
+
 ## Scorecard
 
 Tick as you play. **1, 4, 6, 8, 9 are yours alone** — I will not mark those.
