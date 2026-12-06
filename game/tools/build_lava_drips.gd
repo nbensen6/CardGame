@@ -81,33 +81,45 @@ func _init() -> void:
 	drops.emission_points = spots
 	drops.direction = Vector3.DOWN
 	drops.spread = 6.0
-	drops.initial_velocity_min = 0.0
+	# Never quite still: align_y needs a velocity to point the drop down.
+	drops.initial_velocity_min = 0.15
 	drops.initial_velocity_max = 0.4
 	drops.gravity = Vector3(0, -7.5, 0)
 	drops.particle_flag_align_y = true
-	# Swells on the tip, then stretches as it falls.
-	var grow := Curve.new()
-	grow.add_point(Vector2(0.0, 0.25))
-	grow.add_point(Vector2(0.12, 1.0))
-	grow.add_point(Vector2(1.0, 0.7))
-	drops.scale_amount_curve = grow
+	# Swells on the tip as a round bead, then thins and stretches as it falls
+	# (the teardrop in lava_drop.gdshader is drawn along the fall axis).
+	drops.split_scale = true
+	var wide := Curve.new()
+	wide.add_point(Vector2(0.0, 0.35))
+	wide.add_point(Vector2(0.14, 1.0))
+	wide.add_point(Vector2(0.3, 0.8))
+	wide.add_point(Vector2(1.0, 0.55))
+	var long := Curve.new()
+	long.max_value = 3.0
+	long.add_point(Vector2(0.0, 0.3))
+	long.add_point(Vector2(0.14, 0.45))
+	long.add_point(Vector2(0.35, 1.3))
+	long.add_point(Vector2(1.0, 2.6))
+	drops.scale_curve_x = wide
+	drops.scale_curve_y = long
+	drops.scale_curve_z = wide
 	drops.scale_amount_min = 0.7
 	drops.scale_amount_max = 1.3
 	# White-hot leaving the seam, cooling to deep red by the lava.
 	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1.0, 0.62, 0.2))
-	ramp.set_color(1, Color(0.7, 0.1, 0.02))
-	ramp.add_point(0.4, Color(1.0, 0.38, 0.06))
+	ramp.set_color(0, Color(1.0, 0.72, 0.3, 0.0))
+	ramp.set_color(1, Color(0.6, 0.08, 0.02, 0.0))
+	ramp.add_point(0.06, Color(1.0, 0.7, 0.28, 1.0))
+	ramp.add_point(0.4, Color(1.0, 0.4, 0.07, 0.95))
+	ramp.add_point(0.85, Color(0.8, 0.16, 0.03, 0.7))
 	drops.color_ramp = ramp
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.14
-	cap.height = 0.9
-	cap.radial_segments = 6
-	cap.rings = 2
+	# One camera-facing quad per drop; the shader draws the teardrop on it.
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.36, 1.0)
 	var mat := ShaderMaterial.new()
 	mat.shader = load(SHADER)
-	cap.material = mat
-	drops.mesh = cap
+	quad.material = mat
+	drops.mesh = quad
 	drops.preprocess = 2.0
 	var root := Node3D.new()
 	root.name = "LavaDripSet"

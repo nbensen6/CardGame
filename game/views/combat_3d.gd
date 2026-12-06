@@ -6021,9 +6021,9 @@ func _add_embers(beast_id: String) -> void:
 	# The rising field: off the lava ring only (ember_band), never the rock
 	# the hunters stand on. Preprocessed so a still frame already has it full.
 	var band := ember_band(String(BEAST_BIOME.get(beast_id, "crag")))
-	var air := _ember_particles(maxf(r * 0.02, 0.045))
+	var air := _mote_particles(maxf(r * 0.03, 0.07))
 	air.name = "Rising"
-	air.amount = 420
+	air.amount = 360
 	air.lifetime = 7.0
 	air.preprocess = 7.0
 	air.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
@@ -6038,6 +6038,25 @@ func _add_embers(beast_id: String) -> void:
 	air.initial_velocity_min = 0.06 * r
 	air.initial_velocity_max = 0.16 * r
 	_ember_field.add_child(air)
+	# A sparser second layer: bigger, dimmer, slower glows, so the air has
+	# depth instead of one even size of dot.
+	var glow := _mote_particles(maxf(r * 0.07, 0.16), 0.22)
+	glow.name = "RisingGlow"
+	glow.amount = 60
+	glow.lifetime = 9.0
+	glow.preprocess = 9.0
+	glow.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	glow.emission_ring_axis = Vector3.UP
+	glow.emission_ring_radius = band.y * r
+	glow.emission_ring_inner_radius = band.x * r
+	glow.emission_ring_height = 0.05 * r
+	glow.position.y = 0.05 * r
+	glow.direction = Vector3(0, 1, 0)
+	glow.spread = 25.0
+	glow.gravity = Vector3(0.015, 0.012, 0) * r
+	glow.initial_velocity_min = 0.03 * r
+	glow.initial_velocity_max = 0.08 * r
+	_ember_field.add_child(glow)
 	for p in seam_points(SEAMS):
 		var at := p * r
 		var l := OmniLight3D.new()
@@ -6066,6 +6085,37 @@ func _add_embers(beast_id: String) -> void:
 		drip.initial_velocity_max = 0.06 * r
 		drip.position = at
 		_ember_field.add_child(drip)
+
+
+## The rising embers' emitter (Nick, 2026-12-06: "the dots floating from the
+## lava" higher quality): ember_mote.gdshader's additive core and halo, each
+## mote flickering and swaying on its own phase. `size` is the quad's side;
+## `peak` its brightest alpha.
+const MOTE_SHADER := preload("res://arenas/props/ember/ember_mote.gdshader")
+func _mote_particles(size: float, peak: float = EMBER_PEAK_ALPHA) -> CPUParticles3D:
+	var e := CPUParticles3D.new()
+	e.local_coords = false
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * size
+	var mat := ShaderMaterial.new()
+	mat.shader = MOTE_SHADER
+	# Behind the drawn jackal, never on it (as _ember_particles).
+	mat.render_priority = -1
+	quad.material = mat
+	e.mesh = quad
+	e.scale_amount_min = 0.4
+	e.scale_amount_max = 1.5
+	# The shader's per-mote seed (INSTANCE_CUSTOM.z).
+	e.anim_offset_min = 0.0
+	e.anim_offset_max = 1.0
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.8, 0.45, 0.0))
+	ramp.set_color(1, Color(0.85, 0.15, 0.04, 0.0))
+	ramp.add_point(0.12, Color(1.0, 0.68, 0.3, peak))
+	ramp.add_point(0.6, Color(1.0, 0.42, 0.12, peak * 0.8))
+	ramp.add_point(0.85, Color(0.9, 0.24, 0.06, peak * 0.4))
+	e.color_ramp = ramp
+	return e
 
 
 ## One ember emitter: unshaded, billboarded, out of the fog, hot white fading
