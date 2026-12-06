@@ -61,3 +61,29 @@ rest of the gap and the score history while doing it.
 ## Score history
 
 (Filled in as passes land.)
+
+Scores out of 10, by eye from `regions.png` (mockup above, game below, 2x).
+
+| Pass | banner | attack | party | log | climb | hp tag | energy | piles | switch | end turn |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 02 | 8 | 9 | 6 | 10 | 6 | 7 | 7 | 8 | 7 | 9 |
+| 03 | 8 | 9 | 9 | 10 | 9 | 8 | 8 | 8 | 9 | 9 |
+| 04 | 9 | 9 | 9 | 10 | 9 | 8 | 9 | 8 | 9 | 9 |
+
+What each pass fixed:
+
+- **03**
+  - **Portraits.** They now clip through an opaque mask. The glass panel's 55% alpha had been the mask, which dimmed them. They now zoom about the centre.
+  - **Energy number.** It now sits in a 45 px line box (CSS line-height .9), with "/3" on its baseline.
+  - **Glows.** The pip glow and the banner-bar glow are smaller.
+  - **Climb dots.** They are inset by their radius, so they no longer sit on "5 UP".
+  - **Heart.** Smaller.
+  - **Mockup.** The climb now uses the real start state: nobody has climbed yet.
+- **04**
+  - **Energy number glow.** Godot's label shadow is a hard stroke, not a blur, so the 14 px "glow" was making the number fat. It is now a 5 px stroke at 30% alpha.
+  - **Text weight.** Text at 16 px or smaller steps up one weight, because Godot draws thinner than Chrome. The HP tag text goes 500 to 600.
+
+Known remaining gaps:
+
+- **Glows are not blurs.** The CSS glows (text-shadow, box-shadow) are blurs; Godot gives a stroke or a StyleBox shadow, so the glows are close but not exact.
+- **Backgrounds differ.** The scene behind the panels is a different frame from the mockup's still, so the per-region diff numbers stay around 0.03 to 0.08 even where the HUD matches.

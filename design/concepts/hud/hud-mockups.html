@@ -86,7 +86,7 @@ body.bare .stage { transform: none !important; border-radius: 0; }
 .A .switch { position: absolute; right: 24px; bottom: 102px; width: 170px; height: 40px; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .A .climb { position: absolute; right: 24px; top: 180px; width: 56px; height: 300px; padding: 10px 0; display: flex; flex-direction: column; align-items: center; }
 .A .climb .track { flex: 1; width: 6px; border-radius: 999px; background: rgba(255,255,255,.1); position: relative; margin: 10px 0; }
-.A .climb .fill { position: absolute; bottom: 0; left: 0; right: 0; height: 18%; border-radius: 999px; background: linear-gradient(0deg, #3fbf6a, #ffb15c); }
+.A .climb .fill { position: absolute; bottom: 0; left: 0; right: 0; height: 0%; border-radius: 999px; background: linear-gradient(0deg, #3fbf6a, #ffb15c); }
 .A .climb .dot { position: absolute; left: 50%; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%, 50%); display: grid; place-items: center; font-size: 11px; }
 .A .climb .lbl { font-size: 10px; letter-spacing: .1em; opacity: .75; text-align: center; }
 .A .hpTag { padding: 3px 10px; font-size: 12px; display: flex; gap: 6px; align-items: center; border-radius: 999px; }
@@ -272,7 +272,7 @@ body.bare .stage { transform: none !important; border-radius: 0; }
         <div class="glass boss">
           <div class="row"><span class="name">The Cinder Jackal</span><span class="hp num">70 / 70</span></div>
           <div class="bar"><i></i><span class="notch" style="left:25%"></span><span class="notch" style="left:50%"></span><span class="notch" style="left:75%"></span></div>
-          <div class="chips"><span class="chip"><img class="ico" src="../../../game/assets/ui/hud/aura.svg" alt=""> Enrages below 28 HP</span><span class="chip"><img class="ico" src="../../../game/assets/ui/hud/mountain.svg" alt=""> Climb to the sigil</span></div>
+          <div class="chips"><span class="chip"><img class="ico" src="../../../game/assets/ui/hud/aura.svg" alt=""> Enrages at 28 HP</span><span class="chip"><img class="ico" src="../../../game/assets/ui/hud/mountain.svg" alt=""> Climb to the sigil</span></div>
           <div class="glass intent"><span class="v num"><img class="ico big" src="../../../game/assets/ui/hud/sword.svg" alt=""> 7</span><span class="l">NEXT</span></div>
         </div>
         <div class="glass party">
@@ -280,7 +280,7 @@ body.bare .stage { transform: none !important; border-radius: 0; }
           <div class="p ally"><div class="glass av"><img class="face" src="../../../game/assets/portraits/goblin_mech.png" alt=""></div><div class="meta"><div class="who"><span>Goblin · 3 energy</span><span class="num">42/42</span></div><div class="mini"><i style="width:100%"></i></div></div></div>
         </div>
         <div class="topr"><div class="glass iconbtn" title="Log"><img class="ico btn" src="../../../game/assets/ui/hud/log.svg" alt=""></div><div class="glass iconbtn" title="Menu"><img class="ico btn" src="../../../game/assets/ui/hud/menu.svg" alt=""></div></div>
-        <div class="glass climb"><span class="lbl">SIGIL</span><div class="track"><div class="fill"></div><span class="glass dot" style="bottom:18%"><img class="face" src="../../../game/assets/portraits/frog.png" alt=""></span><span class="glass dot" style="bottom:12%;left:120%"><img class="face" src="../../../game/assets/portraits/goblin_mech.png" alt=""></span></div><span class="lbl num">5 UP</span></div>
+        <div class="glass climb"><span class="lbl">SIGIL</span><div class="track"><div class="fill"></div><span class="glass dot" style="bottom:11px"><img class="face" src="../../../game/assets/portraits/frog.png" alt=""></span><span class="glass dot" style="bottom:11px;left:120%"><img class="face" src="../../../game/assets/portraits/goblin_mech.png" alt=""></span></div><span class="lbl num">5 UP</span></div>
         <div class="frog-tag"><span class="glass hpTag num"><img class="ico sm" src="../../../game/assets/ui/hud/heart.svg" alt=""> 42</span></div>
         <div class="energy ev" data-e="0"><div><div class="v num">3</div><div class="of num">of 3</div></div></div>
         <div class="glass ev e1" data-e="1"><span class="elab">ENERGY</span><div class="v num ember">3<small>/3</small></div><div class="pips"><i class="full"></i><i class="full"></i><i class="full"></i></div></div>

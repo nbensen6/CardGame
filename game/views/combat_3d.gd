@@ -1292,7 +1292,7 @@ func _retint_seat_panels() -> void:
 			(est as StyleBox).content_margin_left += 1.0
 			(est as StyleBox).content_margin_right -= 1.0
 		_end_btn.add_theme_stylebox_override(state, est)
-	if glass_on() and _glass_piles != null:
+	if glass_on() and _glass != null:
 		_style_glass_turn_buttons()
 
 
@@ -1457,174 +1457,66 @@ static func glass_label(txt: String, size: int, color: Color, spacing: int = 0) 
 	return l
 
 
-var _glass_energy_num: Label = null
-var _glass_energy_max: Label = null
-var _glass_pips: HBoxContainer = null
-var _glass_piles: VBoxContainer = null
-var _glass_pile_counts: Array = []
-## The most Energy seen this turn, per hunter: the pips' full row.
+## The Ember Glass HUD's own panels (ui/glass_hud.gd); null on the old HUD.
+var _glass: GlassHud = null
+## The most Energy seen this turn, per hunter: the pips' full row. The
+## snapshot carries no maximum, so the turn's opening Energy stands in.
 var _energy_cap := {}
 var _energy_cap_round := -1
+var _glass_faces := {}
 
 
 func _apply_glass_hud() -> void:
-	var top := _hud.get_node_or_null("TopBar") as PanelContainer
-	if top != null:
-		var flat := top.get_node_or_null("Flat") as CanvasItem
-		if flat != null:
-			flat.visible = false
-		top.add_theme_stylebox_override("panel", glass_style(GLASS_RADIUS, GLASS_EDGE, 16.0, 11.0))
-	var bar_st := glass_bar_styles()
-	for k in bar_st:
-		_hp_bar.add_theme_stylebox_override(k, bar_st[k])
-	_hp_bar.custom_minimum_size = Vector2(300, 16)
-	_title.uppercase = true
-	var name_font := FontVariation.new()
-	name_font.base_font = ThemeDB.fallback_font
-	name_font.spacing_glyph = 2
-	_title.add_theme_font_override("font", name_font)
-	_title.add_theme_font_size_override("font_size", 14)
-	_title.add_theme_color_override("font_color", GLASS_TEXT)
-	_hp.add_theme_font_size_override("font_size", 13)
-	_hp.add_theme_constant_override("outline_size", 4)
-	_hp.add_theme_color_override("font_outline_color", Color(0.12, 0.03, 0.02, 0.9))
-	_hp.offset_left = 0.0
-	_hp.offset_right = 0.0
-	(_hp_bar.get_parent() as BoxContainer).add_theme_constant_override("separation", 16)
-	# Log and Menu: small glass buttons, top right.
-	for b in [_menu_btn, _log_toggle]:
-		(b as Button).flat = false          # a flat Button draws no panel at all
-		_style_button(b as Button, glass_button_styles(14.0, 9.0), GLASS_TEXT, 14)
-		(b as Button).add_theme_font_override("font", ThemeDB.fallback_font)
-	# The energy card: a glass panel, "ENERGY", the number in ember, pips.
-	for c in _energy_orb.get_children():
-		if c != _energy_label and c is CanvasItem:
-			(c as CanvasItem).visible = false
-	_energy_label.visible = false
-	_energy_orb.custom_minimum_size = Vector2(132, 112)
-	_energy_orb.add_theme_stylebox_override("panel", glass_style(GLASS_RADIUS, GLASS_EDGE, 14.0, 11.0))
-	var col := VBoxContainer.new()
-	col.name = "Glass"
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override("separation", 2)
-	_energy_orb.add_child(col)
-	col.add_child(glass_label("ENERGY", 10, GLASS_TEXT_DIM, 2))
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 2)
-	col.add_child(row)
-	_glass_energy_num = glass_label("3", 46, GLASS_EMBER)
-	_glass_energy_num.add_theme_color_override("font_shadow_color", Color(1.0, 0.47, 0.16, 0.55))
-	_glass_energy_num.add_theme_constant_override("shadow_outline_size", 8)
-	row.add_child(_glass_energy_num)
-	_glass_energy_max = glass_label("/3", 16, GLASS_TEXT_DIM)
-	_glass_energy_max.size_flags_vertical = Control.SIZE_SHRINK_END
-	_glass_energy_max.custom_minimum_size = Vector2(0, 40)
-	row.add_child(_glass_energy_max)
-	_glass_pips = HBoxContainer.new()
-	_glass_pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_glass_pips.add_theme_constant_override("separation", 9)
-	col.add_child(_glass_pips)
-	# The piles: three glass rows beside the card. A tap opens the deck.
-	_glass_piles = VBoxContainer.new()
-	_glass_piles.name = "GlassPiles"
-	_glass_piles.add_theme_constant_override("separation", 6)
-	_hud.add_child(_glass_piles)
-	for k in range(3):
-		var pill := PanelContainer.new()
-		pill.custom_minimum_size = Vector2(124, 0)
-		pill.add_theme_stylebox_override("panel", glass_style(12, GLASS_EDGE, 11.0, 5.0))
-		pill.mouse_filter = Control.MOUSE_FILTER_STOP
-		pill.tooltip_text = "Look through your deck"
-		pill.gui_input.connect(_piles_clicked)
-		var h := HBoxContainer.new()
-		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pill.add_child(h)
-		var name_l := glass_label(["Draw", "Discard", "Burn"][k], 13, GLASS_TEXT)
-		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(name_l)
-		var n := glass_label("0", 15, GLASS_TEXT)
-		h.add_child(n)
-		_glass_pile_counts.append(n)
-		_glass_piles.add_child(pill)
-	# End Turn and Switch.
-	_end_btn.custom_minimum_size = Vector2(170, 56)
-	_switch_btn.custom_minimum_size = Vector2(170, 40)
-	_style_glass_turn_buttons()
+	# The old pieces the glass HUD draws for itself. RunBar (gold, relics)
+	# goes with LeftRail: the mockup has no place for it yet.
+	for n in ["TopBar", "IntentTag", "Party", "LeftRail"]:
+		var c := _hud.get_node_or_null(n) as CanvasItem
+		if c != null:
+			c.visible = false
+	_glass = GlassHud.new()
+	_glass.name = "GlassHud"
+	_hud.add_child(_glass)
+	_hud.move_child(_glass, 0)            # under the hand, the buttons and the overlays
+	_glass.piles_pressed.connect(func() -> void: open_deck())
+	_glass.intent_pressed.connect(func() -> void:
+		if _intent_kind != "":
+			_show_keyword(Content.keyword(_intent_kind)))
+	GlassHud.dress_end_turn(_end_btn)
+	GlassHud.dress_icon_button(_menu_btn, "menu")
+	GlassHud.dress_icon_button(_log_toggle, "log")
 	var controls := _end_btn.get_parent() as BoxContainer
+	# Switch 10 px over End Turn (the mockup: bottom 102 and 34, 40 and 58 tall).
 	controls.add_theme_constant_override("separation", 10)
-	# Switch over End Turn: the loud button sits lowest, under the thumb.
 	controls.move_child(_switch_btn, 0)
 
 
 func _style_glass_turn_buttons() -> void:
-	_style_button(_end_btn, glass_end_styles(), Color(0.17, 0.06, 0.01), 18)
-	_end_btn.add_theme_color_override("font_disabled_color", Color(0.6, 0.56, 0.54))
-	_end_btn.add_theme_font_override("font", ThemeDB.fallback_font)
-	_style_button(_switch_btn, glass_button_styles(14.0, 8.0), GLASS_TEXT, 13)
-	_switch_btn.add_theme_font_override("font", ThemeDB.fallback_font)
+	GlassHud.dress_end_turn(_end_btn)
 
 
-## Lay the glass HUD out on its 16:9 table: each piece by the screen edge it
-## belongs to, scaled by the window against GLASS_BASIS.
+## The view's own buttons on the glass HUD's table: Menu and Log top right,
+## Switch over End Turn bottom right (GlassHud places its own panels).
 func _place_glass_hud() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	var k := minf(vp.x / GLASS_BASIS.x, vp.y / GLASS_BASIS.y)
-	var pad := GLASS_EDGE_PAD * k
+	var k := minf(vp.x / GlassHud.BASIS.x, vp.y / GlassHud.BASIS.y)
 	var place := func(c: Control, pos: Vector2) -> void:
 		_pin_top_left(c)
 		c.scale = Vector2.ONE * k
 		c.position = pos.round()
-	var fit := func(c: Control) -> Vector2:
-		c.size = c.get_combined_minimum_size()
-		return c.size * k
-	# The beast's banner, top centre, its next move just right of it.
-	var top := _hud.get_node_or_null("TopBar") as Control
-	if top != null:
-		var sz: Vector2 = fit.call(top)
-		place.call(top, Vector2((vp.x - sz.x) * 0.5, pad))
-		if _intent_tag != null:
-			var isz: Vector2 = fit.call(_intent_tag)
-			place.call(_intent_tag, Vector2(top.position.x + sz.x + 10.0 * k,
-				top.position.y + (sz.y - isz.y) * 0.5))
-	# Menu, and Log beside it, top right.
-	var menu := _hud.get_node_or_null("MenuBtn") as Control
-	if menu != null:
-		var msz: Vector2 = fit.call(menu)
-		place.call(menu, Vector2(vp.x - pad - msz.x, pad))
-		var log_box := _hud.get_node_or_null("LogBox") as Control
-		if log_box != null:
-			_pin_top_left(log_box)
-			log_box.scale = Vector2.ONE * k
-			# The toggle sits at the box's right end (shrink-end), the log opening
-			# under it, so the box ends just left of Menu.
-			log_box.position = Vector2(menu.position.x - 8.0 * k - log_box.size.x * k, pad).round()
-	# Energy card bottom left, the piles beside it.
-	var rail := _hud.get_node_or_null("LeftRail") as Control
-	var bottom := vp.y - GLASS_BOTTOM_PAD * k
-	if rail != null:
-		var rsz: Vector2 = fit.call(rail)
-		var lead_end := (_energy_orb.position.y + _energy_orb.size.y) * k
-		place.call(rail, Vector2(pad, bottom - lead_end))
-		if _glass_piles != null:
-			var psz: Vector2 = fit.call(_glass_piles)
-			place.call(_glass_piles, Vector2(rail.position.x + (_energy_orb.size.x + 12.0) * k,
-				rail.position.y + lead_end - psz.y))
-	# Switch and End Turn bottom right.
+	_menu_btn.size = _menu_btn.get_combined_minimum_size()
+	place.call(_menu_btn, Vector2(vp.x - 16.0 * k - _menu_btn.size.x * k, 16.0 * k))
+	var log_box := _hud.get_node_or_null("LogBox") as Control
+	if log_box != null:
+		# The toggle sits at the box's right end, the log opening under it.
+		place.call(log_box, Vector2(_menu_btn.position.x - 8.0 * k - log_box.size.x * k, 16.0 * k))
 	var controls := _end_btn.get_parent() as Control
 	if controls != null:
-		var csz: Vector2 = fit.call(controls)
-		place.call(controls, Vector2(vp.x - pad - csz.x, bottom - csz.y))
+		controls.size = controls.get_combined_minimum_size()
+		place.call(controls, Vector2(vp.x - 24.0 * k - controls.size.x * k,
+			vp.y - 34.0 * k - controls.size.y * k))
 		controls.z_index = 11
-	# The climb gauge down the right side.
-	if _gauge != null and is_instance_valid(_gauge):
-		var g := _gauge.get_parent() as Control
-		if g != null:
-			var gsz: Vector2 = g.size * k
-			place.call(g, Vector2(vp.x - pad - gsz.x, GLASS_GAUGE_TOP * k))
 
 
-## The glass energy card and piles, from the held hunter's row.
 func _render_glass_energy(p: Dictionary) -> void:
 	var out := int(p.get("energy", 0))
 	var rnd := int(_client.shared.get("round", 0)) if _client != null else 0
@@ -1634,45 +1526,52 @@ func _render_glass_energy(p: Dictionary) -> void:
 	var slot := _me()
 	var cap := maxi(int(_energy_cap.get(slot, 0)), out)
 	_energy_cap[slot] = cap
-	_glass_energy_num.text = str(out)
-	_glass_energy_num.add_theme_color_override("font_color", GLASS_EMBER if out > 0 else GLASS_TEXT_DIM)
-	_glass_energy_max.text = "/%d" % cap
-	while _glass_pips.get_child_count() < cap:
-		# A holder in the row, the diamond inside it: a Container lays out
-		# (and un-rotates) its own children, not theirs.
-		var holder := Control.new()
-		holder.custom_minimum_size = Vector2(14, 16)
-		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var pip := Panel.new()
-		pip.name = "Pip"
-		pip.size = Vector2(11, 11)
-		pip.position = Vector2(1.5, 2.5)
-		pip.pivot_offset = Vector2(5.5, 5.5)
-		pip.rotation = PI * 0.25
-		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(pip)
-		_glass_pips.add_child(holder)
-	for i in _glass_pips.get_child_count():
-		var holder := _glass_pips.get_child(i) as Control
-		holder.visible = i < cap
-		var pip := holder.get_node("Pip") as Panel
-		var st := StyleBoxFlat.new()
-		st.set_corner_radius_all(3)
-		st.set_border_width_all(1)
-		if i < out:
-			st.bg_color = GLASS_EMBER_DEEP
-			st.border_color = Color(1.0, 0.82, 0.6)
-			st.shadow_color = Color(1.0, 0.43, 0.16, 0.85)
-			st.shadow_size = 6
-		else:
-			st.bg_color = Color(0, 0, 0, 0)
-			st.border_color = Color(1.0, 0.59, 0.31, 0.55)
-		pip.add_theme_stylebox_override("panel", st)
+	_glass.set_energy(out, cap)
 	var priv := _my_private()
 	_piles.visible = false
-	_glass_piles.visible = priv.has("draw")
-	for k in range(3):
-		(_glass_pile_counts[k] as Label).text = str(int(priv.get(["draw", "discard", "exhaust"][k], 0)))
+	_glass.set_piles(int(priv.get("draw", 0)), int(priv.get("discard", 0)),
+		int(priv.get("exhaust", 0)), priv.has("draw"))
+
+
+## A portrait, loaded once.
+func _glass_face(path: String) -> Texture2D:
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	if not _glass_faces.has(path):
+		_glass_faces[path] = load(path)
+	return _glass_faces[path]
+
+
+## "The Goblin Engineer" -> "Goblin": the party strip's short name.
+static func glass_short_name(full: String) -> String:
+	var n := full.strip_edges()
+	if n.begins_with("The "):
+		n = n.substr(4)
+	var sp := n.find(" ")
+	return n.substr(0, sp) if sp > 0 else n
+
+
+## The banner's chips, from the beast's real data: when it enrages, and the
+## climb when it has a sigil.
+static func glass_boss_chips(boss: Dictionary) -> Array:
+	var chips: Array = []
+	var pct := float(boss.get("hurt_pct", 0.0))
+	if pct > 0.0:
+		# Boss.gd: hurt once hp <= max_hp * hurt_pct.
+		var at := int(floor(float(boss.get("max_hp", 0)) * pct))
+		chips.append({"icon": "aura", "text": "Enraged" if int(boss.get("hp", 0)) <= at
+			else "Enrages at %d HP" % at})
+	if int(boss.get("weak_point_height", 0)) > 0:
+		chips.append({"icon": "mountain", "text": "Climb to the sigil"})
+	return chips
+
+
+## The first whole number in an intent's text ("† Attack 7" -> 7), 0 if none.
+static func first_number(txt: String) -> int:
+	var re := RegEx.new()
+	re.compile("\\d+")
+	var m := re.search(txt)
+	return int(m.get_string()) if m != null else 0
 
 
 func _apply_sts_hud() -> void:
@@ -2237,6 +2136,15 @@ func _update_gauge(s: Dictionary) -> void:
 	var boss: Dictionary = s.get("boss", {})
 	var top := int(boss.get("weak_point_height", 0))
 	var panel: Control = _gauge.get_parent() as Control
+	if _glass != null:
+		panel.visible = false
+		var climbers: Array = []
+		var ps: Array = s.get("players", [])
+		for i in ps.size():
+			climbers.append({"face": _glass_face(String((ps[i] as Dictionary).get("portrait", ""))),
+				"height": int((ps[i] as Dictionary).get("foothold", 0)), "you": i == _me()})
+		_glass.set_climb(top, climbers)
+		return
 	if top <= 0:
 		panel.visible = false
 		return
@@ -3366,6 +3274,8 @@ func _refresh() -> void:
 		_hp.get_theme_font_size("font_size")).x + HP_TEXT_CLEAR)
 	_beast_bar.set("clear_w", maxf(float(_beast_bar.get("clear_w")), _hp_bar.size.x * HP_CLEAR_SHARE))
 	_set_intent(boss, s)
+	if _glass != null:
+		_glass.set_boss(String(boss["name"]), int(boss["hp"]), int(boss["max_hp"]), glass_boss_chips(boss))
 	# Before _show_beast, which needs it ready for _build_ledge_marks.
 	_safe_ledges = safe_ledge_heights(boss.get("ledges", []))
 	_show_beast(String(boss.get("id", "")), String(boss["name"]),
@@ -3402,6 +3312,10 @@ func _set_intent(boss: Dictionary, s: Dictionary) -> void:
 	var txt := _intent_text(boss, s)
 	_intent.text = "[center]%s[/center]" % txt
 	_intent_tag.visible = txt != ""
+	if _glass != null:
+		_intent_tag.visible = false
+		_glass.set_intent(txt != "", intent_is_hostile(String(boss.get("intent", {}).get("type", ""))),
+			first_number(txt))
 	if txt == "":
 		return
 	var kind := String(boss.get("intent", {}).get("type", ""))
@@ -3429,9 +3343,6 @@ func _set_intent(boss: Dictionary, s: Dictionary) -> void:
 		_intent_glow = add_flat_panel(_intent_tag, flat_panel_style(INTENT_FACE, INTENT_EDGE_HOSTILE, 5, 1), 0.0)
 	_intent_glow.add_theme_stylebox_override("panel", flat_panel_style(INTENT_FACE,
 		INTENT_EDGE_HOSTILE if hostile else INTENT_EDGE_CALM, 5, 1))
-	if glass_on():
-		_intent_glow.visible = false
-		_intent_tag.add_theme_stylebox_override("panel", glass_style(12, GLASS_EDGE_HOT if hostile else GLASS_EDGE, 12.0, 7.0))
 	_intent_tag.reset_size()             # shrink to the words, not the old banner
 
 
@@ -12345,6 +12256,15 @@ static func any_add_attacking(adds: Array) -> bool:
 ## beast is about to hit them. The 3D scene shows WHERE they are; this says how
 ## they're doing.
 func _render_party(s: Dictionary, boss_target: int, move: Dictionary, add_attacking: bool) -> void:
+	if _glass != null:
+		var rows: Array = []
+		var pl: Array = s.get("players", [])
+		for i in pl.size():
+			var p: Dictionary = pl[i]
+			rows.append({"face": _glass_face(String(p.get("portrait", ""))),
+				"name": glass_short_name(String(p.get("name", ""))), "hp": int(p.get("hp", 0)),
+				"max_hp": int(p.get("max_hp", 1)), "energy": int(p.get("energy", 0)), "you": i == _me()})
+		_glass.set_party(rows)
 	var move_type := String(move.get("type", ""))
 	for c in _party.get_children():
 		c.queue_free()
@@ -12359,6 +12279,9 @@ func _render_party(s: Dictionary, boss_target: int, move: Dictionary, add_attack
 		# TARGET.png (builder 2026-10-08): a slim bare red bar about the
 		# Frog's own width plus a third, no plate behind it.
 		ub.size = HUNTER_BAR_SIZE
+		if glass_on():
+			ub.set("glass", true)
+			ub.size = UnitBar.GLASS_TAG_SIZE
 		ub.visible = false
 		_hud.add_child(ub)
 		_hud.move_child(ub, 0)             # under every panel and the hand
@@ -12394,6 +12317,15 @@ func _show_switch_target(players: Array) -> void:
 	_switch_btn.tooltip_text = "Swap hunter.  Tab, or 1 / 2 to pick one directly."
 	# TARGET's label is a bright near-white, not the seat colour.
 	_switch_btn.add_theme_color_override("font_color", SWITCH_TEXT)
+	if _glass != null:
+		var op: Dictionary = players[other]
+		var who := glass_short_name(String(op.get("name", "")))
+		if String(_switch_btn.get_meta("glass_who", "")) != who:
+			_switch_btn.set_meta("glass_who", who)
+			GlassHud.dress_switch(_switch_btn, _glass_face(String(op.get("portrait", ""))), who)
+		else:
+			_switch_btn.text = ""
+			_switch_btn.icon = null
 
 
 func _slot_color(slot: int) -> Color:
@@ -12408,7 +12340,7 @@ func _slot_color(slot: int) -> Color:
 ## some clutter"). The party panel now owns hunter state, and the only thing lifted
 ## out is the number you consult before every single card.
 func _render_energy(p: Dictionary) -> void:
-	if glass_on() and _glass_energy_num != null:
+	if glass_on() and _glass != null:
 		_render_glass_energy(p)
 		return
 	var out := int(p.get("energy", 0))
@@ -12681,6 +12613,8 @@ func _render_log(s: Dictionary) -> void:
 	# history is one tap away when something surprising happens.
 	_log_panel.visible = _log_expanded and not entries.is_empty()
 	_log_toggle.text = "Log ▾" if _log_expanded else "Log ▸"
+	if _glass != null:
+		_log_toggle.text = ""
 
 # --- dragging a card out of the hand ---------------------------------------
 #
