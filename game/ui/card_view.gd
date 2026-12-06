@@ -1441,6 +1441,24 @@ func _mock_plate(r: Rect2, top: Color, bottom: Color, lit: Color, outline: Color
 	return cr
 
 
+## A Barlow face from the glass HUD's set, loaded once.
+static var _lab_fonts := {}
+static func lab_font(face: String) -> Font:
+	if not _lab_fonts.has(face):
+		_lab_fonts[face] = load("res://assets/fonts/barlow/%s.ttf" % face)
+	return _lab_fonts[face]
+
+
+## The Lab's print: a Barlow face, no outline, a one-pixel soft shadow.
+func _lab_ink(l: Label, face: String, size: int) -> void:
+	l.add_theme_font_override("font", lab_font(face))
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_constant_override("outline_size", 0)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 1)
+
+
 func _build_mock_frame(spec: Dictionary) -> void:
 	var w := custom_minimum_size.x
 	var h := custom_minimum_size.y
@@ -1493,6 +1511,7 @@ func _build_mock_frame(spec: Dictionary) -> void:
 	if lab:
 		mat.set_shader_parameter("window_shadow", 0.0)
 		mat.set_shader_parameter("art_radius", 0.0)
+		mat.set_shader_parameter("flat_rim", true)
 	mat.set_shader_parameter("outer_col", spec["outer"])
 	mat.set_shader_parameter("outer_w", spec["outer_w"])
 	mat.set_shader_parameter("plate_top", spec["plate_top"])
@@ -1550,7 +1569,10 @@ func _build_mock_frame(spec: Dictionary) -> void:
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nm.add_theme_color_override("font_color", ink)
-	if ink.get_luminance() > 0.5:
+	if lab:
+		# The Lab's name: bold, bright, a soft shadow and no outline.
+		_lab_ink(nm, "Barlow-Bold", int(round(13.5 * k)))
+	elif ink.get_luminance() > 0.5:
 		nm.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 		nm.add_theme_constant_override("outline_size", 3)
 	_place(nm, name_r)
@@ -1568,6 +1590,8 @@ func _build_mock_frame(spec: Dictionary) -> void:
 		tl2.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		tl2.add_theme_color_override("font_color", spec["type_ink"])
 		tl2.add_theme_constant_override("outline_size", 0)
+		tl2.add_theme_font_override("font", lab_font("Barlow-SemiBold"))
+		tl2.add_theme_font_size_override("font_size", int(round(10.5 * k)))
 		_place(tl2, ty)
 	elif ty.size.x > 0.0 and kind != "":
 		var ribbon := String(spec["type"]) == "ribbon"
@@ -1630,7 +1654,27 @@ func _build_mock_frame(spec: Dictionary) -> void:
 	_place(gem, Rect2(gp - Vector2(gs, gs) * 0.5, Vector2(gs, gs)))
 
 	# The cost, inside the silhouette.
-	if shows_cost(_data):
+	if shows_cost(_data) and lab:
+		# The Lab's coin: a thin dark ring, the hunter's colour lit from the
+		# top, a bold white number with a shadow.
+		var tint := seat_tint(who)
+		var ring_w := maxf(2.0 * k, 1.5)
+		# 45% black over the band's dark glass (the plate shader draws opaque).
+		var coin_ring := _mock_plate(cr.grow(ring_w), Color("0b0b0e"), Color("0b0b0e"), Color(0, 0, 0, 0),
+			Color(0, 0, 0, 0), false, cr.size.x * 0.5 + ring_w)
+		coin_ring.material.set_shader_parameter("bevel", 0.0)
+		coin_ring.material.set_shader_parameter("outline_w", 0.0)
+		var coin := _mock_plate(cr, tint.lerp(Color.WHITE, 0.15), tint.lerp(Color.BLACK, 0.45),
+			Color(0, 0, 0, 0), Color(0, 0, 0, 0), false, cr.size.x * 0.5)
+		coin.material.set_shader_parameter("bevel", 0.0)
+		coin.material.set_shader_parameter("outline_w", 0.0)
+		var cn := _label(str(int(_data.get("cost", 0))), int(round(14.0 * k)))
+		cn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_lab_ink(cn, "Barlow-Bold", int(round(14.0 * k)))
+		cn.add_theme_color_override("font_color", Color.WHITE)
+		_place(cn, cr)
+	elif shows_cost(_data):
 		var style := String(spec["cost"])
 		var fill_t: Color = hues[1]
 		var fill_b: Color = hues[0].darkened(0.35)

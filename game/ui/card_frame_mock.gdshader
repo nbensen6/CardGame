@@ -40,6 +40,11 @@ uniform float keyline_w = 1.5;
 uniform float ornament = 0.0;
 // Speckle on the plate face, so stone reads as stone (A only).
 uniform float grain = 0.0;
+// The Card Lab frame (Nick, 2026-12-06: "the card borders don't match the
+// quality in card lab"): a flat rim in the plate colour and a clean cut for
+// the art, like the Lab's CSS border. No bevel, no outline, no keyline,
+// no wall: in a 2 px rim those left no flat colour at all.
+uniform bool flat_rim = false;
 
 const vec2 KEY_DIR = vec2(-0.61, -0.79);   // top left, y down
 
@@ -84,7 +89,10 @@ void fragment() {
 	vec3 col = face;
 	float a = 1.0;
 
-	if (w < -keyline_w) {
+	if (flat_rim) {
+		// Art: a hard, anti-aliased cut. Everything else: the plate colour.
+		a = smoothstep(-0.75, 0.75, w);
+	} else if (w < -keyline_w) {
 		// Inside the window: transparent, with a soft shadow cast by the plate.
 		col = vec3(0.0);
 		a = window_shadow * (1.0 - smoothstep(0.0, 5.0, -w - keyline_w));
