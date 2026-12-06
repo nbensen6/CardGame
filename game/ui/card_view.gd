@@ -1766,7 +1766,7 @@ func _build_mock_frame(spec: Dictionary) -> void:
 		cl.add_theme_constant_override("outline_size", 4)
 		_place(cl, cr)
 	if lab:
-		_lab_round(float(spec["radius"]))
+		_lab_round(float(spec["radius"]), float(spec["band"]), key)
 
 
 ## The Lab card's rounded outline (Nick, 2026-12-06: "make sure the cards have
@@ -1775,15 +1775,28 @@ func _build_mock_frame(spec: Dictionary) -> void:
 ## goes under one rounded mask that clips its children to its own shape.
 ## Then the hover ring: the Lab's :hover adds a 2 px ring in the hunter's
 ## colour outside the border ("box-shadow 0 0 0 2px var(--hue)").
+##
+## Drawn the way CSS draws ".gcard{border:2px; border-radius:10px;
+## overflow:hidden}" (Nick, 2026-12-06: the corners overlapped and there were
+## gaps down the sides). The mask clips the face to the INSIDE of the border,
+## a rect inset by the border width with the inner radius (radius - border),
+## so the name band's square corners stop at the rim's inner curve. Then the
+## rim is its own ring on top, one solid colour, nothing showing between it
+## and the art.
 var _lab_ring: Panel = null
 var _lab_mask: Panel = null
+var _lab_rim: Panel = null
 const LAB_HOVER_RING := 2.0
-func _lab_round(radius: float) -> void:
+func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 0)) -> void:
 	var mask := Panel.new()
 	mask.name = "LabMask"
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color.WHITE
 	sb.set_corner_radius_all(int(round(radius)))
+	# A clear border: the mask's opaque part is the padding box, with the
+	# inner radius StyleBoxFlat gives a bordered corner.
+	sb.border_color = Color(1, 1, 1, 0)
+	sb.set_border_width_all(int(round(border)))
 	sb.anti_aliasing = true
 	mask.add_theme_stylebox_override("panel", sb)
 	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
@@ -1793,8 +1806,30 @@ func _lab_round(radius: float) -> void:
 	add_child(mask)
 	move_child(mask, 0)
 	mask.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# The Lab card's own background (#1d211c) behind the face, so nothing
+	# under it (the old plate shader) can show through as a dark seam.
+	var fill := ColorRect.new()
+	fill.name = "LabFill"
+	fill.color = Color("1d211c")
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mask.add_child(fill)
+	fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for c in face:
 		(c as Node).reparent(mask, false)
+	_lab_rim = null
+	if border > 0.0:
+		_lab_rim = Panel.new()
+		_lab_rim.name = "LabRim"
+		var rb := StyleBoxFlat.new()
+		rb.draw_center = false
+		rb.border_color = rim
+		rb.set_border_width_all(int(round(border)))
+		rb.set_corner_radius_all(int(round(radius)))
+		rb.anti_aliasing = true
+		_lab_rim.add_theme_stylebox_override("panel", rb)
+		_lab_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_lab_rim)
+		_lab_rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_lab_ring = Panel.new()
 	_lab_ring.name = "LabHoverRing"
 	var rs := StyleBoxFlat.new()
