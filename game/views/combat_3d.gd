@@ -97,6 +97,19 @@ const HUNTER_AI_ART := {"frog": "_ai", "goblin_mech": "_ai"}
 ## "in the lunge can you add a tongue coming out like its attacking with its
 ## tongue at the beast"). Presentation only; the value is its colour.
 const HUNTER_TONGUE := {"frog": Color(0.93, 0.36, 0.5)}
+## A rigged hunter's clips under the names the fight plays (idle, attack,
+## hit), keyed by what the model calls them. goblin_mech_ai.glb is Meshy's
+## auto-rig with three library actions (Nick, 2026-12-06 redesign: the
+## card-art goblin, jetpack and wrench); the swing is "Heavy Hammer Swing",
+## swung with the wrench. A hunter not listed here plays whatever its own
+## clips are already called.
+const HUNTER_CLIPS := {
+	"goblin_mech": {"idle": "Idle", "attack": "Heavy_Hammer_Swing", "hit": "Hit_Reaction"},
+}
+## How fast a hunter's attack and hit clips play. The library swing takes
+## 1.8 s; the beat it rides (hunter_act_beat) is over in under half a second,
+## so at 1x the wrench was still winding up after the lunge came home.
+const HUNTER_CLIP_SPEED := 1.6
 ## outline.gdshader draws one fixed screen-space line weight on every model,
 ## tuned against thick rounded masses (the jackal, the Frog). A HUNTER_AI_ART
 ## model built from many thin parts (straps, tank fittings, limb segments)
@@ -8920,6 +8933,10 @@ func _spawn_hunter(slot: int, players: Array) -> Dictionary:
 		# Same idle-loop wiring _show_beast gives a rigged beast — a no-op for
 		# a model with no AnimationPlayer (every hunter today).
 		anim = _find_anim(m)
+		if anim != null:
+			alias_hunter_clips(anim, HUNTER_CLIPS.get(cid, {}))
+		elif hunter_toon:
+			anim = _give_breath(m)
 		if anim != null and anim.has_animation("idle"):
 			anim.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
 			anim.play("idle")
@@ -11312,14 +11329,74 @@ func _hunter_play(slot: int, anim: String) -> void:
 	if slot < 0 or slot >= _hunters.size():
 		return
 	var player := (_hunters[slot] as Dictionary).get("anim") as AnimationPlayer
+	# The beat is a tween on the body, the same way the climb hop already is:
+	# the lunge toward the beast, the knock-back and the white hit flash. A
+	# rigged hunter gets it too, under its clip: the clip moves the limbs, the
+	# tween moves the whole body, and neither touches what the other drives.
+	_hunter_tween_act(slot, anim)
 	if player == null or not player.has_animation(anim):
-		# No rig (every hunter today): the beat is a tween on the body, the
-		# same way the climb hop already is.
-		_hunter_tween_act(slot, anim)
 		return
-	player.play(anim, 0.08)
-	if player.has_animation("idle"):
+	player.clear_queue()
+	player.play(anim, 0.08, HUNTER_CLIP_SPEED)
+	if anim != "idle" and player.has_animation("idle"):
 		player.queue("idle")
+
+
+## A hunter Meshy cannot rig (the Frog: its auto-rig is humanoid-only) still
+## breathes: an AnimationPlayer whose looping "idle" swells and settles the
+## model's meshes. It drives the MESH nodes, never the model root, because the
+## attack lunge, hit knock-back and climb hop all tween the root's own scale
+## and position. attack and hit stay rigless beats (_hunter_tween_act, with
+## the Frog's tongue flick), since this player has no clip by those names.
+const BREATH_PERIOD := 1.6
+const BREATH_SWELL := Vector3(0.025, -0.03, 0.025)
+func _give_breath(model: Node3D) -> AnimationPlayer:
+	var meshes := model.find_children("*", "MeshInstance3D", true, false)
+	if meshes.is_empty():
+		return null
+	var player := AnimationPlayer.new()
+	player.name = "Breath"
+	model.add_child(player)
+	var lib := AnimationLibrary.new()
+	var a := breath_idle_clip(meshes.map(func(mi: Node) -> NodePath: return model.get_path_to(mi)),
+		meshes.map(func(mi: Node) -> Vector3: return (mi as Node3D).scale))
+	lib.add_animation(&"idle", a)
+	player.add_animation_library(&"", lib)
+	return player
+
+
+## The breath itself, one loop: each mesh's scale out to rest * (1 + swell)
+## and back, eased, over BREATH_PERIOD. Wider and a touch lower on the
+## in-breath, so a squat body puffs its throat rather than stretching tall.
+static func breath_idle_clip(paths: Array, rests: Array) -> Animation:
+	var a := Animation.new()
+	a.length = BREATH_PERIOD
+	a.loop_mode = Animation.LOOP_LINEAR
+	for i in paths.size():
+		var t := a.add_track(Animation.TYPE_VALUE)
+		a.track_set_path(t, NodePath(String(paths[i]) + ":scale"))
+		a.track_set_interpolation_type(t, Animation.INTERPOLATION_CUBIC)
+		var rest: Vector3 = rests[i]
+		a.track_insert_key(t, 0.0, rest)
+		a.track_insert_key(t, BREATH_PERIOD * 0.5, rest * (Vector3.ONE + BREATH_SWELL))
+		a.track_insert_key(t, BREATH_PERIOD, rest)
+	return a
+
+
+## Copy each `from` clip of `player` to its `to` name (HUNTER_CLIPS), so the
+## fight's idle/attack/hit find it. The copy loops when it is the idle. A clip
+## the model lacks, or a name already taken, is left alone.
+static func alias_hunter_clips(player: AnimationPlayer, names: Dictionary) -> void:
+	for want in names:
+		var src := String(names[want])
+		if player.has_animation(String(want)) or not player.has_animation(src):
+			continue
+		var lib := player.get_animation_library(&"")
+		if lib == null:
+			continue
+		var a := player.get_animation(src).duplicate() as Animation
+		a.loop_mode = Animation.LOOP_LINEAR if want == "idle" else Animation.LOOP_NONE
+		lib.add_animation(StringName(want), a)
 
 
 ## How far a hunter's body moves, and for how long, for each act beat. Pulled

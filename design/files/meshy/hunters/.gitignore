@@ -1,0 +1,5 @@
+# Meshy sources and download records (meta.json holds signed URLs)
+*/meta.json
+*/*_meta.json
+*/model.glb
+*/*.glb
