@@ -40,6 +40,8 @@
 ##     forces the move it makes, so each move's clip can be shot)
 ##   strikeat=0,0.2,0.5 (a blow lands on the beast, then a grid of its
 ##     reaction; add `weak` for a weak-point blow, the full stagger)
+##   closeup=N (a camera a few metres from hunter N, on the main camera's side,
+##     looking at it: its back shows if it faces the beast, its face if not)
 ##   idleat=0,0.4,0.8,1.2 (a grid of whole frames that many real seconds after
 ##     the camera settles, nothing pressed: proof the rest pose holds still)
 ##   press=F8 (feed one real key press before the shot — for a live-toggle key
@@ -68,6 +70,7 @@ var _idleat: Array = []  # idleat=0,0.4,0.8 — rest frames over real time
 var _turnat: Array = []  # turnat=0.2,0.8 — the beast's turn over real time
 var _strikeat: Array = []  # strikeat=0,0.2 — the beast's reaction to a blow
 var _move := ""  # move=block — the move the beast makes in turnat
+var _closeup := -1  # closeup=N — a camera beside hunter N
 var _weak := false  # weak — strikeat lands on the weak point
 var _anim := ""  # anim=attack@0.5 — pose the beast's own animation; see _capture
 var _act := 0     # 3dmap: fast-forward to this act, so later regions get looked at
@@ -246,6 +249,8 @@ func _initialize() -> void:
 		elif a.begins_with("strikeat="):
 			for t in a.substr(9).split(","):
 				_strikeat.append(float(t))
+		elif a.begins_with("closeup="):
+			_closeup = int(a.substr(8))
 		elif a.begins_with("move="):
 			_move = a.substr(5)
 		elif a == "weak":
@@ -1106,6 +1111,10 @@ func _capture() -> void:
 		await _shoot_idle()
 		return
 
+	if _closeup >= 0:
+		await _shoot_closeup()
+		return
+
 	if not _turnat.is_empty() or not _strikeat.is_empty():
 		await _shoot_beast()
 		return
@@ -1964,6 +1973,41 @@ func _shoot_idle() -> void:
 
 ## The beast moving, on a grid: its turn (turnat=, End Turn until it starts)
 ## or its reaction to a blow (strikeat=). design/JACKAL-ANIMATION.md.
+func _shoot_closeup() -> void:
+	var fight: Node = current_scene.get("_view") if current_scene.get("_view") != null else current_scene
+	await _await_camera(fight)
+	for _i in 30:
+		await process_frame
+	var hs: Array = fight.get("_hunters")
+	var h: Dictionary = hs[_closeup]
+	var body := h["body"] as Node3D
+	var main_cam: Camera3D = root.get_viewport().get_camera_3d()
+	var at := body.global_position
+	var aabb_h := 0.0
+	for m in body.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		aabb_h = maxf(aabb_h, (mi.global_transform * mi.get_aabb()).size.y)
+	aabb_h = maxf(aabb_h, 0.3)
+	var look := at + Vector3.UP * aabb_h * 0.5
+	var away := main_cam.global_position - look
+	away.y = 0.0
+	var cam := Camera3D.new()
+	cam.fov = 35.0
+	main_cam.get_parent().add_child(cam)
+	cam.global_position = look + away.normalized() * aabb_h * 4.0 + Vector3.UP * aabb_h * 0.6
+	cam.look_at(look, Vector3.UP)
+	cam.make_current()
+	var fwd := body.global_transform.basis.z
+	var beast := (fight.call("_yaw_point") as Vector3) - at
+	print("CLOSEUP hunter=%d body_yaw=%.2f +Z_toward_beast=%.2f -Z_toward_beast=%.2f" % [_closeup,
+		body.global_rotation.y, Vector2(fwd.x, fwd.z).normalized().dot(Vector2(beast.x, beast.z).normalized()),
+		Vector2(-fwd.x, -fwd.z).normalized().dot(Vector2(beast.x, beast.z).normalized())])
+	for _i in 4:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	await _save_and_quit()
+
+
 func _shoot_beast() -> void:
 	var fight: Node = current_scene.get("_view") if current_scene.get("_view") != null else current_scene
 	await _await_camera(fight)

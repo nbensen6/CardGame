@@ -1254,11 +1254,14 @@ func _check(v: Node, when: String) -> void:
 			if body3 == null or not is_instance_valid(body3) \
 					or holder3 == null or not is_instance_valid(holder3):
 				continue
-			var at_beast3: Vector3 = (beast_box as AABB).get_center() - holder3.position
+			# The point _process aims at (the beast stands out in the lava, off its
+			# old box), and the holder's own turn added: the body turns in its frame.
+			var aim3: Vector3 = v.call("_yaw_point") if v.has_method("_yaw_point") else (beast_box as AABB).get_center()
+			var at_beast3: Vector3 = aim3 - holder3.position
 			if Vector2(at_beast3.x, at_beast3.z).length() < 0.05:
 				continue
 			var want3 := atan2(at_beast3.x, at_beast3.z)
-			var diff3 := absf(wrapf(body3.rotation.y - want3, -PI, PI))
+			var diff3 := absf(wrapf(holder3.rotation.y + body3.rotation.y - want3, -PI, PI))
 			if diff3 > FACING_TOL:
 				_fail("hunter-not-facing-beast", "%s: a hunter's body yaw is %.1f deg off facing the beast (got %.3f, want %.3f) -- reads as staring past it, not at it" \
 					% [when, rad_to_deg(diff3), body3.rotation.y, want3])
@@ -2115,6 +2118,11 @@ static func _rect_pixels_differ(with_img: Image, without_img: Image, rect: Rect2
 	var y0: int = clampi(int(rect.position.y), 0, size.y - 1)
 	var x1: int = clampi(int(rect.position.x + rect.size.x), 0, size.x)
 	var y1: int = clampi(int(rect.position.y + rect.size.y), 0, size.y)
+	# A hunter only a few pixels tall (the Frog on a pillar, about 8 px at
+	# 720p: PLAYTEST-2026-12-06 item 24) cannot reach 24 stepped samples
+	# however fully it is drawn, so it read as hidden behind the pillars. Ask
+	# for at most half of what the rect can hold.
+	var need: int = clampi(int(float((x1 - x0) * (y1 - y0)) / 8.0), 2, HOP_VIS_MIN_DRAWN_PX)
 	var count := 0
 	var y := y0
 	while y < y1:
@@ -2125,7 +2133,7 @@ static func _rect_pixels_differ(with_img: Image, without_img: Image, rect: Rect2
 			var d := (absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b)) * 255.0
 			if d > HOP_VIS_PIXEL_DELTA:
 				count += 1
-				if count >= HOP_VIS_MIN_DRAWN_PX:
+				if count >= need:
 					return true
 			x += 2
 		y += 2
