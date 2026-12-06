@@ -83,6 +83,7 @@ keep_built_stones = false
 stone_column = ExtResource("2_5trib")
 column_top = 0.0
 column_stretch = false
+beast_model = 1
 
 [node name="Props" type="Node3D" parent="." unique_id=1774988721]
 
