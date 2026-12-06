@@ -29,8 +29,17 @@ uniform vec2 wind = vec2(0.3, 0.1);
 uniform float pulse_period = 9.0;
 uniform float pulse_gain = 0.9;
 
+// An integer hash of the noise cell. The old fract(sin(dot(p, ..)) * 43758)
+// lost precision once p grew (far clouds near the horizon, far lava), and
+// whole runs of cells came out alike: blocky, stair-stepped noise (Nick,
+// 2026-12-06: "why is the lava and sky so blocky?").
 float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+	uvec2 q = uvec2(ivec2(floor(p)));
+	uint h = q.x * 1597334677u ^ q.y * 3812015801u;
+	h ^= h >> 15u;
+	h *= 2246822519u;
+	h ^= h >> 13u;
+	return float(h) * (1.0 / 4294967295.0);
 }
 
 float vnoise(vec2 p) {
@@ -67,7 +76,7 @@ void sky() {
 		vec2 uv = d.xz / max(d.y, 0.06) * scale + TIME * wind;
 		float n = fbm(uv);
 		float n2 = fbm(uv * 0.5 + vec2(4.1, 2.3) - TIME * wind * 0.6);
-		float dens = smoothstep(1.0 - cover, 1.0 - cover + 0.12, n * 0.65 + n2 * 0.35);
+		float dens = smoothstep(1.0 - cover - 0.06, 1.0 - cover + 0.22, n * 0.65 + n2 * 0.35);
 		// Thin out right at the horizon so the band there stays the glow.
 		dens *= smoothstep(0.0, 0.08, el);
 		// Red from below: strongest low in the sky and on thin cloud edges.
@@ -78,7 +87,7 @@ void sky() {
 		// The underside: cloud here with none just below it (toward the
 		// horizon). That lower edge is the rim the fire lights.
 		vec2 dn = d.xz / max(d.y - 0.03, 0.06) * scale + TIME * wind;
-		float below = smoothstep(1.0 - cover, 1.0 - cover + 0.12,
+		float below = smoothstep(1.0 - cover - 0.06, 1.0 - cover + 0.22,
 			fbm(dn) * 0.65 + fbm(dn * 0.5 + vec2(4.1, 2.3) - TIME * wind * 0.6) * 0.35);
 		float rim = clamp(dens - below, 0.0, 1.0);
 		// The odd distant glow: a sharp swell once a period, on one side.

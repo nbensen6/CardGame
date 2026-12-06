@@ -5,7 +5,7 @@ shader_type spatial;
 // glossy lake: it glows by itself, and its surface is a near-mirror, so the
 // pillars and the dusk sky reflect in it (screen-space reflections in the
 // arena's Environment, the sky's radiance where SSR has nothing).
-render_mode diffuse_burley, specular_schlick_ggx, cull_back;
+render_mode diffuse_burley, specular_schlick_ggx, cull_back, shadows_disabled;
 
 uniform vec4 deep_color : source_color = vec4(0.62, 0.12, 0.02, 1.0);
 uniform vec4 hot_color : source_color = vec4(1.0, 0.46, 0.08, 1.0);
@@ -31,8 +31,17 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+// An integer hash of the noise cell. The old fract(sin(dot(p, ..)) * 43758)
+// lost precision once p grew (far clouds near the horizon, far lava), and
+// whole runs of cells came out alike: blocky, stair-stepped noise (Nick,
+// 2026-12-06: "why is the lava and sky so blocky?").
 float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+	uvec2 q = uvec2(ivec2(floor(p)));
+	uint h = q.x * 1597334677u ^ q.y * 3812015801u;
+	h ^= h >> 15u;
+	h *= 2246822519u;
+	h ^= h >> 13u;
+	return float(h) * (1.0 / 4294967295.0);
 }
 
 float vnoise(vec2 p) {
