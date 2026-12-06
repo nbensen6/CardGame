@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dxjylgcehj6x4"]
 
-[ext_resource type="Script" path="res://arenas/arena.gd" id="1_60jvv"]
+[ext_resource type="Script" uid="uid://3drbq4uhmw2f" path="res://arenas/arena.gd" id="1_60jvv"]
 [ext_resource type="PackedScene" path="res://arenas/props/ember/rock_pillar.tscn" id="2_5trib"]
-[ext_resource type="Shader" path="res://assets/3d/ash_sky.gdshader" id="2_q4gfk"]
+[ext_resource type="Shader" uid="uid://b5oet255y37vj" path="res://assets/3d/ash_sky.gdshader" id="2_q4gfk"]
 [ext_resource type="PackedScene" path="res://arenas/props/ember/floor.tscn" id="3_12p35"]
 [ext_resource type="PackedScene" path="res://arenas/props/ember/lava.tscn" id="4_6s4qr"]
 [ext_resource type="PackedScene" path="res://arenas/props/ember/rock_cliff.tscn" id="5_h28qt"]
@@ -41,6 +41,17 @@ ambient_light_energy = 1.25
 tonemap_mode = 3
 tonemap_exposure = 0.82
 tonemap_white = 6.0
+ssr_enabled = true
+ssr_max_steps = 96
+ssr_fade_in = 0.1
+ssr_depth_tolerance = 0.6
+ssao_enabled = true
+ssao_radius = 2.0
+ssao_intensity = 2.5
+ssao_power = 1.8
+ssil_enabled = true
+ssil_radius = 8.0
+ssil_intensity = 1.5
 glow_levels/1 = 1.0
 glow_levels/2 = 1.0
 glow_levels/3 = 1.0
@@ -56,27 +67,15 @@ fog_aerial_perspective = 0.4
 fog_sky_affect = 0.35
 fog_depth_begin = 25.0
 fog_depth_end = 260.0
-adjustment_enabled = true
-adjustment_contrast = 1.1
-adjustment_saturation = 1.04
-ssr_enabled = true
-ssr_max_steps = 96
-ssr_fade_in = 0.1
-ssr_fade_out = 2.0
-ssr_depth_tolerance = 0.6
-ssao_enabled = true
-ssao_radius = 2.0
-ssao_intensity = 2.5
-ssao_power = 1.8
-ssil_enabled = true
-ssil_radius = 8.0
-ssil_intensity = 1.5
 volumetric_fog_enabled = true
 volumetric_fog_density = 0.006
 volumetric_fog_albedo = Color(0.6, 0.58, 0.68, 1)
 volumetric_fog_emission = Color(0.12, 0.04, 0.015, 1)
 volumetric_fog_length = 160.0
 volumetric_fog_ambient_inject = 0.4
+adjustment_enabled = true
+adjustment_contrast = 1.1
+adjustment_saturation = 1.04
 
 [node name="Arena_cinder_jackal" type="Node3D" unique_id=557707669]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6658287, 0, -10.376804)
@@ -101,14 +100,15 @@ beast_model = 1
 visible = false
 
 [node name="Lava" parent="Props/EmberSet" unique_id=748115781 instance=ExtResource("4_6s4qr")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.107863426, 0, -0.015777588)
 
 [node name="Sheet" parent="Props/EmberSet/Lava" index="0"]
 material_override = ExtResource("13_lake")
 
-[node name="HeatHaze" parent="Props/EmberSet" instance=ExtResource("11_haze")]
+[node name="HeatHaze" parent="Props/EmberSet" unique_id=1600154991 instance=ExtResource("11_haze")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35, -6)
 
-[node name="EmberGlow" parent="Props/EmberSet" instance=ExtResource("12_glow")]
+[node name="EmberGlow" parent="Props/EmberSet" unique_id=2129473695 instance=ExtResource("12_glow")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, -22)
 
 [node name="Cliff_1" parent="Props/EmberSet" unique_id=1297557045 instance=ExtResource("5_h28qt")]
@@ -124,13 +124,13 @@ transform = Transform3D(0.4998965, 0, 0.8043843, 0, 0.9470643, 0, -0.8043843, 0,
 transform = Transform3D(0.54340273, 0, 0.8121697, 0, 0.97719294, 0, -0.8121697, 0, 0.54340273, -83.04423, 0, -75.150894)
 
 [node name="Cliff_5" parent="Props/EmberSet" unique_id=2007136748 instance=ExtResource("5_h28qt")]
-transform = Transform3D(0.9276407, 0, 0.46461636, 0, 1.0374901, 0, -0.46461636, 0, 0.9276407, -38.057747, 0, -105.335686)
+transform = Transform3D(0.9276407, 0, 0.46461636, 0, 1.0374901, 0, -0.46461636, 0, 0.9276407, -38.057747, 0, -109.37346)
 
 [node name="Cliff_6" parent="Props/EmberSet" unique_id=1090829675 instance=ExtResource("5_h28qt")]
-transform = Transform3D(1.061925, 0, -0.11959321, 0, 1.0686381, 0, 0.11959321, 0, 1.061925, 5.443074, 0, -111.86766)
+transform = Transform3D(1.061925, 0, -0.11959321, 0, 1.0686381, 0, 0.11959321, 0, 1.061925, 5.443074, 0, -117.44203)
 
 [node name="Cliff_7" parent="Props/EmberSet" unique_id=744403715 instance=ExtResource("5_h28qt")]
-transform = Transform3D(1.0176555, 0, -0.6443431, 0, 1.2044919, 0, 0.6443431, 0, 1.0176555, 40.80586, 0, -104.30188)
+transform = Transform3D(1.0176555, 0, -0.6443431, 0, 1.2044919, 0, 0.6443431, 0, 1.0176555, 40.80586, 0, -110.182816)
 
 [node name="Cliff_8" parent="Props/EmberSet" unique_id=1607232781 instance=ExtResource("5_h28qt")]
 transform = Transform3D(0.9338183, 0, -0.5867676, 0, 1.1028657, 0, 0.5867676, 0, 0.9338183, 74.58923, 0, -83.549065)
@@ -151,10 +151,10 @@ transform = Transform3D(0.99875027, 0, 0.04997917, 0, 1, 0, -0.04997917, 0, 0.99
 transform = Transform3D(0.9992001, 0, -0.039989334, 0, 1, 0, 0.039989334, 0, 0.9992001, 0, 0, 0)
 
 [node name="RockCluster_1" parent="Props/EmberSet" unique_id=1972864952 instance=ExtResource("8_qpasn")]
-transform = Transform3D(0.6577848, 0, 0.23941408, 0, 0.7, 0, -0.23941408, 0, 0.6577848, -15, 0, 37)
+transform = Transform3D(0.6577848, 0, 0.23941408, 0, 0.7, 0, -0.23941408, 0, 0.6577848, -30.560795, -1.7400322, 41.90895)
 
 [node name="RockCluster_2" parent="Props/EmberSet" unique_id=1370354574 instance=ExtResource("8_qpasn")]
-transform = Transform3D(0.44462618, 0, 1.2216004, 0, 1.3, 0, -1.2216004, 0, 0.44462618, -25, 0, 22)
+transform = Transform3D(0.44462618, 0, 1.2216004, 0, 1.3, 0, -1.2216004, 0, 0.44462618, -29.359459, 0, 22)
 
 [node name="RockSpire_1" parent="Props/EmberSet" unique_id=1779405956 instance=ExtResource("9_lshk1")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -38, 0, 6)
@@ -166,7 +166,7 @@ transform = Transform3D(-0.8426489, 0, 0.7070664, 0, 1.1, 0, -0.7070664, 0, -0.8
 transform = Transform3D(-1.1746157, 0, -0.4275252, 0, 1.25, 0, 0.4275252, 0, -1.1746157, -54, 0, -14)
 
 [node name="RockBoulders_1" parent="Props/EmberSet" unique_id=1138473282 instance=ExtResource("10_lrgfb")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 0, 9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26.060822, 0, 9)
 
 [node name="RockBoulders_2" parent="Props/EmberSet" unique_id=1902306174 instance=ExtResource("10_lrgfb")]
 transform = Transform3D(-5.6824803e-08, 0, 1.3, 0, 1.3, 0, -1.3, 0, -5.6824803e-08, -30, 0, -14)
@@ -178,10 +178,10 @@ transform = Transform3D(1.5761662, 0, 0.90999997, 0, 1.8199999, 0, -0.90999997, 
 transform = Transform3D(-0.3591211, 0, 0.9866772, 0, 1.05, 0, -0.9866772, 0, -0.3591211, -36, 0, -60)
 
 [node name="RockCluster_5" parent="Props/EmberSet" unique_id=1561391820 instance=ExtResource("8_qpasn")]
-transform = Transform3D(-0.21547264, 0, -0.5920064, 0, 0.63, 0, 0.5920064, 0, -0.21547264, 11, 0, 38)
+transform = Transform3D(-0.21547264, 0, -0.5920064, 0, 0.63, 0, 0.5920064, 0, -0.21547264, 22.119728, 0, 40.445896)
 
 [node name="RockCluster_6" parent="Props/EmberSet" unique_id=955842974 instance=ExtResource("8_qpasn")]
-transform = Transform3D(-1.2216004, 0, 0.44462627, 0, 1.3, 0, -0.44462627, 0, -1.2216004, 19, 0, 24)
+transform = Transform3D(-1.2216004, 0, 0.44462627, 0, 1.3, 0, -0.44462627, 0, -1.2216004, 27.19437, 0, 24)
 
 [node name="RockSpire_4" parent="Props/EmberSet" unique_id=470409195 instance=ExtResource("9_lshk1")]
 transform = Transform3D(0.52499986, 0, -0.9093267, 0, 1.05, 0, 0.9093267, 0, 0.52499986, 33, 0, 6)
@@ -193,7 +193,7 @@ transform = Transform3D(0.76604444, 0, 0.6427876, 0, 1, 0, -0.6427876, 0, 0.7660
 transform = Transform3D(0.22574268, 0, 1.28025, 0, 1.3, 0, -1.28025, 0, 0.22574268, 48, 0, -15)
 
 [node name="RockBoulders_3" parent="Props/EmberSet" unique_id=1488234099 instance=ExtResource("10_lrgfb")]
-transform = Transform3D(-0.9396926, 0, -0.34202015, 0, 1, 0, 0.34202015, 0, -0.9396926, 15, 0, 8)
+transform = Transform3D(-0.9396926, 0, -0.34202015, 0, 1, 0, 0.34202015, 0, -0.9396926, 21.92906, 0, 8)
 
 [node name="RockBoulders_4" parent="Props/EmberSet" unique_id=1378457903 instance=ExtResource("10_lrgfb")]
 transform = Transform3D(0.64999986, 0, -1.125833, 0, 1.3, 0, 1.125833, 0, 0.64999986, 26, 0, -15)
@@ -202,7 +202,7 @@ transform = Transform3D(0.64999986, 0, -1.125833, 0, 1.3, 0, 1.125833, 0, 0.6499
 transform = Transform3D(-1.344408, 0, -1.1280922, 0, 1.755, 0, 1.1280922, 0, -1.344408, 60, 0, -38)
 
 [node name="RockCluster_8" parent="Props/EmberSet" unique_id=71223014 instance=ExtResource("8_qpasn")]
-transform = Transform3D(1.0340481, 0, 0.18233058, 0, 1.05, 0, -0.18233058, 0, 1.0340481, 34, 0, -62)
+transform = Transform3D(1.0340481, 0, 0.18233058, 0, 1.05, 0, -0.18233058, 0, 1.0340481, 39.49704, 0, -56.73312)
 
 [node name="RockCluster_9" parent="Props/EmberSet" unique_id=1468530637 instance=ExtResource("8_qpasn")]
 transform = Transform3D(1.1049999, 0, 1.9139162, 0, 2.21, 0, -1.9139162, 0, 1.1049999, -12, 0, -88)
@@ -234,7 +234,7 @@ light_color = Color(0.58, 0.62, 0.8, 1)
 light_energy = 0.28
 light_specular = 0.0
 
-[node name="LavaGlow" type="DirectionalLight3D" parent="Lighting"]
+[node name="LavaGlow" type="DirectionalLight3D" parent="Lighting" unique_id=1127871809]
 transform = Transform3D(1, 0, 0, 0, -0.5, -0.866, 0, 0.866, -0.5, 0, 2, 0)
 light_color = Color(1, 0.5, 0.22, 1)
 light_energy = 0.7
@@ -247,11 +247,11 @@ light_energy = 0.3
 light_specular = 0.8
 
 [node name="BeastSpot" type="Marker3D" parent="." unique_id=1193410260]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, -42.30178)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, -52.337803)
 gizmo_extents = 0.6
 
 [node name="FrogStart" type="Marker3D" parent="." unique_id=1483077330]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.1425467, 0.84, 32.481724)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.503704, 0.89356214, 48.345108)
 gizmo_extents = 0.6
 
 [node name="GameView" type="Camera3D" parent="FrogStart" unique_id=118213558]
@@ -260,57 +260,59 @@ v_offset = 0.546
 fov = 65.0
 
 [node name="GoblinStart" type="Marker3D" parent="." unique_id=647916772]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.157453, 0.84, 32.481724)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.521305, 0.84, 46.962467)
 gizmo_extents = 0.6
 
 [node name="FrogPath" type="Node3D" parent="." unique_id=735688549]
 
 [node name="Stone_1" type="Marker3D" parent="FrogPath" unique_id=2044099885]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.4, 6.200, 23.067)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.62705, 6.2, 34.79162)
 gizmo_extents = 0.6
 
 [node name="Stone_2" type="Marker3D" parent="FrogPath" unique_id=1741808503]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.4, 11.560, 13.653)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.0324745, 11.56, 21.06662)
 gizmo_extents = 0.6
 
 [node name="Stone_3" type="Marker3D" parent="FrogPath" unique_id=925449888]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.6, 16.920, 4.240)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.632179, 16.92, 9.886208)
 gizmo_extents = 0.6
 
 [node name="Stone_4" type="Marker3D" parent="FrogPath" unique_id=558848330]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.3, 22.280, -5.173)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.044575, 22.28, -0.12503052)
 gizmo_extents = 0.6
 
 [node name="Stone_5" type="Marker3D" parent="FrogPath" unique_id=2049360079]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.8, 27.640, -14.587)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.952507, 27.64, -12.298502)
 gizmo_extents = 0.6
 
 [node name="Stone_6" type="Marker3D" parent="FrogPath" unique_id=972910669]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.2, 33.000, -24.000)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.508476, 33, -21.027271)
 gizmo_extents = 0.6
 
 [node name="GoblinPath" type="Node3D" parent="." unique_id=180683319]
 
 [node name="Stone_1" type="Marker3D" parent="GoblinPath" unique_id=1300262350]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 6.200, 23.067)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.4390745, 6.2, 35.632805)
 gizmo_extents = 0.6
 
 [node name="Stone_2" type="Marker3D" parent="GoblinPath" unique_id=647628786]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 11.560, 13.653)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.880554, 11.56, 23.345587)
 gizmo_extents = 0.6
 
 [node name="Stone_3" type="Marker3D" parent="GoblinPath" unique_id=502637868]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 16.920, 4.240)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.034613, 16.92, 10.211076)
 gizmo_extents = 0.6
 
 [node name="Stone_4" type="Marker3D" parent="GoblinPath" unique_id=1095682125]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.9, 22.280, -5.173)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.254601, 22.28, -1.265069)
 gizmo_extents = 0.6
 
 [node name="Stone_5" type="Marker3D" parent="GoblinPath" unique_id=1023650401]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.3, 27.640, -14.587)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.544577, 27.64, -10.711191)
 gizmo_extents = 0.6
 
 [node name="Stone_6" type="Marker3D" parent="GoblinPath" unique_id=476764429]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 33.000, -24.000)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.69762, 33, -20.43303)
 gizmo_extents = 0.6
+
+[editable path="Props/EmberSet/Lava"]
