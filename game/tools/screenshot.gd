@@ -71,6 +71,7 @@ var _turnat: Array = []  # turnat=0.2,0.8 — the beast's turn over real time
 var _strikeat: Array = []  # strikeat=0,0.2 — the beast's reaction to a blow
 var _move := ""  # move=block — the move the beast makes in turnat
 var _closeup := -1  # closeup=N — a camera beside hunter N
+var _pickrect := Rect2()  # pickrect=x0,y0,x1,y1 — with closeup=beast, which mesh verts land there
 var _weak := false  # weak — strikeat lands on the weak point
 var _anim := ""  # anim=attack@0.5 — pose the beast's own animation; see _capture
 var _act := 0     # 3dmap: fast-forward to this act, so later regions get looked at
@@ -249,6 +250,11 @@ func _initialize() -> void:
 		elif a.begins_with("strikeat="):
 			for t in a.substr(9).split(","):
 				_strikeat.append(float(t))
+		elif a.begins_with("pickrect="):
+			var pr := a.substr(9).split(",")
+			_pickrect = Rect2(float(pr[0]), float(pr[1]), float(pr[2]) - float(pr[0]), float(pr[3]) - float(pr[1]))
+		elif a == "closeup=beast":
+			_closeup = 99
 		elif a.begins_with("closeup="):
 			_closeup = int(a.substr(8))
 		elif a.begins_with("move="):
@@ -1978,9 +1984,11 @@ func _shoot_closeup() -> void:
 	await _await_camera(fight)
 	for _i in 30:
 		await process_frame
-	var hs: Array = fight.get("_hunters")
-	var h: Dictionary = hs[_closeup]
-	var body := h["body"] as Node3D
+	var body: Node3D
+	if _closeup == 99:  # closeup=beast: the whole beast, filling the frame
+		body = fight.get("_beast") as Node3D
+	else:
+		body = ((fight.get("_hunters") as Array)[_closeup] as Dictionary)["body"] as Node3D
 	var main_cam: Camera3D = root.get_viewport().get_camera_3d()
 	var at := body.global_position
 	var aabb_h := 0.0
@@ -1989,12 +1997,25 @@ func _shoot_closeup() -> void:
 		aabb_h = maxf(aabb_h, (mi.global_transform * mi.get_aabb()).size.y)
 	aabb_h = maxf(aabb_h, 0.3)
 	var look := at + Vector3.UP * aabb_h * 0.5
+	if _closeup == 99:  # the drawn mesh, not the rig origin
+		var box := AABB()
+		var first := true
+		# By bones: a skinned mesh's AABB is its bind box, centimetres wide.
+		for sk in body.find_children("*", "Skeleton3D", true, false):
+			var skel := sk as Skeleton3D
+			for b in skel.get_bone_count():
+				var p := skel.global_transform * skel.get_bone_global_pose(b).origin
+				box = AABB(p, Vector3.ZERO) if first else box.expand(p)
+				first = false
+		look = box.get_center()
+		aabb_h = box.size.y
+		print("BEASTBOX ", box)
 	var away := main_cam.global_position - look
 	away.y = 0.0
 	var cam := Camera3D.new()
 	cam.fov = 35.0
 	main_cam.get_parent().add_child(cam)
-	cam.global_position = look + away.normalized() * aabb_h * 4.0 + Vector3.UP * aabb_h * 0.6
+	cam.global_position = look + away.normalized() * aabb_h * (2.2 if _closeup == 99 else 4.0) + Vector3.UP * aabb_h * (0.1 if _closeup == 99 else 0.6)
 	cam.look_at(look, Vector3.UP)
 	cam.make_current()
 	var fwd := body.global_transform.basis.z
@@ -2004,8 +2025,54 @@ func _shoot_closeup() -> void:
 		Vector2(-fwd.x, -fwd.z).normalized().dot(Vector2(beast.x, beast.z).normalized())])
 	for _i in 4:
 		await process_frame
+	if _pickrect.size.x > 0.0:
+		_pick_verts(body, cam)
 	await RenderingServer.frame_post_draw
 	await _save_and_quit()
+
+
+## Skins the beast's mesh to its pose on screen and prints the mesh-space box
+## of the vertices that land in _pickrect: how to find a painted piece (a smoke
+## curl) by pointing at it, for SURFACE_FINISH "cut".
+func _pick_verts(body: Node3D, cam: Camera3D) -> void:
+	for m in body.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		var skel := mi.get_node_or_null(mi.skeleton) as Skeleton3D
+		if skel == null or mi.skin == null:
+			continue
+		var arr := mi.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var k := bo.size() / v.size()
+		var xf: Array[Transform3D] = []
+		for j in mi.skin.get_bind_count():
+			var bn := mi.skin.get_bind_bone(j)
+			if bn < 0:
+				bn = skel.find_bone(mi.skin.get_bind_name(j))
+			xf.append(skel.global_transform * skel.get_bone_global_pose(bn) * mi.skin.get_bind_pose(j))
+		var box := AABB()
+		var hits := 0
+		var near := INF
+		var pts: Array = []
+		for i in v.size():
+			var p := Vector3.ZERO
+			for c in k:
+				var w := we[i * k + c]
+				if w > 0.0:
+					p += (xf[bo[i * k + c]] * v[i]) * w
+			if cam.is_position_behind(p):
+				continue
+			if _pickrect.has_point(cam.unproject_position(p)):
+				var d := cam.global_position.distance_to(p)
+				near = minf(near, d)
+				pts.append([d, v[i]])
+		for e in pts:
+			if float(e[0]) > near + 8.0:  # the front surface only, not the body behind
+				continue
+			box = AABB(e[1], Vector3.ZERO) if hits == 0 else box.expand(e[1])
+			hits += 1
+		print("PICK %d verts, mesh-space box %s" % [hits, box])
 
 
 func _shoot_beast() -> void:

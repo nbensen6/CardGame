@@ -2426,6 +2426,7 @@ func _init() -> void:
 	_test_titan_idle_holds_still_and_breathes()
 	_test_titan_clips_face_the_hunters_and_join()
 	_test_titan_reacts_by_blow_and_move()
+	_test_cut_box_drops_only_inside()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -32404,3 +32405,21 @@ func _test_titan_reacts_by_blow_and_move() -> void:
 	_expect(is_equal_approx(Combat3D.beast_blend("slam", "hit"), Combat3D.BEAST_BLENDS["*>hit"]), "then a wildcard")
 	_expect(is_equal_approx(Combat3D.beast_blend("x", "y"), Combat3D.BEAST_CLIP_BLEND), "then the default")
 
+
+## The jackal's arm smoke is cut by a box (SURFACE_FINISH "cut"): a triangle
+## goes only when all three corners are inside, so the arm it is welded to stays.
+func _test_cut_box_drops_only_inside() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p in [Vector3(0, 0, 0), Vector3(0.1, 0, 0), Vector3(0, 0.1, 0),
+			Vector3(0, 0, 0), Vector3(5, 0, 0), Vector3(0, 0.1, 0),
+			Vector3(4, 4, 4), Vector3(5, 4, 4), Vector3(4, 5, 4)]:
+		st.add_vertex(p)
+	st.index()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var gone := Combat3D.cut_box(mi, AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2)))
+	_expect(gone == 1 and mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() == 6,
+		"cut_box drops the one triangle wholly inside, keeps the one straddling the edge")
+	_expect(Combat3D.SURFACE_FINISH["cinder_jackal_v3"].has("cut"), "the jackal's arm smoke curl is cut")
+	mi.free()

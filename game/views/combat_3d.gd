@@ -186,7 +186,11 @@ const SURFACE_FINISH := {
 	# Meshy's own colours (beast_painted.gdshader, out of the haze),
 	# "strip_wisps" cuts the still smoke ribbons out of the mesh, and "smoke"
 	# puts real drifting smoke on those bones instead (beast_smoke).
+	# "cut" drops the smoke curl on the right forearm (Nick, 2026-12-06: "fake
+	# smoke on its right arm thats static"). It is welded to the arm, so
+	# strip_wisps keeps it; the box is in the mesh's own (bind) space.
 	"cinder_jackal_v3": {"painted": true, "strip_wisps": true,
+		"cut": [AABB(Vector3(-1.17, 1.44, -0.37), Vector3(0.32, 0.26, 0.21))],
 		# Both now pulse (beast_smoke's "burst"): a rare snort blown forward and
 		# down out of the muzzle (headfront's +Y is the snout's forward, -Z down),
 		# and the fist venting every few seconds (its bone axes put the model's
@@ -4190,6 +4194,9 @@ func _show_beast(beast_id: String, beast_name: String, weak_point: int) -> void:
 		for mi in _beast.find_children("*", "MeshInstance3D", true, false):
 			strip_wisps(mi as MeshInstance3D)
 	_shade_model(_beast)
+	for box in bfin.get("cut", []):
+		for mi in _beast.find_children("*", "MeshInstance3D", true, false):
+			cut_box(mi as MeshInstance3D, box as AABB)
 	for s in bfin.get("smoke", []):
 		beast_smoke(_beast, s as Dictionary)
 	_rig_glow()
@@ -11620,6 +11627,35 @@ static func strip_wisps(mi: MeshInstance3D) -> void:
 		m.surface_get_format(0) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 	out.surface_set_material(0, mat)
 	mi.mesh = out
+
+
+## Drops every triangle whose three corners lie inside `box` (mesh space),
+## for a painted piece welded to the body that strip_wisps cannot tell apart.
+## Returns how many triangles went.
+static func cut_box(mi: MeshInstance3D, box: AABB) -> int:
+	var m := mi.mesh
+	if m == null or m.get_surface_count() != 1:
+		return 0
+	var arr := m.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var keep := PackedInt32Array()
+	for t in range(0, idx.size(), 3):
+		if box.has_point(v[idx[t]]) and box.has_point(v[idx[t + 1]]) and box.has_point(v[idx[t + 2]]):
+			continue
+		keep.append(idx[t])
+		keep.append(idx[t + 1])
+		keep.append(idx[t + 2])
+	var gone := (idx.size() - keep.size()) / 3
+	if gone == 0:
+		return 0
+	arr[Mesh.ARRAY_INDEX] = keep
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {},
+		m.surface_get_format(0) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+	out.surface_set_material(0, m.surface_get_material(0))
+	mi.mesh = out
+	return gone
 
 
 static func _uf_root(up: PackedInt32Array, x: int) -> int:
