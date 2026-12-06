@@ -2431,6 +2431,7 @@ func _init() -> void:
 	_test_lab_card_prints_like_the_lab()
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
+	_test_lava_drips_and_motes_glow()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -32532,3 +32533,18 @@ func _test_party_hud_uses_the_card_style_icons() -> void:
 	_expect(face.size == Vector2(40, 40) and face.position == Vector2.ZERO,
 		"zoom 1 fills the tile exactly, no crop")
 	tile.free()
+
+
+## Nick, 2026-12-06: "make the dripping of lava from the pillars higher quality.
+## as well as the whatever the dots are floating from the lava". The drops were
+## opaque capsules (orange bars on the rock); the motes flat alpha dots.
+func _test_lava_drips_and_motes_glow() -> void:
+	var set := (load("res://arenas/props/ember/lava_drips.tscn") as PackedScene).instantiate()
+	var drops := set.get_node("LavaDrips") as CPUParticles3D
+	_expect(drops.mesh is QuadMesh, "a drop is a camera-facing quad, not a capsule")
+	var sh := ((drops.mesh as QuadMesh).material as ShaderMaterial).shader
+	_expect(sh.code.contains("blend_add") and sh.code.contains("skip_vertex_transform"),
+		"the drop glows and turns about its fall axis")
+	_expect(drops.split_scale and drops.scale_curve_y != null, "the drop stretches as it falls")
+	set.free()
+	_expect(Combat3D.MOTE_SHADER.code.contains("blend_add"), "the rising motes glow additively")
