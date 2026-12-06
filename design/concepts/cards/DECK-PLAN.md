@@ -90,3 +90,7 @@ the Card Lab, or tell me to place them.
   (the Canva references are frog paintings), which reads as co-op.
 - 2026-12-06: `grapple` (Grappling Hook, the tool Build Grapple creates) was
   missed because it is in no deck list. One image, first try: **12 credits**.
+- 2026-12-06, painted frames (Nick: "use meshy, go for it ... one for frog
+  and one for goblin"): 4 image-to-image tries from the Lab cards, 2 per
+  hunter, **48 credits**. v1 of each is in the game (`frame/`, cut by
+  `tools/cardlab/cut_frame.gd`); the v2s are kept as alternatives.
