@@ -1613,6 +1613,7 @@ func _init() -> void:
 	# and tile does; the fallback branch itself, and the empty/unknown-id
 	# guard ahead of it, had never been proved.
 	_test_backlog86_cast_model_path_prefers_your_own_art()
+	_test_hunter_redesign_2026_12_06()
 	_test_backlog86_cast_model_path_falls_back_when_theres_no_own_art()
 	_test_backlog86_tiles_path_prefers_your_own_art()
 	_test_backlog86_tiles_path_falls_back_when_theres_no_own_art()
@@ -9233,6 +9234,39 @@ func _test_backlog86_soft_fall_drops_to_base_when_only_hold_below_is_unsafe() ->
 	combat.fall(0)
 	_expect(ps.foothold == 0,
 		"soft_fall drops all the way to the base when the only hold below is unsafe")
+
+
+## Nick, 2026-12-06: the hunters rebuilt from their card art. The goblin is
+## a Meshy auto-rig whose library clips must answer to the fight's
+## idle/attack/hit; the frog has no rig, so it breathes on a player
+## _give_breath builds, and still lunges with its tongue (no "attack" clip).
+func _test_hunter_redesign_2026_12_06() -> void:
+	var gob := (load("res://assets/3d/cast/goblin_mech_ai.glb") as PackedScene).instantiate()
+	var ap: AnimationPlayer = Combat3D._find_anim(gob)
+	_expect(ap != null, "the redesigned goblin is rigged (it has an AnimationPlayer)")
+	if ap != null:
+		Combat3D.alias_hunter_clips(ap, Combat3D.HUNTER_CLIPS["goblin_mech"])
+		for want in ["idle", "attack", "hit"]:
+			_expect(ap.has_animation(want), "the goblin answers to '%s' after its clips are aliased" % want)
+		if ap.has_animation("idle"):
+			_expect(ap.get_animation("idle").loop_mode == Animation.LOOP_LINEAR, "the goblin's idle loops")
+		if ap.has_animation("attack"):
+			_expect(ap.get_animation("attack").loop_mode == Animation.LOOP_NONE, "the goblin's swing plays once")
+	gob.free()
+	var frog := (load("res://assets/3d/cast/frog_ai.glb") as PackedScene).instantiate() as Node3D
+	_expect(Combat3D._find_anim(frog) == null, "the frog has no rig of its own (its idle is built at spawn)")
+	var low := INF
+	for mi in frog.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = (mi as MeshInstance3D).transform * (mi as MeshInstance3D).get_aabb()
+		low = minf(low, b.position.y)
+	_expect(absf(low) < 0.01, "the frog stands on y = 0 like every cast model (tools/glb_ground.gd), got %.3f" % low)
+	frog.free()
+	var a: Animation = Combat3D.breath_idle_clip([NodePath("Body")], [Vector3.ONE])
+	_expect(a.loop_mode == Animation.LOOP_LINEAR and is_equal_approx(a.length, Combat3D.BREATH_PERIOD),
+		"the breath idle loops once per BREATH_PERIOD")
+	_expect(a.track_get_key_value(0, 0) == Vector3.ONE and a.track_get_key_value(0, 2) == Vector3.ONE,
+		"the breath starts and ends at the mesh's rest scale, so the loop joins")
+	_expect(String(a.track_get_path(0)) == "Body:scale", "the breath drives the mesh, not the model root the lunge tweens")
 
 
 func _test_backlog86_cast_model_path_prefers_your_own_art() -> void:
@@ -32465,7 +32499,7 @@ func _test_lab_card_is_round_and_rings_on_hover() -> void:
 	cv.setup({"name": "Hop", "id": "hop", "cost": 0, "character": "frog",
 		"timed": true, "foil": true, "type": "skill", "text": "Climb 1."}, true, false)
 	_expect(cv.lab_face(), "a shipped hand card is a Lab card")
-	var mask := cv.get_node_or_null("LabMask") as Panel
+	var mask := cv.find_child("LabMask", true, false) as Panel
 	_expect(mask != null and mask.clip_children == CanvasItem.CLIP_CHILDREN_ONLY,
 		"the Lab face clips to a rounded mask")
 	if mask != null:

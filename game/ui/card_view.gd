@@ -1831,6 +1831,7 @@ func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 
 		add_child(_lab_rim)
 		_lab_rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_crispen(mask)
+	_lab_supersample(mask, _lab_rim)
 	_lab_ring = Panel.new()
 	_lab_ring.name = "LabHoverRing"
 	var rs := StyleBoxFlat.new()
@@ -1848,6 +1849,62 @@ func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 
 	_lab_ring.offset_top = -LAB_HOVER_RING
 	_lab_ring.offset_right = LAB_HOVER_RING
 	_lab_ring.offset_bottom = LAB_HOVER_RING
+
+
+## The Lab face drawn upright into its own image, then that image tilted
+## (Nick, 2026-12-06: "see the jagged lines? ... the border is still low rez,
+## i can tell by the blue dot"). Inside the rounded clip, Godot draws a tilted
+## card's straight edges (the band's rule, the art's foot, the panel's top) with
+## no smoothing at all, and the small dot came out as a handful of square
+## pixels. Here the face is drawn untilted at SEVERAL times its size, so every
+## edge is axis-aligned and the dot has the pixels to be round; the card's own
+## tilt and scale then sample that image with filtering, which smooths the
+## rotated edges and the transparent margin round the rim. It works the same on
+## every renderer, phones included, with no reliance on 2D MSAA.
+## The SubViewportContainer forwards the pointer, so keyword hover and taps on
+## the rules still reach the RichTextLabel inside.
+const LAB_SUPERSAMPLE_MAX := 3
+static func lab_supersample() -> int:
+	var tall := 720.0
+	if DisplayServer.get_name() != "headless":
+		tall = float(DisplayServer.window_get_size().y)
+	return clampi(int(ceil(maxf(tall / 720.0, 1.0) * 1.5)), 2, LAB_SUPERSAMPLE_MAX)
+
+
+var _lab_view: SubViewport = null
+func _lab_supersample(mask: Control, rim: Control) -> void:
+	var w := custom_minimum_size.x
+	var h := custom_minimum_size.y
+	if w <= 0.0 or h <= 0.0:
+		return
+	var s := lab_supersample()
+	var box := SubViewportContainer.new()
+	box.name = "LabFace"
+	box.stretch = false
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var vp := SubViewport.new()
+	vp.name = "LabView"
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.size = Vector2i(int(ceil(w * s)), int(ceil(h * s)))
+	vp.size_2d_override = Vector2i(int(ceil(w)), int(ceil(h)))
+	vp.size_2d_override_stretch = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	box.add_child(vp)
+	add_child(box)
+	move_child(box, 0)
+	box.position = Vector2.ZERO
+	box.size = Vector2(vp.size)
+	box.scale = Vector2(w / float(vp.size.x), h / float(vp.size.y))
+	for c in [mask, rim]:
+		if c == null:
+			continue
+		(c as Control).reparent(vp, false)
+		(c as Control).set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		(c as Control).position = Vector2.ZERO
+		(c as Control).size = Vector2(w, h)
+	_lab_view = vp
 
 
 ## Sharp card text at any size (Nick, 2026-12-06: "switch the font format").
