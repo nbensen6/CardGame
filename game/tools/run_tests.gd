@@ -2427,6 +2427,7 @@ func _init() -> void:
 	_test_titan_clips_face_the_hunters_and_join()
 	_test_titan_reacts_by_blow_and_move()
 	_test_cut_box_drops_only_inside()
+	_test_lab_card_prints_like_the_lab()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -32431,3 +32432,22 @@ func _test_cut_box_drops_only_inside() -> void:
 		"cut_box drops the one triangle wholly inside, keeps the one straddling the edge")
 	_expect(Combat3D.SURFACE_FINISH["cinder_jackal_v3"].has("cut"), "the jackal's arm smoke curl is cut")
 	mi.free()
+
+
+## Nick, 2026-12-06: "they don't match" (the game card beside Card Lab's).
+## The Lab prints every number bold green and keywords gold, and sizes its
+## frame against a 190 px card.
+func _test_lab_card_prints_like_the_lab() -> void:
+	var live := "Deal [color=#%s]1[/color] damage. " % CardView.LIVE_COLOR
+	var kw := CardView.kw_markup("height", "Climb") + " 2."
+	var out := CardView.lab_rules("[center]" + live + kw + "[/center]")
+	_expect(out.count("[b][color=#%s]" % CardView.LAB_NUMBER) == 2,
+		"Lab card: the live number and the plain number both print bold Lab green, got " + out)
+	_expect(out.contains("[u color=#%s][color=#%s]Climb" % [CardView.LAB_KEYWORD, CardView.LAB_KEYWORD]),
+		"Lab card: a keyword prints gold, underlined in gold, not bold")
+	_expect(out.begins_with("[center]") and out.contains("[url=kw:height]"),
+		"Lab card: the digits inside tags are left alone")
+	var spec := CardView.frame_mock_spec("L", {"character": "frog"})
+	var at := CardView.frame_mock_layout(spec, 190.0, 266.0)
+	_expect(is_equal_approx((at["cost"] as Rect2).size.x, 22.0) and is_equal_approx((at["title"] as Rect2).size.y, 34.0),
+		"Lab card: at the Lab's own 190 px the coin is its 22 px and the name band its 34")

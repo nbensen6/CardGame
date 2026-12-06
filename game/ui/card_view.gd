@@ -1312,7 +1312,7 @@ const FRAME_MOCKS := {
 	# "seat": true makes frame_mock_spec resolve those from SEAT_TINT.
 	"L": {
 		"name": "Card Lab", "radius": 10.0, "band": 2.0, "outer_w": 1.0,
-		"title_h": 32.0, "type_h": 15.0, "footer_h": 0.0, "art_split": 0.58,
+		"title_h": 34.0, "type_h": 13.0, "footer_h": 0.0, "art_split": 0.58,
 		"lab": true, "art_arch_lab": 8.0,
 		"art_arch": 0.0, "ornament": 0.0, "grain": 0.0,
 		"plate_top": Color("4a4436"), "plate_bottom": Color("2a271f"),
@@ -1325,6 +1325,14 @@ const FRAME_MOCKS := {
 		"seat": true,
 	},
 }
+
+## The Lab's card width in CSS px: its sizes are all against this.
+const LAB_CARD_W := 190.0
+## The Lab's rules colours: every number green and bold, keywords gold and
+## underlined, not bold (build.js .gcard p).
+const LAB_NUMBER := "7be08a"
+const LAB_KEYWORD := "d8a24a"
+const LAB_BODY := Color("e4dfd4")
 
 ## Ship the Card Lab frame ("L" above). false goes back to SHIP_A1's frame.
 ## A screenshot's `cardframe=` still wins over this, so the other directions
@@ -1374,18 +1382,23 @@ static func frame_mock_layout(spec: Dictionary, w: float, h: float) -> Dictionar
 		# The Card Lab's card: the art from the top edge to art_split, the
 		# name band laid over the art's top, below it one panel holding the
 		# type line then the rules, the rarity dot in its bottom-right corner.
-		# Sizes scale with the width (the Lab's card is ~158 px wide).
+		# The frame scales with the width against the Lab's own card, 190 CSS
+		# px wide (measured in the Lab, 2026-12-06; 158 was its grid minimum,
+		# and every band, coin and gap came out a fifth too big). The text
+		# keeps `k`, a touch larger than the Lab's, so it still reads at hand
+		# size (PLAYTEST-2026-12-06 item 25).
 		var k := w / 158.0
+		var kg := w / LAB_CARD_W
 		var abot := roundf(h * float(spec["art_split"]))
-		var lab_title := Rect2(b, b, w - 2.0 * b, roundf(float(spec["title_h"]) * k))
+		var lab_title := Rect2(b, b, w - 2.0 * b, roundf(float(spec["title_h"]) * kg))
 		var lab_panel := Rect2(b, abot, w - 2.0 * b, h - b - abot)
-		var lab_type := Rect2(b, abot + 6.0 * k, w - 2.0 * b, roundf(float(spec["type_h"]) * k))
-		var lab_text := Rect2(b + 1.0, lab_type.end.y, w - 2.0 * b - 2.0, h - b - 12.0 * k - lab_type.end.y)
-		var ld := roundf(float(spec["cost_d"]) * k)
+		var lab_type := Rect2(b, abot + 7.0 * kg, w - 2.0 * b, roundf(float(spec["type_h"]) * kg))
+		var lab_text := Rect2(b + 1.0, lab_type.end.y + 2.0 * kg, w - 2.0 * b - 2.0, h - b - 14.0 * kg - lab_type.end.y)
+		var ld := roundf(float(spec["cost_d"]) * kg)
 		return {"title": lab_title, "art": Rect2(b, b, w - 2.0 * b, abot - b),
 			"type": lab_type, "text": lab_text, "panel": lab_panel,
-			"cost": Rect2(b + 6.0 * k, b + (lab_title.size.y - ld) * 0.5, ld, ld),
-			"rarity": Vector2(w - b - 10.0 * k, h - b - 10.0 * k), "k": k}
+			"cost": Rect2(b + 6.0 * kg, b + (lab_title.size.y - ld) * 0.5, ld, ld),
+			"rarity": Vector2(w - 12.0 * kg, h - 11.0 * kg), "k": k, "kg": kg}
 	var title := Rect2(b, b, w - 2.0 * b, spec["title_h"])
 	var art_top := title.end.y + 2.0
 	var art_bot := roundf(h * float(spec["art_split"]))
@@ -1439,6 +1452,48 @@ func _mock_plate(r: Rect2, top: Color, bottom: Color, lit: Color, outline: Color
 	cr.material = m
 	_place(cr, r)
 	return cr
+
+
+## The rules as the Lab prints them: every plain number green and bold, and
+## keywords gold, underlined in gold, not bold. A number already coloured
+## (a buffed one, LIVE_COLOR) keeps its own colour; digits inside a tag are
+## left alone.
+static func lab_rules(t: String) -> String:
+	t = t.replace("[u color=#%s][b][color=#%s]" % [KEYWORD_LINE, KEYWORD_COLOR],
+		"[u color=#%s][color=#%s]" % [LAB_KEYWORD, LAB_KEYWORD])
+	t = t.replace("[/color][/b][/u]", "[/color][/u]")
+	# The fight prints its numbers live (LIVE_COLOR, a muted green); the Lab
+	# prints every number the same bright, bold green.
+	var live := RegEx.create_from_string("\\[color=#%s\\](\\d+)\\[/color\\]" % LIVE_COLOR)
+	t = live.sub(t, "[b][color=#%s]$1[/color][/b]" % LAB_NUMBER, true)
+	var out := ""
+	var depth := 0  # inside how many [color] spans
+	var i := 0
+	while i < t.length():
+		var ch := t[i]
+		if ch == "[":
+			var close := t.find("]", i)
+			if close < 0:
+				out += t.substr(i)
+				break
+			var tag := t.substr(i, close - i + 1)
+			if tag.begins_with("[color"):
+				depth += 1
+			elif tag == "[/color]":
+				depth = maxi(depth - 1, 0)
+			out += tag
+			i = close + 1
+			continue
+		if depth == 0 and ch >= "0" and ch <= "9":
+			var j := i
+			while j < t.length() and t[j] >= "0" and t[j] <= "9":
+				j += 1
+			out += "[b][color=#%s]%s[/color][/b]" % [LAB_NUMBER, t.substr(i, j - i)]
+			i = j
+			continue
+		out += ch
+		i += 1
+	return out
 
 
 ## A Barlow face from the glass HUD's set, loaded once.
@@ -1571,7 +1626,7 @@ func _build_mock_frame(spec: Dictionary) -> void:
 	nm.add_theme_color_override("font_color", ink)
 	if lab:
 		# The Lab's name: bold, bright, a soft shadow and no outline.
-		_lab_ink(nm, "Barlow-Bold", int(round(13.5 * k)))
+		_lab_ink(nm, "Barlow-Bold", int(round(12.5 * k)))
 	elif ink.get_luminance() > 0.5:
 		nm.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 		nm.add_theme_constant_override("outline_size", 3)
@@ -1590,7 +1645,11 @@ func _build_mock_frame(spec: Dictionary) -> void:
 		tl2.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		tl2.add_theme_color_override("font_color", spec["type_ink"])
 		tl2.add_theme_constant_override("outline_size", 0)
-		tl2.add_theme_font_override("font", lab_font("Barlow-SemiBold"))
+		# The Lab spaces the type line out (letter-spacing .12em).
+		var spaced := FontVariation.new()
+		spaced.base_font = lab_font("Barlow-SemiBold")
+		spaced.spacing_glyph = int(round(10.5 * k * 0.12))
+		tl2.add_theme_font_override("font", spaced)
 		tl2.add_theme_font_size_override("font_size", int(round(10.5 * k)))
 		_place(tl2, ty)
 	elif ty.size.x > 0.0 and kind != "":
@@ -1623,8 +1682,10 @@ func _build_mock_frame(spec: Dictionary) -> void:
 		# dark panel and vanish on a light one.
 		t = t.replace(LIVE_COLOR, "2e6f1c").replace(NAILED_COLOR, "8a5a00") \
 			.replace(KEYWORD_COLOR, "8a3f0c").replace(KEYWORD_LINE, "8a3f0c")
+	if lab:
+		t = lab_rules(t)
 	_rules.text = t
-	_rules.add_theme_color_override("default_color", ink)
+	_rules.add_theme_color_override("default_color", LAB_BODY if lab else ink)
 	_place(_rules, tr.grow_individual(-6.0, -2.0, -6.0, 0.0) if lab else tr.grow_individual(-4.0, -5.0, -4.0, -2.0))
 	_rules.mouse_filter = Control.MOUSE_FILTER_PASS
 
@@ -1636,7 +1697,7 @@ func _build_mock_frame(spec: Dictionary) -> void:
 		var dot_col: Color = {"uncommon": Color("6fb2ff"), "rare": Color("f2c14e")}.get(
 			String(_data.get("rarity", "common")), Color("8a8f86"))
 		var dp: Vector2 = at["rarity"]
-		var ds := roundf(7.0 * k)
+		var ds := roundf(7.0 * float(at.get("kg", k)))
 		_mock_plate(Rect2(dp - Vector2(ds, ds) * 0.5, Vector2(ds, ds)), dot_col, dot_col,
 			dot_col, dot_col, false, ds * 0.5).material.set_shader_parameter("bevel", 0.0)
 		rc = Color(0, 0, 0, 0)
@@ -1658,7 +1719,7 @@ func _build_mock_frame(spec: Dictionary) -> void:
 		# The Lab's coin: a thin dark ring, the hunter's colour lit from the
 		# top, a bold white number with a shadow.
 		var tint := seat_tint(who)
-		var ring_w := maxf(2.0 * k, 1.5)
+		var ring_w := maxf(2.0 * float(at.get("kg", k)), 1.5)
 		# 45% black over the band's dark glass (the plate shader draws opaque).
 		var coin_ring := _mock_plate(cr.grow(ring_w), Color("0b0b0e"), Color("0b0b0e"), Color(0, 0, 0, 0),
 			Color(0, 0, 0, 0), false, cr.size.x * 0.5 + ring_w)
@@ -1668,10 +1729,10 @@ func _build_mock_frame(spec: Dictionary) -> void:
 			Color(0, 0, 0, 0), Color(0, 0, 0, 0), false, cr.size.x * 0.5)
 		coin.material.set_shader_parameter("bevel", 0.0)
 		coin.material.set_shader_parameter("outline_w", 0.0)
-		var cn := _label(str(int(_data.get("cost", 0))), int(round(14.0 * k)))
+		var cn := _label(str(int(_data.get("cost", 0))), int(round(cr.size.x * 0.62)))
 		cn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_lab_ink(cn, "Barlow-Bold", int(round(14.0 * k)))
+		_lab_ink(cn, "Barlow-Bold", int(round(cr.size.x * 0.62)))
 		cn.add_theme_color_override("font_color", Color.WHITE)
 		_place(cn, cr)
 	elif shows_cost(_data):
