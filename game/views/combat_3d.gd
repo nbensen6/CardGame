@@ -9680,6 +9680,15 @@ func _place_sigil(s: Dictionary) -> void:
 	# two sigils in different places and the floating one wins the eye.
 	var wp := int(boss.get("weak_point_height", 0))
 	_sigil_scale = clampf(_beast_box.size.y * 0.016, 0.28, 0.85)
+	# A 3D beast in an arena with hand-placed stones: the climb ends on the two
+	# top stones, so the goal hangs between them, over the climbers' heads.
+	# The climb points come off the model and need not match the stones (Nick,
+	# 2026-12-06, an even ramp up to the jackal left it floating mid-route).
+	if not _beast_drawn and _staircase():
+		var top := _climb_points.size() - 1
+		var mid: Vector3 = ((_stair_slab(top, -1.0)[0] as Vector3) + (_stair_slab(top, 1.0)[0] as Vector3)) * 0.5
+		_sigil.position = mid + Vector3(0.0, HUNTER_HEIGHT * 1.7, 0.0)
+		return
 	if _climb_points.has(wp):
 		# Just in FRONT of the mark the model already wears, so the pulsing glow
 		# reads as a highlight ON the weak point rather than as a second sigil
