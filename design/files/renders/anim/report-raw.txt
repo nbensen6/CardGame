@@ -1,0 +1,54 @@
+model cinder_jackal_v3  (raw Meshy clips)  bones 24  clips ["Charged_Ground_Slam", "Chest_Pound_Taunt", "Hit_Reaction", "Idle", "Punch_Combo", "dying_backwards"]
+rest bounds  pos (-1.324379, -0.442424, -0.810563)  size (2.762017, 3.124556, 2.035466)
+
+[Charged_Ground_Slam]  length 3.00s  loop false  tracks 43
+  root: hips end 0.001 m from start (dx 0.000 dy -0.000 dz 0.001), wander up to 0.204 m
+  LeftFoot: lift 0.045 m, lowest -0.001 m vs rest, slides 0.036 m over 0.55s planted
+  RightFoot: lift 0.101 m, lowest +0.007 m vs rest, slides 0.094 m over 0.22s planted
+  rigid head: snout-to-head distance changes by up to 0.000 m
+  RightHand furthest forward at 0.55 of the clip (1.65s), z 1.19
+  LeftHand furthest forward at 0.94 of the clip (2.83s), z 0.97
+
+[Chest_Pound_Taunt]  length 4.83s  loop false  tracks 43
+  root: hips end 0.000 m from start (dx 0.000 dy 0.000 dz 0.000), wander up to 0.576 m
+  LeftFoot: lift 0.042 m, lowest -0.017 m vs rest, slides 0.042 m over 1.47s planted
+  RightFoot: lift 0.110 m, lowest -0.062 m vs rest, slides 0.143 m over 1.77s planted
+  rigid head: snout-to-head distance changes by up to 0.000 m
+  RightHand furthest forward at 0.65 of the clip (3.15s), z 1.29
+  LeftHand furthest forward at 0.86 of the clip (4.13s), z 1.12
+  jitter (direction reversals between 60 fps samples): LeftToeBase 3
+
+[Hit_Reaction]  length 1.63s  loop false  tracks 43
+  root: hips end 1.159 m from start (dx 1.159 dy -0.000 dz -0.000), wander up to 1.159 m
+  LeftFoot: lift 0.118 m, lowest -0.014 m vs rest, slides 0.129 m over 0.35s planted
+  RightFoot: lift 0.169 m, lowest -0.031 m vs rest, slides 0.073 m over 1.21s planted
+  rigid head: snout-to-head distance changes by up to 0.000 m
+  RightHand furthest forward at 0.27 of the clip (0.44s), z -0.20
+  LeftHand furthest forward at 0.27 of the clip (0.44s), z 1.22
+
+[Idle]  length 4.00s  loop false  tracks 43
+  root: hips end 0.000 m from start (dx -0.000 dy 0.000 dz -0.000), wander up to 0.030 m
+  LeftFoot: lift 0.028 m, lowest +0.021 m vs rest, slides 0.052 m over 3.13s planted
+  RightFoot: lift 0.027 m, lowest +0.005 m vs rest, slides 0.159 m over 3.37s planted
+  rigid head: snout-to-head distance changes by up to 0.000 m
+  RightHand furthest forward at 0.32 of the clip (1.27s), z 0.39
+  LeftHand furthest forward at 0.71 of the clip (2.83s), z 0.78
+
+[Punch_Combo]  length 2.47s  loop false  tracks 43
+  root: hips end 0.000 m from start (dx -0.000 dy -0.000 dz -0.000), wander up to 0.201 m
+  LeftFoot: lift 0.068 m, lowest +0.004 m vs rest, slides 0.071 m over 1.23s planted
+  RightFoot: lift 0.084 m, lowest -0.017 m vs rest, slides 0.147 m over 0.95s planted
+  rigid head: snout-to-head distance changes by up to 0.000 m
+  RightHand furthest forward at 0.67 of the clip (1.65s), z 1.01
+  LeftHand furthest forward at 0.45 of the clip (1.12s), z 0.78
+  jitter (direction reversals between 60 fps samples): RightToeBase 8
+
+[dying_backwards]  length 2.20s  loop false  tracks 43
+  root: hips end 1.301 m from start (dx -0.066 dy -0.896 dz -0.941), wander up to 0.998 m
+  LeftFoot: lift 0.223 m, lowest -0.092 m vs rest, slides 0.043 m over 0.48s planted
+  RightFoot: lift 0.338 m, lowest -0.069 m vs rest, slides 0.051 m over 0.37s planted
+  rigid head: snout-to-head distance changes by up to 0.000 m
+  RightHand furthest forward at 0.24 of the clip (0.53s), z 0.52
+  LeftHand furthest forward at 0.25 of the clip (0.55s), z 0.64
+
+[hand-offs]  max bone gap, m (crossfade 0.30s)

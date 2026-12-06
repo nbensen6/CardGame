@@ -1,0 +1,52 @@
+model cinder_jackal_v3  (as the fight builds them)  bones 24  clips ["idle", "attack", "hit", "recover", "death"]
+rest bounds  pos (-1.324379, -0.442424, -0.810563)  size (2.762017, 3.124556, 2.035466)
+
+[idle]  length 8.00s  loop true  tracks 43
+  root: hips end 0.000 m from start (dx 0.000 dy 0.000 dz 0.000), wander up to 0.000 m
+  LeftFoot: lift 0.000 m, lowest +0.021 m vs rest, slides 0.000 m over 8.00s planted
+  RightFoot: lift 0.000 m, lowest +0.005 m vs rest, slides 0.000 m over 8.00s planted
+  rigid head: snout-to-head distance changes by up to 0.000 m
+  RightHand furthest forward at 0.38 of the clip (3.00s), z -0.27
+  LeftHand furthest forward at 0.38 of the clip (3.00s), z 0.05
+  loop seam: 0.000 m max bone jump last->first
+
+[attack]  length 3.33s  loop false  tracks 43
+  root: hips end 0.000 m from start (dx -0.000 dy -0.000 dz -0.000), wander up to 0.201 m
+  LeftFoot: lift 0.068 m, lowest +0.004 m vs rest, slides 0.072 m over 1.67s planted
+  RightFoot: lift 0.084 m, lowest -0.017 m vs rest, slides 0.161 m over 1.32s planted
+  rigid head: snout-to-head distance changes by up to 0.000 m
+  RightHand furthest forward at 0.67 of the clip (2.23s), z 1.01   (the fight lands the blow at 0.65)
+  LeftHand furthest forward at 0.45 of the clip (1.51s), z 0.78   (the fight lands the blow at 0.65)
+
+[hit]  length 2.12s  loop false  tracks 43
+  root: hips end 1.159 m from start (dx 1.159 dy -0.000 dz -0.000), wander up to 1.159 m
+  LeftFoot: lift 0.121 m, lowest -0.014 m vs rest, slides 0.129 m over 0.47s planted
+  RightFoot: lift 0.170 m, lowest -0.031 m vs rest, slides 0.079 m over 1.59s planted
+  rigid head: snout-to-head distance changes by up to 0.000 m
+  RightHand furthest forward at 0.27 of the clip (0.57s), z -0.20
+  LeftHand furthest forward at 0.27 of the clip (0.57s), z 1.22
+
+[recover]  length 3.40s  loop false  tracks 43
+  root: hips end 1.159 m from start (dx -1.159 dy 0.000 dz 0.000), wander up to 1.162 m
+  LeftFoot: lift 0.121 m, lowest -0.014 m vs rest, slides 0.135 m over 0.75s planted
+  RightFoot: lift 0.170 m, lowest -0.031 m vs rest, slides 0.094 m over 2.56s planted
+  rigid head: snout-to-head distance changes by up to 0.000 m
+  RightHand furthest forward at 0.86 of the clip (2.91s), z -0.94
+  LeftHand furthest forward at 1.00 of the clip (3.40s), z 0.61
+
+[death]  length 3.08s  loop false  tracks 43
+  root: hips end 1.301 m from start (dx -0.066 dy -0.896 dz -0.941), wander up to 0.998 m
+  LeftFoot: lift 0.221 m, lowest -0.091 m vs rest, slides 0.043 m over 0.69s planted
+  RightFoot: lift 0.334 m, lowest -0.067 m vs rest, slides 0.053 m over 0.54s planted
+  rigid head: snout-to-head distance changes by up to 0.000 m
+  RightHand furthest forward at 0.24 of the clip (0.75s), z 0.52
+  LeftHand furthest forward at 0.26 of the clip (0.79s), z 0.64
+
+[hand-offs]  max bone gap, m (crossfade 0.30s)
+  idle     -> attack   1.235
+  attack   -> idle     1.235
+  idle     -> hit      1.101
+  hit      -> recover  1.278
+  recover  -> idle     0.906
+  idle     -> death    0.371
+  hit      -> idle     1.538

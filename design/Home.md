@@ -19,6 +19,7 @@ This vault is the picture half of the project. The working state is in three not
 | **[[PLAYABLE-MINUTE]]** | what the fight has to do; the target that replaced the picture |
 | **[[LOOK-DEBT]]** | what chasing the concept art cost the look, and why |
 | **[[PLAYTEST-2026-12-06]]** | 35 things to do next, from a 15-minute automated playtest |
+| **[[JACKAL-ANIMATION]]** | ten things wrong with the jackal's animation, measured, and the tools to fix them |
 
 > [!tip] ▶ **[Play the minute](obsidian://shell-commands/?vault=design&execute=fight-uri-beast&_beast=cinder_jackal)**
 > Straight into the Cinder Jackal. Score it against [[PLAYABLE-MINUTE]].
