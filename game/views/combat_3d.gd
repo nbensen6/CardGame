@@ -237,6 +237,10 @@ var _beast_model_key := ""
 ## body drive: the punch reads by itself, and the full drive carried its fists
 ## and head off the top of the frame.
 ## Nick, 2026-10-04: "yes rig the jackal and add the animations".
+## The titan's snout bones held to the head (calm_clip): it is stone, and Meshy's
+## clips moved the muzzle on its own (Nick, 2026-12-06: "it shouldnt be able
+## to move its nose without moving its whole head").
+const RIGID_HEAD := {"headfront": 1.0, "head_end": 1.0}
 const BEAST_CLIPS := {
 	"cinder_jackal_v2": {
 		"idle": {"from": "cinder_jackal_v2_idle.glb", "clip": "Idle", "face_front": ["Hips", "Spine02", "Spine01", "Spine"]},
@@ -252,20 +256,21 @@ const BEAST_CLIPS := {
 		# "calm" (calm_clip): hips and legs held, so the feet stay planted;
 		# the head and neck keep a third of their looking about, the spine
 		# half its sway, the arms most of their weight.
+		# Then (2026-12-06, "minimal movement"): every bone held at Idle's first
+		# pose, so nothing -- the snout least of all -- moves on its own, and a
+		# slow breath in the chest (breath_clip) is all that is left.
 		"idle": {"from": "cinder_jackal_v3.glb", "clip": "Idle", "slow": 2.0,
 			"face_front": ["Hips", "Spine02", "Spine01", "Spine", "neck", "Head"],
-			"calm": {"Hips": 1.0, "LeftUpLeg": 1.0, "LeftLeg": 1.0, "LeftFoot": 1.0, "LeftToeBase": 1.0,
-				"RightUpLeg": 1.0, "RightLeg": 1.0, "RightFoot": 1.0, "RightToeBase": 1.0,
-				"Spine02": 0.5, "Spine01": 0.5, "Spine": 0.5, "neck": 0.7, "Head": 0.7,
-				"LeftShoulder": 0.3, "RightShoulder": 0.3, "LeftArm": 0.3, "RightArm": 0.3}},
-		"attack": {"from": "cinder_jackal_v3.glb", "clip": "Punch_Combo", "hit": 0.65, "lunge": 0.3, "slow": 1.35},
-		"hit": {"from": "cinder_jackal_v3.glb", "clip": "Hit_Reaction", "slow": 1.3},
+			"calm": {"*": 1.0},
+			"breath": {"Spine02": 0.8, "Spine01": 0.6, "Spine": 0.4}, "breath_period": 4.0},
+		"attack": {"from": "cinder_jackal_v3.glb", "clip": "Punch_Combo", "hit": 0.65, "lunge": 0.3, "slow": 1.35, "calm": RIGID_HEAD},
+		"hit": {"from": "cinder_jackal_v3.glb", "clip": "Hit_Reaction", "slow": 1.3, "calm": RIGID_HEAD},
 		# After "hit", the walk home (walk_back_clip): the stagger's steps in
 		# reverse, slower than the stagger itself, upper body in the calm idle.
 		"recover": {"walk_back": ["hit", "idle"], "slow": 1.6,
 			"legs": ["Hips", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase",
 				"RightUpLeg", "RightLeg", "RightFoot", "RightToeBase"]},
-		"death": {"from": "cinder_jackal_v3.glb", "clip": "dying_backwards", "slow": 1.4},
+		"death": {"from": "cinder_jackal_v3.glb", "clip": "dying_backwards", "slow": 1.4, "calm": RIGID_HEAD},
 	},
 }
 ## Crossfade between grafted clips, seconds: Idle hangs the arms at the hips
@@ -304,18 +309,51 @@ static func face_front(a: Animation, bone: String) -> void:
 static func calm_clip(a: Animation, amounts: Dictionary) -> void:
 	for t in a.get_track_count():
 		var bone := String(a.track_get_path(t).get_concatenated_subnames())
-		if not amounts.has(bone) or a.track_get_key_count(t) == 0:
+		# "*" covers every bone the table does not name.
+		var amt: Variant = amounts.get(bone, amounts.get("*", null))
+		if amt == null or a.track_get_key_count(t) == 0:
 			continue
-		var w := clampf(float(amounts[bone]), 0.0, 1.0)
+		var w := clampf(float(amt), 0.0, 1.0)
 		match a.track_get_type(t):
 			Animation.TYPE_ROTATION_3D:
 				var q0 := a.track_get_key_value(t, 0) as Quaternion
 				for k in a.track_get_key_count(t):
-					a.track_set_key_value(t, k, (a.track_get_key_value(t, k) as Quaternion).slerp(q0, w))
-			Animation.TYPE_POSITION_3D:
+					# A full hold copies the pose exactly: slerp(q0, 1.0) leaves
+					# rounding wobble between keys.
+					a.track_set_key_value(t, k, q0 if w >= 1.0 else (a.track_get_key_value(t, k) as Quaternion).slerp(q0, w))
+			# Scale too: Meshy's Idle pulses the head's and a toe's scale, which
+			# reads as the stone swelling and shrinking.
+			Animation.TYPE_POSITION_3D, Animation.TYPE_SCALE_3D:
 				var p0 := a.track_get_key_value(t, 0) as Vector3
 				for k in a.track_get_key_count(t):
-					a.track_set_key_value(t, k, (a.track_get_key_value(t, k) as Vector3).lerp(p0, w))
+					a.track_set_key_value(t, k, p0 if w >= 1.0 else (a.track_get_key_value(t, k) as Vector3).lerp(p0, w))
+
+
+## A slow breath on a held pose: each named bone's rotation keys are rebuilt
+## as its first pose tipped about its own X (the side axis on the Meshy rig:
+## a nod of the chest) by `degrees` * sin, `period` seconds a breath, fitted
+## so a whole number of breaths fills the clip and the loop joins smoothly.
+## Nick, 2026-12-06: "its made of stone so it shouldnt be able to move its
+## nose without moving its whole head. it jitters around abnormally. try just
+## giving it a normal idle with minimal movement" -- so the idle holds every
+## bone (calm "*") and this is the only motion left in it.
+static func breath_clip(a: Animation, degrees: Dictionary, period: float) -> void:
+	var breaths := maxf(1.0, roundf(a.length / maxf(period, 0.1)))
+	var p := a.length / breaths
+	var steps := int(breaths) * 16
+	for t in a.get_track_count():
+		if a.track_get_type(t) != Animation.TYPE_ROTATION_3D:
+			continue
+		var bone := String(a.track_get_path(t).get_concatenated_subnames())
+		if not degrees.has(bone) or a.track_get_key_count(t) == 0:
+			continue
+		var q0 := a.track_get_key_value(t, 0) as Quaternion
+		var amp := deg_to_rad(float(degrees[bone]))
+		while a.track_get_key_count(t) > 0:
+			a.track_remove_key(t, 0)
+		for i in steps + 1:
+			var at := a.length * float(i) / float(steps)
+			a.rotation_track_insert_key(t, at, q0 * Quaternion(Vector3.RIGHT, amp * sin(TAU * at / p)))
 
 
 ## The walk home after a stagger: `legs` (hips included) step back along
@@ -393,6 +431,8 @@ static func graft_beast_clips(anim: AnimationPlayer, table: Dictionary) -> float
 				face_front(a, String(bone))
 			calm_clip(a, spec.get("calm", {}))
 			slow_clip(a, float(spec.get("slow", 1.0)))
+			if spec.has("breath"):
+				breath_clip(a, spec["breath"], float(spec.get("breath_period", 4.0)))
 			a.loop_mode = Animation.LOOP_LINEAR if clip_name == "idle" else Animation.LOOP_NONE
 			if lib.has_animation(clip_name):
 				lib.remove_animation(clip_name)

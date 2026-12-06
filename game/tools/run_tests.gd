@@ -2423,6 +2423,7 @@ func _init() -> void:
 	_test_staircase_slabs_are_chipped_flagstones_with_a_lit_bevel()
 	_test_rigged_jackal_idles_and_punches()
 	_test_titan_walks_home_after_a_hit()
+	_test_titan_idle_holds_still_and_breathes()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -32282,4 +32283,45 @@ func _test_titan_walks_home_after_a_hit() -> void:
 		_expect((hips.call(rec, rec.length) as Vector3).distance_to(home) < 3.0, "and ends back on its spot -- %v vs %v" % [hips.call(rec, rec.length), home])
 		_expect(rec.length > hit.length, "walking home is slower than being knocked away")
 		_expect(rec.loop_mode == Animation.LOOP_NONE, "the walk plays once")
+	root.free()
+
+## Nick, 2026-12-06: "its made of stone so it shouldnt be able to move its
+## nose without moving its whole head. it jitters around ... a normal idle
+## with minimal movement". Every bone of the idle holds one pose except the
+## three spine bones that breathe, and the breath ends where it starts.
+func _test_titan_idle_holds_still_and_breathes() -> void:
+	var path: String = Combat3D.beast_variant_path("cinder_jackal", "_v3")
+	var root: Node3D = (load(path) as PackedScene).instantiate()
+	var ap := Combat3D._find_anim(root)
+	Combat3D.graft_beast_clips(ap, Combat3D.BEAST_CLIPS["cinder_jackal_v3"])
+	var idle := ap.get_animation("idle")
+	var breath: Dictionary = Combat3D.BEAST_CLIPS["cinder_jackal_v3"]["idle"]["breath"]
+	var moving: Array = []
+	var seam := 0.0
+	for t in idle.get_track_count():
+		var bone := String(idle.track_get_path(t).get_concatenated_subnames())
+		var n := idle.track_get_key_count(t)
+		if n < 2:
+			continue
+		var spread := 0.0
+		# Raw difference, not angle_to: angle_to reads ~0.0007 rad between a
+		# quaternion and itself when it is not exactly unit length.
+		var diff := 0.0
+		for k in n:
+			var v: Variant = idle.track_get_key_value(t, k)
+			var v0: Variant = idle.track_get_key_value(t, 0)
+			if v is Quaternion:
+				spread = maxf(spread, (v as Quaternion).angle_to(v0 as Quaternion))
+				var dq: Quaternion = (v as Quaternion) - (v0 as Quaternion)
+				diff = maxf(diff, Vector4(dq.x, dq.y, dq.z, dq.w).length())
+			elif v is Vector3:
+				diff = maxf(diff, (v as Vector3).distance_to(v0 as Vector3))
+		if diff > 1e-5 and not breath.has(bone):
+			moving.append(bone)
+		if breath.has(bone) and idle.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+			_expect(spread > deg_to_rad(0.2) and spread < deg_to_rad(2.0), "%s breathes gently -- %.2f deg" % [bone, rad_to_deg(spread)])
+			seam = maxf(seam, (idle.track_get_key_value(t, 0) as Quaternion).angle_to(idle.track_get_key_value(t, n - 1) as Quaternion))
+	_expect(moving.is_empty(), "nothing but the breath moves in the idle -- %s" % [moving])
+	_expect(seam < 1e-3, "the breath ends where it starts, so the loop does not jump")
+	_expect(idle.loop_mode == Animation.LOOP_LINEAR, "the idle still loops")
 	root.free()
