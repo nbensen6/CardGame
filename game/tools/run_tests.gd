@@ -32484,10 +32484,33 @@ func _test_lab_card_prints_like_the_lab() -> void:
 		"Lab card: a keyword prints gold, underlined in gold, not bold")
 	_expect(out.begins_with("[center]") and out.contains("[url=kw:height]"),
 		"Lab card: the digits inside tags are left alone")
-	var spec := CardView.frame_mock_spec("L", {"character": "frog"})
+	# A hunter with no painted frame keeps the drawn Lab card.
+	var spec := CardView.frame_mock_spec("L", {"character": "vine_weaver"})
 	var at := CardView.frame_mock_layout(spec, 190.0, 266.0)
 	_expect(is_equal_approx((at["cost"] as Rect2).size.x, 22.0) and is_equal_approx((at["title"] as Rect2).size.y, 34.0),
 		"Lab card: at the Lab's own 190 px the coin is its 22 px and the name band its 34")
+	# Nick, 2026-12-06: painted frames for the Frog and the Goblin.
+	for who in ["frog", "goblin_mech"]:
+		var ps := CardView.frame_mock_spec("L", {"character": who})
+		_expect(ps.has("painted"), "%s's card wears its painted frame" % who)
+		var pa := CardView.frame_mock_layout(ps, 162.0, 227.0)
+		var card := Rect2(0, 0, 162, 227)
+		for key in ["title", "art", "panel", "text", "cost"]:
+			_expect(card.encloses(pa[key]), "%s painted frame: the %s sits inside the card" % [who, key])
+		_expect((pa["title"] as Rect2).end.y <= (pa["art"] as Rect2).position.y + 1.0
+			and (pa["art"] as Rect2).end.y <= (pa["panel"] as Rect2).position.y + 1.0,
+			"%s painted frame: name plate, then the window, then the panel, top to bottom" % who)
+		_expect(is_equal_approx(CardView.painted_y(ps["painted"], 1536.0, 162.0, 227.0), 227.0),
+			"%s painted frame: its bottom edge lands on the card's bottom edge" % who)
+		var cv := CardView.new()
+		cv.setup({"name": "Hop", "id": "hop", "cost": 1, "character": who, "type": "skill",
+			"text": "Climb 1."}, true, false)
+		var np := cv.find_child("PaintedFrame", true, false) as NinePatchRect
+		# (Headless textures report no mipmaps; the filter says it asks for them.)
+		_expect(np != null and np.texture != null
+			and np.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS,
+			"%s's card draws the painted frame, mipmapped" % who)
+		cv.free()
 
 
 ## Nick, 2026-12-06: "get rid of the hour glass and make sure the cards have a

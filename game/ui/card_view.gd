@@ -1378,7 +1378,75 @@ static func frame_mock_spec(style: String, data: Dictionary) -> Dictionary:
 			spec["keyline"] = edge
 			spec["rule"] = Color("1b1e19").lerp(tint, 0.45)
 			spec["type_ink"] = Color("8a8174").lerp(tint, 0.55)
+			var pf: Variant = PAINTED_FRAMES.get(String(data.get("character", "")))
+			if pf != null and ResourceLoader.exists(String(pf["tex"])):
+				spec["painted"] = pf
 	return spec
+
+
+## Painted frames, one per hunter (Nick, 2026-12-06: "use meshy, go for it...
+## one for frog and one for goblin with the colors matching to the current").
+## Made by design/concepts/cards/frame/frame.sh, the art window cut clear by
+## tools/cardlab/cut_frame.gd. Every number is in the image's own pixels:
+## margins (left, top, right, bottom) are the 9-slice edges that never stretch
+## (cost socket, name plate, gem); plate/window/panel are the painted areas;
+## cost and gem are circles (x, y, inner radius).
+const PAINTED_FRAMES := {
+	"frog": {"tex": "res://assets/cardart/frame/frog.png", "size": Vector2(1152, 1536),
+		"margins": [200, 200, 60, 160], "plate": Rect2(190, 30, 915, 150),
+		"window": Rect2(44, 210, 1063, 675), "panel": Rect2(60, 925, 1032, 540),
+		"cost": Vector3(122, 117, 53), "gem": Vector3(1078, 1448, 20)},
+	"goblin_mech": {"tex": "res://assets/cardart/frame/goblin_mech.png", "size": Vector2(1152, 1536),
+		"margins": [200, 200, 60, 160], "plate": Rect2(180, 35, 930, 135),
+		"window": Rect2(36, 195, 1079, 690), "panel": Rect2(55, 915, 1040, 560),
+		"cost": Vector3(110, 107, 52), "gem": Vector3(1069, 1448, 30)},
+}
+
+
+## The painted frame's scale (card units per image px) for a card w wide.
+static func painted_scale(p: Dictionary, w: float) -> float:
+	return w / (p["size"] as Vector2).x
+
+
+## An image y on the painted frame to a card y: the top and bottom margins keep
+## their size, the middle (window and panel) stretches to the card's height.
+static func painted_y(p: Dictionary, y: float, w: float, h: float) -> float:
+	var s := painted_scale(p, w)
+	var t := float(p["margins"][1])
+	var b := float(p["margins"][3])
+	var ih := (p["size"] as Vector2).y
+	var hd := h / s
+	if y <= t:
+		return y * s
+	if y >= ih - b:
+		return (hd - (ih - y)) * s
+	return (t + (y - t) * (hd - t - b) / (ih - t - b)) * s
+
+
+static func painted_rect(p: Dictionary, r: Rect2, w: float, h: float) -> Rect2:
+	var s := painted_scale(p, w)
+	var y0 := painted_y(p, r.position.y, w, h)
+	return Rect2(r.position.x * s, y0, r.size.x * s, painted_y(p, r.end.y, w, h) - y0)
+
+
+static func _painted_layout(spec: Dictionary, w: float, h: float) -> Dictionary:
+	var p: Dictionary = spec["painted"]
+	var s := painted_scale(p, w)
+	var k := w / 158.0
+	var kg := w / LAB_CARD_W
+	var c: Vector3 = p["cost"]
+	var g: Vector3 = p["gem"]
+	var panel := painted_rect(p, p["panel"], w, h)
+	var ty := Rect2(panel.position.x, panel.position.y + 4.0 * kg, panel.size.x, roundf(float(spec["type_h"]) * kg))
+	var cy := painted_y(p, c.y, w, h)
+	return {"title": painted_rect(p, p["plate"], w, h),
+		"art": painted_rect(p, p["window"], w, h).grow(0.5),
+		"panel": panel, "type": ty,
+		"text": Rect2(panel.position.x + 1.0, ty.end.y + 2.0 * kg, panel.size.x - 2.0,
+			panel.end.y - ty.end.y - 6.0 * kg),
+		"cost": Rect2(c.x * s - c.z * s, cy - c.z * s, 2.0 * c.z * s, 2.0 * c.z * s),
+		"rarity": Vector2(g.x * s, painted_y(p, g.y, w, h)), "gem_r": g.z * s,
+		"k": k, "kg": kg}
 
 
 ## Where each piece of a mock frame goes, in px of a card w x h. Static so a
@@ -1386,6 +1454,8 @@ static func frame_mock_spec(style: String, data: Dictionary) -> Dictionary:
 ## window, nothing overlapping the next piece down.
 static func frame_mock_layout(spec: Dictionary, w: float, h: float) -> Dictionary:
 	var b: float = spec["band"]
+	if spec.has("painted"):
+		return _painted_layout(spec, w, h)
 	if bool(spec.get("lab", false)):
 		# The Card Lab's card: the art from the top edge to art_split, the
 		# name band laid over the art's top, below it one panel holding the
@@ -1557,6 +1627,9 @@ func _build_mock_frame(spec: Dictionary) -> void:
 		pl.color = spec["rule"]
 		pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_place(pl, Rect2(pr.position, Vector2(pr.size.x, 2.0)))
+		if spec.has("painted"):
+			box.visible = false   # the painted frame has its own panel and rule
+			pl.visible = false
 	else:
 		box = _mock_plate(tr, spec["text_top"], spec["text_bottom"],
 			Color(1, 1, 1, 1).lerp(spec["text_top"], 0.6), Color(0, 0, 0, 0.9), true, 3.0, rule)
@@ -1614,6 +1687,9 @@ func _build_mock_frame(spec: Dictionary) -> void:
 		bl.color = seat_tint(who)
 		bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_place(bl, Rect2(ti.position.x, ti.end.y - 2.0, ti.size.x, 2.0))
+		if spec.has("painted"):
+			band.visible = false   # painted name plate
+			bl.visible = false
 	else:
 		_mock_plate(ti, spec["title_top"], spec["title_bottom"],
 			Color(1, 1, 1).lerp(spec["title_top"], 0.45), Color(0, 0, 0, 0.9), false)
@@ -1706,8 +1782,13 @@ func _build_mock_frame(spec: Dictionary) -> void:
 			String(_data.get("rarity", "common")), Color("8a8f86"))
 		var dp: Vector2 = at["rarity"]
 		var ds := roundf(7.0 * float(at.get("kg", k)))
-		_mock_plate(Rect2(dp - Vector2(ds, ds) * 0.5, Vector2(ds, ds)), dot_col, dot_col,
-			dot_col, dot_col, false, ds * 0.5).material.set_shader_parameter("bevel", 0.0)
+		if at.has("gem_r"):
+			ds = float(at["gem_r"]) * 1.6   # a stone set in the painted socket
+		var dot := _mock_plate(Rect2(dp - Vector2(ds, ds) * 0.5, Vector2(ds, ds)), dot_col, dot_col,
+			dot_col, dot_col, false, ds * 0.5)
+		dot.material.set_shader_parameter("bevel", 0.0)
+		# A common card leaves the painted socket as it is.
+		dot.visible = not (spec.has("painted") and String(_data.get("rarity", "common")) == "common")
 		rc = Color(0, 0, 0, 0)
 	var gem := ColorRect.new()
 	gem.color = rc
@@ -1737,6 +1818,9 @@ func _build_mock_frame(spec: Dictionary) -> void:
 			Color(0, 0, 0, 0), Color(0, 0, 0, 0), false, cr.size.x * 0.5)
 		coin.material.set_shader_parameter("bevel", 0.0)
 		coin.material.set_shader_parameter("outline_w", 0.0)
+		if spec.has("painted"):
+			coin_ring.visible = false   # the number sits in the painted socket
+			coin.visible = false
 		var cn := _label(str(int(_data.get("cost", 0))), int(round(cr.size.x * 0.62)))
 		cn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1766,7 +1850,7 @@ func _build_mock_frame(spec: Dictionary) -> void:
 		cl.add_theme_constant_override("outline_size", 4)
 		_place(cl, cr)
 	if lab:
-		_lab_round(float(spec["radius"]), float(spec["band"]), key)
+		_lab_round(float(spec["radius"]), float(spec["band"]), key, spec.get("painted", {}))
 
 
 ## The Lab card's rounded outline and its edges (Nick, 2026-12-06: "make sure
@@ -1792,7 +1876,8 @@ var _lab_ring: Panel = null
 var _lab_mask: Panel = null
 var _lab_rim: Panel = null
 const LAB_HOVER_RING := 2.0
-func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 0)) -> void:
+func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 0),
+		painted: Dictionary = {}) -> void:
 	var w := custom_minimum_size.x
 	var h := custom_minimum_size.y
 	var inner := maxf(radius - border, 0.0)
@@ -1852,6 +1937,17 @@ func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 
 	mask.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_lab_mask = mask
 	_lab_rim = null
+	if not painted.is_empty():
+		# The painted frame replaces the fill and the drawn rim: it goes right
+		# over the art (the art shows through its cut window), under the text.
+		fill.visible = false
+		var np := _painted_frame(painted)
+		host.add_child(np)
+		var at_i := 1
+		if _art_full != null and is_instance_valid(_art_full) and _art_full.get_parent() == host:
+			at_i = _art_full.get_index() + 1
+		host.move_child(np, at_i)
+		border = 0.0
 	if border > 0.0:
 		_lab_rim = Panel.new()
 		_lab_rim.name = "LabRim"
@@ -1883,6 +1979,30 @@ func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 
 	_lab_ring.offset_top = -LAB_HOVER_RING
 	_lab_ring.offset_right = LAB_HOVER_RING
 	_lab_ring.offset_bottom = LAB_HOVER_RING
+
+
+## The painted frame as a 9-slice: drawn at its own pixel size and scaled down
+## to the card, so the cost socket, name plate and gem never stretch; only the
+## window and panel take up the card's height. Mipmapped (Lanczos) so it stays
+## sharp at hand size and smooth when the card tilts.
+func _painted_frame(p: Dictionary) -> NinePatchRect:
+	var w := custom_minimum_size.x
+	var h := custom_minimum_size.y
+	var s := painted_scale(p, w)
+	var np := NinePatchRect.new()
+	np.name = "PaintedFrame"
+	np.texture = _sharp_mip(load(String(p["tex"])))
+	np.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var m: Array = p["margins"]
+	np.patch_margin_left = int(m[0])
+	np.patch_margin_top = int(m[1])
+	np.patch_margin_right = int(m[2])
+	np.patch_margin_bottom = int(m[3])
+	np.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	np.position = Vector2.ZERO
+	np.size = Vector2((p["size"] as Vector2).x, h / s)
+	np.scale = Vector2(s, s)
+	return np
 
 
 ## One face piece onto lab_rect.gdshader, its size kept current as it resizes.

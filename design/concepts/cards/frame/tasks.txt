@@ -1,0 +1,4 @@
+frame_goblin 01a24daf-c124-740d-9aa2-028db95b2633
+frame_goblin 01a24daf-c110-750a-8108-e7247e1c2c06
+frame_frog 01a24daf-c162-7457-8ac5-a5374065d777
+frame_frog 01a24daf-c144-73d1-b46e-8861d59973a4
