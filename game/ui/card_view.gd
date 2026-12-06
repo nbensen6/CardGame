@@ -1769,53 +1769,88 @@ func _build_mock_frame(spec: Dictionary) -> void:
 		_lab_round(float(spec["radius"]), float(spec["band"]), key)
 
 
-## The Lab card's rounded outline (Nick, 2026-12-06: "make sure the cards have
-## a rounded border"). The name band and the rules panel are rectangles laid
-## over the rim, so their corners stood out past its curve. Every face layer
-## goes under one rounded mask that clips its children to its own shape.
-## Then the hover ring: the Lab's :hover adds a 2 px ring in the hunter's
-## colour outside the border ("box-shadow 0 0 0 2px var(--hue)").
+## The Lab card's rounded outline and its edges (Nick, 2026-12-06: "make sure
+## the cards have a rounded border", then "see the jagged lines?" and "they
+## still look low rez").
 ##
-## Drawn the way CSS draws ".gcard{border:2px; border-radius:10px;
-## overflow:hidden}" (Nick, 2026-12-06: the corners overlapped and there were
-## gaps down the sides). The mask clips the face to the INSIDE of the border,
-## a rect inset by the border width with the inner radius (radius - border),
-## so the name band's square corners stop at the rim's inner curve. Then the
-## rim is its own ring on top, one solid colour, nothing showing between it
-## and the art.
+## Drawn straight onto the screen, every piece smoothing its own edges. Two
+## earlier tries each cost something: a clip mask (Godot draws everything
+## inside one with no edge smoothing, so a tilted card stair-stepped) and a
+## render-to-image (the image is resampled, so small text went soft). Now each
+## flat piece of the face (fill, art, name band, panel, rules) wears
+## lab_rect.gdshader: its own rectangle, its corners rounded where it meets the
+## rim's inner curve, the edge faded over one SCREEN pixel. Text stays crisp
+## (MSDF, drawn at screen resolution), edges stay smooth at any tilt or size,
+## on every renderer.
+##
+## The rim is a ring on top (".gcard{border:2px; border-radius:10px}"), the
+## hover ring sits outside it ("box-shadow 0 0 0 2px var(--hue)").
+## _lab_mask is a rounded clip kept only for the foil sheen, which is a
+## full-card shader of its own.
+const LAB_RECT_SHADER := preload("res://ui/lab_rect.gdshader")
 var _lab_ring: Panel = null
 var _lab_mask: Panel = null
 var _lab_rim: Panel = null
 const LAB_HOVER_RING := 2.0
 func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 0)) -> void:
+	var w := custom_minimum_size.x
+	var h := custom_minimum_size.y
+	var inner := maxf(radius - border, 0.0)
+	var face: Array = get_children()
+	# The old plate shader is not part of this card: the fill and the rim are.
+	if _frame_rect != null and is_instance_valid(_frame_rect):
+		_frame_rect.visible = false
+	var host := Control.new()
+	host.name = "LabFace"
+	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(host)
+	move_child(host, 0)
+	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# The Lab card's own background (#1d211c), the shape of the whole card.
+	var fill := ColorRect.new()
+	fill.name = "LabFill"
+	fill.color = Color("1d211c")
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.add_child(fill)
+	fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_lab_edge(fill, Vector4(radius, radius, radius, radius), Vector2(w, h))
+	for c in face:
+		(c as Node).reparent(host, false)
+		if c is ColorRect or c is TextureRect:
+			var ci := c as CanvasItem
+			if not (c as Control).visible:
+				continue
+			# From anchors and offsets: the card may not be laid out yet.
+			var cc := c as Control
+			var p0 := Vector2(cc.anchor_left * w + cc.offset_left, cc.anchor_top * h + cc.offset_top)
+			var p1 := Vector2(cc.anchor_right * w + cc.offset_right, cc.anchor_bottom * h + cc.offset_bottom)
+			var r := Rect2(p0, p1 - p0)
+			var lo := border + 1.0
+			var tl := inner if r.position.x <= lo and r.position.y <= lo else 0.0
+			var tr := inner if r.end.x >= w - lo and r.position.y <= lo else 0.0
+			var br := inner if r.end.x >= w - lo and r.end.y >= h - lo else 0.0
+			var bl := inner if r.position.x <= lo and r.end.y >= h - lo else 0.0
+			var radii := Vector4(tl, tr, br, bl)
+			var pm := ci.material as ShaderMaterial
+			if pm == null:
+				_lab_edge(cc, radii, r.size)
+			elif pm.shader == PLATE_SHADER and radii != Vector4.ZERO:
+				# A plate in a corner (the rules panel): same fill, rounded edge.
+				_lab_edge(cc, radii, r.size, pm.get_shader_parameter("fill_top"),
+					pm.get_shader_parameter("fill_bottom"))
+	# The foil's clip (only the foil goes in it).
 	var mask := Panel.new()
 	mask.name = "LabMask"
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color.WHITE
 	sb.set_corner_radius_all(int(round(radius)))
-	# A clear border: the mask's opaque part is the padding box, with the
-	# inner radius StyleBoxFlat gives a bordered corner.
-	sb.border_color = Color(1, 1, 1, 0)
-	sb.set_border_width_all(int(round(border)))
 	sb.anti_aliasing = true
 	mask.add_theme_stylebox_override("panel", sb)
 	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lab_mask = mask
-	var face: Array = get_children()
-	add_child(mask)
-	move_child(mask, 0)
+	host.add_child(mask)
 	mask.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# The Lab card's own background (#1d211c) behind the face, so nothing
-	# under it (the old plate shader) can show through as a dark seam.
-	var fill := ColorRect.new()
-	fill.name = "LabFill"
-	fill.color = Color("1d211c")
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mask.add_child(fill)
-	fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for c in face:
-		(c as Node).reparent(mask, false)
+	_lab_mask = mask
 	_lab_rim = null
 	if border > 0.0:
 		_lab_rim = Panel.new()
@@ -1830,8 +1865,7 @@ func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 
 		_lab_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_lab_rim)
 		_lab_rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_crispen(mask)
-	_lab_supersample(mask, _lab_rim)
+	_crispen(host)
 	_lab_ring = Panel.new()
 	_lab_ring.name = "LabHoverRing"
 	var rs := StyleBoxFlat.new()
@@ -1851,60 +1885,19 @@ func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 
 	_lab_ring.offset_bottom = LAB_HOVER_RING
 
 
-## The Lab face drawn upright into its own image, then that image tilted
-## (Nick, 2026-12-06: "see the jagged lines? ... the border is still low rez,
-## i can tell by the blue dot"). Inside the rounded clip, Godot draws a tilted
-## card's straight edges (the band's rule, the art's foot, the panel's top) with
-## no smoothing at all, and the small dot came out as a handful of square
-## pixels. Here the face is drawn untilted at SEVERAL times its size, so every
-## edge is axis-aligned and the dot has the pixels to be round; the card's own
-## tilt and scale then sample that image with filtering, which smooths the
-## rotated edges and the transparent margin round the rim. It works the same on
-## every renderer, phones included, with no reliance on 2D MSAA.
-## The SubViewportContainer forwards the pointer, so keyword hover and taps on
-## the rules still reach the RichTextLabel inside.
-const LAB_SUPERSAMPLE_MAX := 3
-static func lab_supersample() -> int:
-	var tall := 720.0
-	if DisplayServer.get_name() != "headless":
-		tall = float(DisplayServer.window_get_size().y)
-	return clampi(int(ceil(maxf(tall / 720.0, 1.0) * 1.5)), 2, LAB_SUPERSAMPLE_MAX)
-
-
-var _lab_view: SubViewport = null
-func _lab_supersample(mask: Control, rim: Control) -> void:
-	var w := custom_minimum_size.x
-	var h := custom_minimum_size.y
-	if w <= 0.0 or h <= 0.0:
-		return
-	var s := lab_supersample()
-	var box := SubViewportContainer.new()
-	box.name = "LabFace"
-	box.stretch = false
-	box.mouse_filter = Control.MOUSE_FILTER_PASS
-	box.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var vp := SubViewport.new()
-	vp.name = "LabView"
-	vp.transparent_bg = true
-	vp.disable_3d = true
-	vp.size = Vector2i(int(ceil(w * s)), int(ceil(h * s)))
-	vp.size_2d_override = Vector2i(int(ceil(w)), int(ceil(h)))
-	vp.size_2d_override_stretch = true
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	box.add_child(vp)
-	add_child(box)
-	move_child(box, 0)
-	box.position = Vector2.ZERO
-	box.size = Vector2(vp.size)
-	box.scale = Vector2(w / float(vp.size.x), h / float(vp.size.y))
-	for c in [mask, rim]:
-		if c == null:
-			continue
-		(c as Control).reparent(vp, false)
-		(c as Control).set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-		(c as Control).position = Vector2.ZERO
-		(c as Control).size = Vector2(w, h)
-	_lab_view = vp
+## One face piece onto lab_rect.gdshader, its size kept current as it resizes.
+func _lab_edge(c: Control, radii: Vector4, at_size := Vector2.ZERO,
+		grad_top = null, grad_bottom = null) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = LAB_RECT_SHADER
+	mat.set_shader_parameter("radii", radii)
+	mat.set_shader_parameter("size", at_size if at_size.x > 0.0 else custom_minimum_size)
+	if grad_top != null:
+		mat.set_shader_parameter("grad", true)
+		mat.set_shader_parameter("grad_top", grad_top)
+		mat.set_shader_parameter("grad_bottom", grad_bottom)
+	c.material = mat
+	c.resized.connect(func() -> void: mat.set_shader_parameter("size", c.size))
 
 
 ## Sharp card text at any size (Nick, 2026-12-06: "switch the font format").
