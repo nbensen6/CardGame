@@ -1292,6 +1292,8 @@ func _retint_seat_panels() -> void:
 			(est as StyleBox).content_margin_left += 1.0
 			(est as StyleBox).content_margin_right -= 1.0
 		_end_btn.add_theme_stylebox_override(state, est)
+	if glass_on() and _glass_piles != null:
+		_style_glass_turn_buttons()
 
 
 ## The beast's bar, Slay the Spire red with the number inside it.
@@ -1335,6 +1337,342 @@ static func beast_bar_styles() -> Dictionary:
 	fill.border_color = UnitBar.EDGE
 	fill.set_border_width_all(2)
 	return {"background": bg, "fill": fill}
+
+
+## ---------------------------------------------------------------------------
+## Ember Glass HUD (Nick, 2026-12-06: "a hud that looks more modern"; he chose
+## mockup A in design/concepts/hud/hud-mockups.html, energy design 1).
+##
+## One panel language for the whole HUD: dark see-through glass, a thin ember
+## edge, rounded corners, a soft shadow. Laid out on its own 16:9 table
+## (_place_glass_hud), not TARGET's 720 square, which this replaces.
+## "target" brings the old TARGET-matched HUD back, untouched.
+const HUD_LOOK := "glass"
+const GLASS_FACE := Color(0.086, 0.055, 0.071, 0.72)
+const GLASS_EDGE := Color(1.0, 0.59, 0.31, 0.30)
+const GLASS_EDGE_HOT := Color(1.0, 0.32, 0.22, 0.75)
+const GLASS_TEXT := Color(0.96, 0.92, 0.88)
+const GLASS_TEXT_DIM := Color(0.96, 0.92, 0.88, 0.62)
+const GLASS_EMBER := Color(1.0, 0.69, 0.44)
+const GLASS_EMBER_DEEP := Color(1.0, 0.42, 0.17)
+const GLASS_RADIUS := 14
+## The basis the glass table is written in; it scales by the smaller of the
+## window's width and height against this.
+const GLASS_BASIS := Vector2(1280, 720)
+## Distances from the screen edges, in the basis.
+const GLASS_EDGE_PAD := 16.0
+const GLASS_BOTTOM_PAD := 28.0
+const GLASS_GAUGE_TOP := 170.0
+
+
+static func glass_on() -> bool:
+	return HUD_LOOK == "glass"
+
+
+## The glass panel. `edge` tints the rim (red while the beast swings).
+static func glass_style(radius: int = GLASS_RADIUS, edge: Color = GLASS_EDGE,
+		pad_x: float = 12.0, pad_y: float = 10.0, face: Color = GLASS_FACE) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = face
+	st.border_color = edge
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(radius)
+	st.anti_aliasing = true
+	st.shadow_color = Color(0, 0, 0, 0.35)
+	st.shadow_size = 10
+	st.shadow_offset = Vector2(0, 4)
+	st.content_margin_left = pad_x
+	st.content_margin_right = pad_x
+	st.content_margin_top = pad_y
+	st.content_margin_bottom = pad_y
+	return st
+
+
+## End Turn: the one solid, glowing button on the glass.
+static func glass_end_styles() -> Dictionary:
+	var mk := func(face: Color, glow: float) -> StyleBoxFlat:
+		var st := glass_style(16, Color(1.0, 0.86, 0.7, 0.45), 18.0, 10.0, face)
+		st.shadow_color = Color(0.94, 0.43, 0.16, glow)
+		st.shadow_size = 14
+		st.shadow_offset = Vector2(0, 4)
+		return st
+	return {
+		"normal": mk.call(Color(0.96, 0.55, 0.25), 0.55),
+		"hover": mk.call(Color(1.0, 0.64, 0.34), 0.7),
+		"pressed": mk.call(Color(0.82, 0.42, 0.17), 0.35),
+		"disabled": glass_style(16, GLASS_EDGE, 18.0, 10.0, Color(0.2, 0.17, 0.17, 0.72)),
+		"focus": StyleBoxEmpty.new(),
+	}
+
+
+## Every other button: glass at rest, a little lit on hover.
+static func glass_button_styles(pad_x: float = 14.0, pad_y: float = 8.0) -> Dictionary:
+	var hover := glass_style(12, Color(1.0, 0.65, 0.4, 0.55), pad_x, pad_y, Color(0.16, 0.09, 0.09, 0.8))
+	return {
+		"normal": glass_style(12, GLASS_EDGE, pad_x, pad_y),
+		"hover": hover,
+		"pressed": glass_style(12, GLASS_EDGE, pad_x, pad_y, Color(0.04, 0.02, 0.03, 0.85)),
+		"hover_pressed": hover,
+		"disabled": glass_style(12, GLASS_EDGE, pad_x, pad_y, Color(0.1, 0.1, 0.1, 0.5)),
+		"focus": StyleBoxEmpty.new(),
+	}
+
+
+static func glass_bar_styles() -> Dictionary:
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(1, 1, 1, 0.08)
+	bg.set_corner_radius_all(6)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.94, 0.36, 0.17)
+	fill.border_color = Color(1.0, 0.69, 0.36, 0.9)
+	fill.border_width_right = 2
+	fill.set_corner_radius_all(6)
+	fill.shadow_color = Color(1.0, 0.4, 0.15, 0.45)
+	fill.shadow_size = 6
+	return {"background": bg, "fill": fill}
+
+
+static func _style_button(b: Button, styles: Dictionary, color: Color, size: int) -> void:
+	for k in styles:
+		b.add_theme_stylebox_override(k, styles[k])
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, color)
+	b.add_theme_constant_override("outline_size", 0)
+	b.add_theme_font_size_override("font_size", size)
+
+
+## A text label for the glass HUD.
+static func glass_label(txt: String, size: int, color: Color, spacing: int = 0) -> Label:
+	var l := Label.new()
+	l.text = txt
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_constant_override("outline_size", 0)
+	if spacing != 0:
+		var f := FontVariation.new()
+		f.base_font = ThemeDB.fallback_font
+		f.spacing_glyph = spacing
+		l.add_theme_font_override("font", f)
+	return l
+
+
+var _glass_energy_num: Label = null
+var _glass_energy_max: Label = null
+var _glass_pips: HBoxContainer = null
+var _glass_piles: VBoxContainer = null
+var _glass_pile_counts: Array = []
+## The most Energy seen this turn, per hunter: the pips' full row.
+var _energy_cap := {}
+var _energy_cap_round := -1
+
+
+func _apply_glass_hud() -> void:
+	var top := _hud.get_node_or_null("TopBar") as PanelContainer
+	if top != null:
+		var flat := top.get_node_or_null("Flat") as CanvasItem
+		if flat != null:
+			flat.visible = false
+		top.add_theme_stylebox_override("panel", glass_style(GLASS_RADIUS, GLASS_EDGE, 16.0, 11.0))
+	var bar_st := glass_bar_styles()
+	for k in bar_st:
+		_hp_bar.add_theme_stylebox_override(k, bar_st[k])
+	_hp_bar.custom_minimum_size = Vector2(300, 16)
+	_title.uppercase = true
+	var name_font := FontVariation.new()
+	name_font.base_font = ThemeDB.fallback_font
+	name_font.spacing_glyph = 2
+	_title.add_theme_font_override("font", name_font)
+	_title.add_theme_font_size_override("font_size", 14)
+	_title.add_theme_color_override("font_color", GLASS_TEXT)
+	_hp.add_theme_font_size_override("font_size", 13)
+	_hp.add_theme_constant_override("outline_size", 4)
+	_hp.add_theme_color_override("font_outline_color", Color(0.12, 0.03, 0.02, 0.9))
+	_hp.offset_left = 0.0
+	_hp.offset_right = 0.0
+	(_hp_bar.get_parent() as BoxContainer).add_theme_constant_override("separation", 16)
+	# Log and Menu: small glass buttons, top right.
+	for b in [_menu_btn, _log_toggle]:
+		(b as Button).flat = false          # a flat Button draws no panel at all
+		_style_button(b as Button, glass_button_styles(14.0, 9.0), GLASS_TEXT, 14)
+		(b as Button).add_theme_font_override("font", ThemeDB.fallback_font)
+	# The energy card: a glass panel, "ENERGY", the number in ember, pips.
+	for c in _energy_orb.get_children():
+		if c != _energy_label and c is CanvasItem:
+			(c as CanvasItem).visible = false
+	_energy_label.visible = false
+	_energy_orb.custom_minimum_size = Vector2(132, 112)
+	_energy_orb.add_theme_stylebox_override("panel", glass_style(GLASS_RADIUS, GLASS_EDGE, 14.0, 11.0))
+	var col := VBoxContainer.new()
+	col.name = "Glass"
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 2)
+	_energy_orb.add_child(col)
+	col.add_child(glass_label("ENERGY", 10, GLASS_TEXT_DIM, 2))
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 2)
+	col.add_child(row)
+	_glass_energy_num = glass_label("3", 46, GLASS_EMBER)
+	_glass_energy_num.add_theme_color_override("font_shadow_color", Color(1.0, 0.47, 0.16, 0.55))
+	_glass_energy_num.add_theme_constant_override("shadow_outline_size", 8)
+	row.add_child(_glass_energy_num)
+	_glass_energy_max = glass_label("/3", 16, GLASS_TEXT_DIM)
+	_glass_energy_max.size_flags_vertical = Control.SIZE_SHRINK_END
+	_glass_energy_max.custom_minimum_size = Vector2(0, 40)
+	row.add_child(_glass_energy_max)
+	_glass_pips = HBoxContainer.new()
+	_glass_pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_glass_pips.add_theme_constant_override("separation", 9)
+	col.add_child(_glass_pips)
+	# The piles: three glass rows beside the card. A tap opens the deck.
+	_glass_piles = VBoxContainer.new()
+	_glass_piles.name = "GlassPiles"
+	_glass_piles.add_theme_constant_override("separation", 6)
+	_hud.add_child(_glass_piles)
+	for k in range(3):
+		var pill := PanelContainer.new()
+		pill.custom_minimum_size = Vector2(124, 0)
+		pill.add_theme_stylebox_override("panel", glass_style(12, GLASS_EDGE, 11.0, 5.0))
+		pill.mouse_filter = Control.MOUSE_FILTER_STOP
+		pill.tooltip_text = "Look through your deck"
+		pill.gui_input.connect(_piles_clicked)
+		var h := HBoxContainer.new()
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pill.add_child(h)
+		var name_l := glass_label(["Draw", "Discard", "Burn"][k], 13, GLASS_TEXT)
+		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(name_l)
+		var n := glass_label("0", 15, GLASS_TEXT)
+		h.add_child(n)
+		_glass_pile_counts.append(n)
+		_glass_piles.add_child(pill)
+	# End Turn and Switch.
+	_end_btn.custom_minimum_size = Vector2(170, 56)
+	_switch_btn.custom_minimum_size = Vector2(170, 40)
+	_style_glass_turn_buttons()
+	var controls := _end_btn.get_parent() as BoxContainer
+	controls.add_theme_constant_override("separation", 10)
+	# Switch over End Turn: the loud button sits lowest, under the thumb.
+	controls.move_child(_switch_btn, 0)
+
+
+func _style_glass_turn_buttons() -> void:
+	_style_button(_end_btn, glass_end_styles(), Color(0.17, 0.06, 0.01), 18)
+	_end_btn.add_theme_color_override("font_disabled_color", Color(0.6, 0.56, 0.54))
+	_end_btn.add_theme_font_override("font", ThemeDB.fallback_font)
+	_style_button(_switch_btn, glass_button_styles(14.0, 8.0), GLASS_TEXT, 13)
+	_switch_btn.add_theme_font_override("font", ThemeDB.fallback_font)
+
+
+## Lay the glass HUD out on its 16:9 table: each piece by the screen edge it
+## belongs to, scaled by the window against GLASS_BASIS.
+func _place_glass_hud() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var k := minf(vp.x / GLASS_BASIS.x, vp.y / GLASS_BASIS.y)
+	var pad := GLASS_EDGE_PAD * k
+	var place := func(c: Control, pos: Vector2) -> void:
+		_pin_top_left(c)
+		c.scale = Vector2.ONE * k
+		c.position = pos.round()
+	var fit := func(c: Control) -> Vector2:
+		c.size = c.get_combined_minimum_size()
+		return c.size * k
+	# The beast's banner, top centre, its next move just right of it.
+	var top := _hud.get_node_or_null("TopBar") as Control
+	if top != null:
+		var sz: Vector2 = fit.call(top)
+		place.call(top, Vector2((vp.x - sz.x) * 0.5, pad))
+		if _intent_tag != null:
+			var isz: Vector2 = fit.call(_intent_tag)
+			place.call(_intent_tag, Vector2(top.position.x + sz.x + 10.0 * k,
+				top.position.y + (sz.y - isz.y) * 0.5))
+	# Menu, and Log beside it, top right.
+	var menu := _hud.get_node_or_null("MenuBtn") as Control
+	if menu != null:
+		var msz: Vector2 = fit.call(menu)
+		place.call(menu, Vector2(vp.x - pad - msz.x, pad))
+		var log_box := _hud.get_node_or_null("LogBox") as Control
+		if log_box != null:
+			_pin_top_left(log_box)
+			log_box.scale = Vector2.ONE * k
+			# The toggle sits at the box's right end (shrink-end), the log opening
+			# under it, so the box ends just left of Menu.
+			log_box.position = Vector2(menu.position.x - 8.0 * k - log_box.size.x * k, pad).round()
+	# Energy card bottom left, the piles beside it.
+	var rail := _hud.get_node_or_null("LeftRail") as Control
+	var bottom := vp.y - GLASS_BOTTOM_PAD * k
+	if rail != null:
+		var rsz: Vector2 = fit.call(rail)
+		var lead_end := (_energy_orb.position.y + _energy_orb.size.y) * k
+		place.call(rail, Vector2(pad, bottom - lead_end))
+		if _glass_piles != null:
+			var psz: Vector2 = fit.call(_glass_piles)
+			place.call(_glass_piles, Vector2(rail.position.x + (_energy_orb.size.x + 12.0) * k,
+				rail.position.y + lead_end - psz.y))
+	# Switch and End Turn bottom right.
+	var controls := _end_btn.get_parent() as Control
+	if controls != null:
+		var csz: Vector2 = fit.call(controls)
+		place.call(controls, Vector2(vp.x - pad - csz.x, bottom - csz.y))
+		controls.z_index = 11
+	# The climb gauge down the right side.
+	if _gauge != null and is_instance_valid(_gauge):
+		var g := _gauge.get_parent() as Control
+		if g != null:
+			var gsz: Vector2 = g.size * k
+			place.call(g, Vector2(vp.x - pad - gsz.x, GLASS_GAUGE_TOP * k))
+
+
+## The glass energy card and piles, from the held hunter's row.
+func _render_glass_energy(p: Dictionary) -> void:
+	var out := int(p.get("energy", 0))
+	var rnd := int(_client.shared.get("round", 0)) if _client != null else 0
+	if rnd != _energy_cap_round:
+		_energy_cap_round = rnd
+		_energy_cap.clear()
+	var slot := _me()
+	var cap := maxi(int(_energy_cap.get(slot, 0)), out)
+	_energy_cap[slot] = cap
+	_glass_energy_num.text = str(out)
+	_glass_energy_num.add_theme_color_override("font_color", GLASS_EMBER if out > 0 else GLASS_TEXT_DIM)
+	_glass_energy_max.text = "/%d" % cap
+	while _glass_pips.get_child_count() < cap:
+		# A holder in the row, the diamond inside it: a Container lays out
+		# (and un-rotates) its own children, not theirs.
+		var holder := Control.new()
+		holder.custom_minimum_size = Vector2(14, 16)
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pip := Panel.new()
+		pip.name = "Pip"
+		pip.size = Vector2(11, 11)
+		pip.position = Vector2(1.5, 2.5)
+		pip.pivot_offset = Vector2(5.5, 5.5)
+		pip.rotation = PI * 0.25
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(pip)
+		_glass_pips.add_child(holder)
+	for i in _glass_pips.get_child_count():
+		var holder := _glass_pips.get_child(i) as Control
+		holder.visible = i < cap
+		var pip := holder.get_node("Pip") as Panel
+		var st := StyleBoxFlat.new()
+		st.set_corner_radius_all(3)
+		st.set_border_width_all(1)
+		if i < out:
+			st.bg_color = GLASS_EMBER_DEEP
+			st.border_color = Color(1.0, 0.82, 0.6)
+			st.shadow_color = Color(1.0, 0.43, 0.16, 0.85)
+			st.shadow_size = 6
+		else:
+			st.bg_color = Color(0, 0, 0, 0)
+			st.border_color = Color(1.0, 0.59, 0.31, 0.55)
+		pip.add_theme_stylebox_override("panel", st)
+	var priv := _my_private()
+	_piles.visible = false
+	_glass_piles.visible = priv.has("draw")
+	for k in range(3):
+		(_glass_pile_counts[k] as Label).text = str(int(priv.get(["draw", "discard", "exhaust"][k], 0)))
 
 
 func _apply_sts_hud() -> void:
@@ -1470,6 +1808,8 @@ func _apply_sts_hud() -> void:
 	controls.offset_top = -112.0
 	# TARGET's gap between the two pills (11 px in the 720 square, scaled 0.75).
 	controls.add_theme_constant_override("separation", 17)
+	if glass_on():
+		_apply_glass_hud()
 
 
 var _client: GameClient
@@ -3089,6 +3429,9 @@ func _set_intent(boss: Dictionary, s: Dictionary) -> void:
 		_intent_glow = add_flat_panel(_intent_tag, flat_panel_style(INTENT_FACE, INTENT_EDGE_HOSTILE, 5, 1), 0.0)
 	_intent_glow.add_theme_stylebox_override("panel", flat_panel_style(INTENT_FACE,
 		INTENT_EDGE_HOSTILE if hostile else INTENT_EDGE_CALM, 5, 1))
+	if glass_on():
+		_intent_glow.visible = false
+		_intent_tag.add_theme_stylebox_override("panel", glass_style(12, GLASS_EDGE_HOT if hostile else GLASS_EDGE, 12.0, 7.0))
 	_intent_tag.reset_size()             # shrink to the words, not the old banner
 
 
@@ -3349,6 +3692,9 @@ static func hud_fit(box: Rect2, size: Vector2, sq: Rect2, vp_w: float = 0.0) -> 
 
 func _place_square_hud() -> void:
 	if _hud == null or not is_inside_tree():
+		return
+	if glass_on():
+		_place_glass_hud()
 		return
 	var vp := get_viewport().get_visible_rect().size
 	var sq := hud_square(vp)
@@ -10168,6 +10514,8 @@ const PICTURE_SIDE_RIM_ALPHA := 0.8
 
 
 func _add_picture_rim() -> void:
+	if glass_on():
+		return
 	var layer := CanvasLayer.new()
 	layer.name = "PictureRim"
 	layer.layer = 5
@@ -12060,6 +12408,9 @@ func _slot_color(slot: int) -> Color:
 ## some clutter"). The party panel now owns hunter state, and the only thing lifted
 ## out is the number you consult before every single card.
 func _render_energy(p: Dictionary) -> void:
+	if glass_on() and _glass_energy_num != null:
+		_render_glass_energy(p)
+		return
 	var out := int(p.get("energy", 0))
 	var style := hud_style(Color(1.0, 0.8, 0.36) if out > 0 else Color(0.34, 0.32, 0.30), 3, 14)
 	# Lit from inside while there is Energy to spend, like Slay the Spire's orb.
