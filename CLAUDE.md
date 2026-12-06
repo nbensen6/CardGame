@@ -199,3 +199,24 @@ prove a model meets its contract and cannot tell you it reads as a lamp.
   identity this project can buy: a biome's key colour, ambient, fog and sky cost
   no rebuild and change every screenshot. Reach for it before reaching for
   geometry.
+
+## 13. Several agents share this folder
+
+More than one Claude session often works in this checkout at once, on the same
+branch, with one git index. Sessions have committed each other's half-finished
+work (Nick, 2026-12-06: "the subagents are picking up code and committing from
+each other"). So, every session, every commit:
+
+- **Stage by path, only files you changed.** Never `git add -A`, `git add .`,
+  `git commit -a`, or `git add` on a directory.
+- **Check before committing:** `git diff --cached --stat` must list only your
+  files. If something else is staged, it is another session's: leave it staged
+  and commit with `git commit -- <your paths>`, which ignores the rest of the index.
+- **Never leave files staged** without committing them in the same step.
+- **A shared file holding someone else's edits** (`git diff <file>` shows hunks
+  you didn't write; common in `combat_3d.gd` and `run_tests.gd`): commit only
+  your part. Build the file from `git show HEAD:<file>` plus your edits, write
+  it with `git hash-object -w`, stage it with `git update-index --cacheinfo`,
+  and leave the other hunks on disk for their owner.
+- **Stay in your lane.** A session started with a list of files it owns edits
+  only those. If you need a change elsewhere, ask the session that owns it, or Nick.
