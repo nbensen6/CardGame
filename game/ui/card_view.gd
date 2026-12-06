@@ -515,6 +515,7 @@ func _build_face(data: Dictionary) -> void:
 		# read paler and grainier than TARGET's own art (2026-10-09).
 		art.texture = _sharp_mip(load(own))
 		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		art.set_meta("painting", id)   # _aim_art may re-cut it to its focus
 	elif ICONS.has(String(data.get("icon", ""))):
 		# No painting yet: the shared icon, small and centred, so the card is
 		# still legible while 187 of these are waiting to be drawn.
@@ -1384,6 +1385,58 @@ static func frame_mock_spec(style: String, data: Dictionary) -> Dictionary:
 	return spec
 
 
+## Each painting's subject height, from assets/cardart/focus.json (0 top, 1
+## bottom; 0.5 when not listed). Loaded once.
+const ART_FOCUS_FILE := "res://assets/cardart/focus.json"
+static var _art_focus: Dictionary = {}
+static func art_focus(id: String) -> float:
+	if _art_focus.is_empty():
+		_art_focus = {"_": true}
+		var txt := FileAccess.get_file_as_string(ART_FOCUS_FILE)
+		var parsed: Variant = JSON.parse_string(txt) if txt != "" else null
+		if parsed is Dictionary:
+			for k in parsed:
+				if parsed[k] is float or parsed[k] is int:
+					_art_focus[k] = float(parsed[k])
+	return float(_art_focus.get(id, 0.5))
+
+
+## The band of a painting (w x h px) a window of aspect `win_aspect` shows,
+## centred on the subject at `focus` and kept inside the painting. Wider
+## windows show a band of the full width; a window narrower than the painting
+## shows its full height, centred.
+static func art_band(w: float, h: float, win_aspect: float, focus: float) -> Rect2:
+	if win_aspect <= 0.0:
+		return Rect2(0, 0, w, h)
+	var bh := w / win_aspect
+	if bh >= h:
+		var bw := h * win_aspect
+		return Rect2((w - bw) * 0.5, 0, bw, h)
+	return Rect2(0, clampf(focus * h - bh * 0.5, 0.0, h - bh), w, bh)
+
+
+## The painting in a window, cut to its focus (Nick, 2026-12-06: "grappling
+## arm the goblin gets cut off by the top of the card so pull the image down a
+## bit"). The window is wider than the painting, so only a band of it shows;
+## by default the middle one. An AtlasTexture of the mipmapped painting, so it
+## keeps its smooth mip chain.
+func _aim_art(art: TextureRect, win: Vector2) -> void:
+	if art == null or not art.has_meta("painting") or win.y <= 0.0:
+		return
+	var src := art.texture
+	if src is AtlasTexture:
+		src = (src as AtlasTexture).atlas
+	if src == null:
+		return
+	var sz := src.get_size()
+	var at := AtlasTexture.new()
+	at.atlas = src
+	at.region = art_band(sz.x, sz.y, win.x / win.y, art_focus(String(art.get_meta("painting"))))
+	at.filter_clip = true
+	art.texture = at
+	art.stretch_mode = TextureRect.STRETCH_SCALE
+
+
 ## Painted frames, one per hunter (Nick, 2026-12-06: "use meshy, go for it...
 ## one for frog and one for goblin with the colors matching to the current").
 ## Made by design/concepts/cards/frame/frame.sh, the art window cut clear by
@@ -1608,6 +1661,7 @@ func _build_mock_frame(spec: Dictionary) -> void:
 		_art_full.offset_top = ar.position.y
 		_art_full.offset_right = ar.end.x - w
 		_art_full.offset_bottom = ar.end.y - h
+		_aim_art(_art_full, ar.size)
 
 	# The text box goes UNDER the plate's hole edge but is its own panel.
 	var tr: Rect2 = at["text"]

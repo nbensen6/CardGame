@@ -1,0 +1,22 @@
+{
+	"_about": "Where each painting's subject sits, as a fraction of its height (0 top, 1 bottom). The card's art window is wider than the painting, so it shows a band of it; that band is centred here instead of on the middle (Nick, 2026-12-06: 'make sure that the focus of each card is in the middle of the border'). Cards not listed use 0.5. Read by ui/card_view.gd and tools/cardlab/build.js.",
+	"bounce": 0.42,
+	"build_grapple": 0.53,
+	"catapult": 0.45,
+	"chain_lift": 0.42,
+	"finale": 0.36,
+	"flurry_hop": 0.4,
+	"grand_leap": 0.36,
+	"grappling_arm": 0.4,
+	"hopscotch": 0.42,
+	"leap": 0.38,
+	"lily_pad": 0.56,
+	"oil_can": 0.46,
+	"pounce": 0.4,
+	"ripple_leap": 0.36,
+	"rocket_boots": 0.45,
+	"scrap_drive": 0.44,
+	"snap_volley": 0.53,
+	"springboard": 0.45,
+	"tongue_grab": 0.38
+}
