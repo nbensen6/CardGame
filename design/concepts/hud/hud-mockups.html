@@ -9,8 +9,15 @@
    The hand of cards is the game's own, cropped from with_hud_now.png, so only
    the HUD around it changes. Nick, 2026-12-06: "a hud that looks more modern". */
 :root { --stage-w: 1280px; --stage-h: 720px; }
+@font-face { font-family: "Barlow"; src: url(../../../game/assets/fonts/barlow/Barlow-Regular.ttf); font-weight: 400; }
+@font-face { font-family: "Barlow"; src: url(../../../game/assets/fonts/barlow/Barlow-Medium.ttf); font-weight: 500; }
+@font-face { font-family: "Barlow"; src: url(../../../game/assets/fonts/barlow/Barlow-SemiBold.ttf); font-weight: 600; }
+@font-face { font-family: "Barlow"; src: url(../../../game/assets/fonts/barlow/Barlow-Bold.ttf); font-weight: 700; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url(../../../game/assets/fonts/barlow/BarlowSemiCondensed-Medium.ttf); font-weight: 500; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url(../../../game/assets/fonts/barlow/BarlowSemiCondensed-SemiBold.ttf); font-weight: 600; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url(../../../game/assets/fonts/barlow/BarlowSemiCondensed-Bold.ttf); font-weight: 700; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { background: #111014; color: #eee; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+body { background: #111014; color: #eee; font-family: "Barlow", system-ui, sans-serif; }
 header { display: flex; gap: 8px; align-items: center; padding: 14px 20px; flex-wrap: wrap; }
 header h1 { font-size: 15px; font-weight: 600; margin-right: 16px; opacity: .85; }
 header button { font: inherit; font-size: 14px; color: #ddd; background: #22202a; border: 1px solid #3a3644; border-radius: 999px; padding: 8px 16px; cursor: pointer; }
@@ -30,7 +37,14 @@ header .note { font-size: 13px; opacity: .6; margin-left: auto; }
 
 /* ---------- shared bits ---------- */
 .row { display: flex; align-items: center; }
-.num { font-family: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.num { font-family: "Barlow Semi Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+.ico { width: 16px; height: 16px; display: inline-block; vertical-align: -3px; }
+.face { width: 100%; height: 100%; object-fit: cover; object-position: 50% 38%; transform: scale(1.8); }
+body.bare { background: transparent; }
+body.bare header, body.bare .desc, body.bare .ebar { display: none !important; }
+body.bare .wrap { padding: 0; }
+body.bare .fit { max-width: none; width: 1280px; height: 720px; }
+body.bare .stage { transform: none !important; border-radius: 0; }
 .ico { width: 18px; height: 18px; display: inline-block; vertical-align: middle; }
 
 /* ================= A. EMBER GLASS ================= */
@@ -219,6 +233,14 @@ header .note { font-size: 13px; opacity: .6; margin-left: auto; }
   display: flex; justify-content: space-between; font-size: 12px; }
 .A .e4 .mini-piles b { font-size: 14px; }
 
+.A .ico.big { width: 20px; height: 20px; vertical-align: -2px; }
+.A .ico.btn { width: 22px; height: 22px; }
+.A .ico.sm { width: 13px; height: 13px; vertical-align: -2px; }
+.A .chip .ico { width: 12px; height: 12px; vertical-align: -2px; }
+.A .av { overflow: hidden; padding: 0; }
+.A .climb .dot { overflow: hidden; padding: 0; }
+.A .swface { width: 22px; height: 22px; border-radius: 6px; overflow: hidden; display: inline-block; }
+
 /* ---------- live bits ---------- */
 @keyframes pulse { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
 .endturn { animation: pulse 2.4s ease-in-out infinite; }
@@ -250,24 +272,24 @@ header .note { font-size: 13px; opacity: .6; margin-left: auto; }
         <div class="glass boss">
           <div class="row"><span class="name">The Cinder Jackal</span><span class="hp num">70 / 70</span></div>
           <div class="bar"><i></i><span class="notch" style="left:25%"></span><span class="notch" style="left:50%"></span><span class="notch" style="left:75%"></span></div>
-          <div class="chips"><span class="chip">🔥 Burning aura</span><span class="chip">⛰ Climb to the sigil</span></div>
-          <div class="glass intent"><span class="v num">⚔ 7</span><span class="l">NEXT</span></div>
+          <div class="chips"><span class="chip"><img class="ico" src="../../../game/assets/ui/hud/aura.svg" alt=""> Enrages below 28 HP</span><span class="chip"><img class="ico" src="../../../game/assets/ui/hud/mountain.svg" alt=""> Climb to the sigil</span></div>
+          <div class="glass intent"><span class="v num"><img class="ico big" src="../../../game/assets/ui/hud/sword.svg" alt=""> 7</span><span class="l">NEXT</span></div>
         </div>
         <div class="glass party">
-          <div class="p"><div class="glass av">🐸</div><div class="meta"><div class="who"><span>Frog · you</span><span class="num">42/42</span></div><div class="mini"><i style="width:100%"></i></div></div></div>
-          <div class="p ally"><div class="glass av">👺</div><div class="meta"><div class="who"><span>Goblin · 2 energy</span><span class="num">38/40</span></div><div class="mini"><i style="width:95%"></i></div></div></div>
+          <div class="p"><div class="glass av"><img class="face" src="../../../game/assets/portraits/frog.png" alt=""></div><div class="meta"><div class="who"><span>Frog · you</span><span class="num">42/42</span></div><div class="mini"><i style="width:100%"></i></div></div></div>
+          <div class="p ally"><div class="glass av"><img class="face" src="../../../game/assets/portraits/goblin_mech.png" alt=""></div><div class="meta"><div class="who"><span>Goblin · 3 energy</span><span class="num">42/42</span></div><div class="mini"><i style="width:100%"></i></div></div></div>
         </div>
-        <div class="topr"><div class="glass iconbtn" title="Log">📜</div><div class="glass iconbtn" title="Menu">☰</div></div>
-        <div class="glass climb"><span class="lbl">SIGIL</span><div class="track"><div class="fill"></div><span class="glass dot" style="bottom:18%">🐸</span><span class="glass dot" style="bottom:12%;left:120%">👺</span></div><span class="lbl num">5 UP</span></div>
-        <div class="frog-tag"><span class="glass hpTag num">❤ 42</span></div>
+        <div class="topr"><div class="glass iconbtn" title="Log"><img class="ico btn" src="../../../game/assets/ui/hud/log.svg" alt=""></div><div class="glass iconbtn" title="Menu"><img class="ico btn" src="../../../game/assets/ui/hud/menu.svg" alt=""></div></div>
+        <div class="glass climb"><span class="lbl">SIGIL</span><div class="track"><div class="fill"></div><span class="glass dot" style="bottom:18%"><img class="face" src="../../../game/assets/portraits/frog.png" alt=""></span><span class="glass dot" style="bottom:12%;left:120%"><img class="face" src="../../../game/assets/portraits/goblin_mech.png" alt=""></span></div><span class="lbl num">5 UP</span></div>
+        <div class="frog-tag"><span class="glass hpTag num"><img class="ico sm" src="../../../game/assets/ui/hud/heart.svg" alt=""> 42</span></div>
         <div class="energy ev" data-e="0"><div><div class="v num">3</div><div class="of num">of 3</div></div></div>
         <div class="glass ev e1" data-e="1"><span class="elab">ENERGY</span><div class="v num ember">3<small>/3</small></div><div class="pips"><i class="full"></i><i class="full"></i><i class="full"></i></div></div>
         <div class="glass ev e2" data-e="2"><div class="ring"></div><div><div class="v num ember">3</div><div class="elab">ENERGY</div></div></div>
         <div class="glass ev e3" data-e="3"><div class="top"><span class="elab">ENERGY</span><b class="num ember">3/3</b></div><div class="shards"><i></i><i></i><i></i></div></div>
         <div class="glass ev e4" data-e="4"><div class="top"><span class="elab">ENERGY</span><b class="num ember">3</b><small class="num">/ 3</small></div><div class="cells"><i></i><i></i><i></i></div>
           <div class="mini-piles"><div>🂠 Draw <b class="num">5</b></div><div>♻ Discard <b class="num">0</b></div><div>🔥 Burn <b class="num">0</b></div></div></div>
-        <div class="piles"><div class="glass pile">🂠 Draw<b class="num">5</b></div><div class="glass pile">♻ Discard<b class="num">0</b></div><div class="glass pile">🔥 Burn<b class="num">0</b></div></div>
-        <div class="glass switch">👺 Switch to Goblin</div>
+        <div class="piles"><div class="glass pile"><img class="ico" src="../../../game/assets/ui/hud/draw.svg" alt=""> Draw<b class="num">5</b></div><div class="glass pile"><img class="ico" src="../../../game/assets/ui/hud/discard.svg" alt=""> Discard<b class="num">0</b></div><div class="glass pile"><img class="ico" src="../../../game/assets/ui/hud/burn.svg" alt=""> Burn<b class="num">0</b></div></div>
+        <div class="glass switch"><span class="swface"><img class="face" src="../../../game/assets/portraits/goblin_mech.png" alt=""></span> Switch to Goblin</div>
         <button class="endturn">End Turn</button>
       </div>
 
@@ -343,6 +365,16 @@ energy('1');
 document.querySelectorAll('header button').forEach(b => b.onclick = () => show(b.dataset.s));
 addEventListener('keydown', e => { const k = {1:'A',2:'B',3:'C',4:'now'}[e.key]; if (k) show(k); });
 show('A');
+{
+  const q = new URLSearchParams(location.search);
+  if (q.has('bare')) {
+    document.body.classList.add('bare');
+    show(q.get('bare') || 'A');
+    if (q.has('e')) energy(q.get('e'));
+    // still: no pulse, for a fair pixel compare
+    document.querySelectorAll('.endturn').forEach(b => b.style.animation = 'none');
+  }
+}
 </script>
 </body>
 </html>
