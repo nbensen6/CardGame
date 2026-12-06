@@ -1927,6 +1927,18 @@ func _capture() -> void:
 		_strip = Image.create(half.x * 2, half.y, false, start_img.get_format())
 		_strip.blit_rect(start_img, Rect2i(Vector2i.ZERO, half), Vector2i.ZERO)
 		_strip.blit_rect(end_img, Rect2i(Vector2i.ZERO, half), Vector2i(half.x, 0))
+	if OS.get_cmdline_user_args().has("camprobe"):  # where the camera, the anchor and each hunter are
+		var fv: Node = current_scene
+		var cm: Camera3D = root.get_viewport().get_camera_3d()
+		print("CAMPROBE cam=%s anchor=%s shot=%s" % [cm.global_position, fv.get("_shot_anchor"), not (fv.call("_shot") as Dictionary).is_empty()])
+		var cps: Dictionary = fv.get("_climb_points")
+		var fh: Dictionary = (fv.get("_hunters") as Array)[0]
+		var ft := int(fh.get("foot", 0))
+		var pv: Vector3 = fv.get("_pivot")
+		print("CAMPROBE dist=%.1f foot=%d anchor=%s hull=%.1f pivot=%s top=%s" % [fv.get("_dist"), ft, fv.call("foothold_anchor", cps, ft), fv.call("_front_of_beast", pv.x, pv.y), pv, cps.keys().max() if not cps.is_empty() else -1])
+		for hh in (fv.get("_hunters") as Array):
+			var hb := (hh as Dictionary)["body"] as Node3D
+			print("CAMPROBE home=%s holder=%s body=%s dist=%.1f" % [(hh as Dictionary)["home"], ((hh as Dictionary)["node"] as Node3D).global_position, hb.global_position, cm.global_position.distance_to(hb.global_position)])
 	_hand_geometry(current_scene)
 	if _play:
 		print("PLAY READY: scenario is live. Close the window when done.")

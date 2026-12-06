@@ -3172,7 +3172,7 @@ func _focus_camera(window := FOCUS_WINDOW, lift := 0.0) -> void:
 	# it once read the jackal's ear as "the front of the body" (see its own
 	# doc comment).
 	var cf := climb_focus_for(_climb_points, foot, _front_of_beast(_pivot.x, _pivot.y),
-			_pivot.z, _climb_t)
+			_pivot.z, _climb_t, _drawn_back_z())
 	_dist = minf(cf.x, _cam_reach())
 	# And the rest shot's pitch -- one look at rest and climbing (2026-09-28).
 	_pitch = cf.y
@@ -6938,10 +6938,17 @@ static func climb_dist_for(beast_front_z: float, pivot_z: float) -> float:
 ## ends up ABOVE the hold looking down, not level with it -- level is what
 ## put the lens looking straight past the sigil into open sky (Nick,
 ## 2026-09-25, on the 16:11 after frame: "the jackal is not in frame at all").
+##
+## shift_z is how far the beast was moved after the anchors and the hull
+## were measured (_drawn_back_z: it stands out in the lava). Without it the
+## front read 2.6 while the beast stood near -60, the Frog on its pillar at
+## -31 looked 34 units inside the beast, and the lens backed off to 45 units
+## at the sigil, a speck of a Frog (Nick, 2026-12-06: "a bug causing the
+## camera to zoom out really far").
 static func climb_focus_for(anchors: Dictionary, foot: int, hull_front: float,
-		pivot_z: float, climb_t: float) -> Vector2:
+		pivot_z: float, climb_t: float, shift_z := 0.0) -> Vector2:
 	var trust_anchor := not anchors.is_empty() and not stand_needs_hull_clearance(anchors, foot)
-	var front_z := foothold_anchor(anchors, foot).z if trust_anchor else hull_front
+	var front_z := (foothold_anchor(anchors, foot).z if trust_anchor else hull_front) + shift_z
 	var pad := EXACT_RUNG_CLEARANCE_PAD if trust_anchor else 0.0
 	var dist := climb_dist_for(front_z, pivot_z) + pad
 	var top_rung: int = int(anchors.keys().max()) if not anchors.is_empty() else -1

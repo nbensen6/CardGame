@@ -30365,6 +30365,11 @@ func _test_climb_focus_for_pads_the_trusted_anchor_so_the_lens_clears_the_surfac
 ## this change.
 func _test_climb_focus_for_falls_back_to_the_hull_between_rungs() -> void:
 	var anchors := {0: Vector3(0.0, 0.0, 6.0), 4: Vector3(2.0, 15.0, 0.53)}
+	# The beast moved back into the lava after the route was measured: a hunter
+	# on a pillar well in front of it needs no clearance (2026-12-06, 45 units).
+	var moved := Combat3D.climb_focus_for(anchors, 2, 8.0, -31.0, 0.0, -60.0)
+	_expect(is_equal_approx(moved.x, Combat3D.CLIMB_HUNTER_DIST),
+		"climb camera: a beast moved back by shift_z adds no clearance for a hunter in front of it")
 	var out := Combat3D.climb_focus_for(anchors, 2, 8.0, 1.0, 0.0)
 	_expect(is_equal_approx(out.x, Combat3D.climb_dist_for(8.0, 1.0)),
 		"a foothold between two rungs has no anchor of its own to trust and must keep reading the hull [got=%.2f]" % out.x)
