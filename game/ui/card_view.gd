@@ -1830,6 +1830,7 @@ func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 
 		_lab_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_lab_rim)
 		_lab_rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_crispen(mask)
 	_lab_ring = Panel.new()
 	_lab_ring.name = "LabHoverRing"
 	var rs := StyleBoxFlat.new()
@@ -1847,6 +1848,53 @@ func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 
 	_lab_ring.offset_top = -LAB_HOVER_RING
 	_lab_ring.offset_right = LAB_HOVER_RING
 	_lab_ring.offset_bottom = LAB_HOVER_RING
+
+
+## Sharp card text at any size (Nick, 2026-12-06: "switch the font format").
+## A card is laid out about 160 px wide and then scaled: up to fill a big
+## screen, up again when it is lifted or inspected, tilted in the fan. A normal
+## font is drawn as bitmaps at the size it was asked for, so all that scaling
+## stretched small bitmaps and the text went soft. MSDF draws every glyph from
+## a distance field instead, which stays crisp at any scale or angle. One
+## converted copy per font, shared by every card.
+const CRISP_PIXEL_RANGE := 16   # room for the cost's 4 px outline (needs 2x)
+static var _crisp_fonts := {}
+static func crisp_font(f: Font) -> Font:
+	if f == null:
+		return f
+	var key := f.get_instance_id()
+	if _crisp_fonts.has(key):
+		return _crisp_fonts[key]
+	var out: Font = f
+	if f is FontFile:
+		if (f as FontFile).multichannel_signed_distance_field:
+			out = f
+		else:
+			var c := (f as FontFile).duplicate() as FontFile
+			c.multichannel_signed_distance_field = true
+			c.msdf_pixel_range = CRISP_PIXEL_RANGE
+			c.msdf_size = 48
+			out = c
+	elif f is FontVariation:
+		var v := (f as FontVariation).duplicate() as FontVariation
+		v.base_font = crisp_font((f as FontVariation).base_font)
+		out = v
+	_crisp_fonts[key] = out
+	if out != f:
+		_crisp_fonts[out.get_instance_id()] = out
+	return out
+
+
+## Every label on the face onto its MSDF font.
+static func _crispen(root: Node) -> void:
+	for n in root.find_children("*", "Control", true, false):
+		if n is Label:
+			var l := n as Label
+			l.add_theme_font_override("font", crisp_font(l.get_theme_font("font")))
+		elif n is RichTextLabel:
+			var r := n as RichTextLabel
+			for slot in ["normal_font", "bold_font", "italics_font", "bold_italics_font"]:
+				r.add_theme_font_override(slot, crisp_font(r.get_theme_font(slot)))
 
 
 # --- The 3D window, for rares (backlog #84) --------------------------------
