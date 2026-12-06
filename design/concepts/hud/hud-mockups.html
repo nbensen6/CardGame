@@ -171,6 +171,54 @@ header .note { font-size: 13px; opacity: .6; margin-left: auto; }
 .C .climb .lbl { font-size: 10px; color: var(--gold); font-weight: 700; letter-spacing: .08em; }
 .C .hpTag { padding: 3px 12px; font-size: 12px; font-weight: 700; color: #fff1dc; }
 
+/* ---------- A: energy alternatives (Nick, 2026-12-06: likes A, not the orb) ---------- */
+.ebar { display: none; max-width: 1280px; margin: 0 auto 10px; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.ebar.on { display: flex; }
+.ebar span { opacity: .7; margin-right: 4px; }
+.ebar button { font: inherit; font-size: 13px; color: #ddd; background: #22202a; border: 1px solid #3a3644; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.ebar button.on { background: #3a2418; border-color: #f08a3c; color: #ffd2b0; }
+.A .ev { display: none; }
+.A[data-e="0"] .ev[data-e="0"], .A[data-e="1"] .ev[data-e="1"], .A[data-e="2"] .ev[data-e="2"],
+.A[data-e="3"] .ev[data-e="3"], .A[data-e="4"] .ev[data-e="4"] { display: grid; }
+.A[data-e="4"] .piles { display: none; }
+.A .elab { font-size: 10px; letter-spacing: .16em; opacity: .75; }
+.A .ember { color: #ffb070; text-shadow: 0 0 14px rgba(255,120,40,.7); }
+/* 1. Glass card with pips */
+.A .e1 { position: absolute; left: 16px; bottom: 30px; width: 132px; height: 112px; padding: 12px 14px; align-content: space-between; }
+.A .e1 .v { font-size: 50px; font-weight: 600; line-height: .9; }
+.A .e1 .v small { font-size: 16px; opacity: .5; font-weight: 400; margin-left: 2px; }
+.A .e1 .pips { display: flex; gap: 8px; }
+.A .e1 .pips i { width: 13px; height: 13px; transform: rotate(45deg); border-radius: 3px; border: 1px solid rgba(255,150,80,.6); }
+.A .e1 .pips i.full { background: linear-gradient(135deg, #ffd08a, #ff6a2b); box-shadow: 0 0 10px rgba(255,110,40,.9); border-color: #ffc08a; }
+/* 2. Glass ring, three lit segments */
+.A .e2 { position: absolute; left: 30px; bottom: 30px; width: 112px; height: 112px; border-radius: 50%; place-items: center; }
+.A .e2 .ring { position: absolute; inset: 7px; border-radius: 50%;
+  background: conic-gradient(from -60deg, #ff7a35 0 116deg, transparent 116deg 120deg, #ff8f45 120deg 236deg, transparent 236deg 240deg, #ffa458 240deg 356deg, transparent 356deg);
+  -webkit-mask: radial-gradient(circle, transparent 41px, #000 42px); mask: radial-gradient(circle, transparent 41px, #000 42px);
+  filter: drop-shadow(0 0 8px rgba(255,110,40,.8)); }
+.A .e2 .v { font-size: 42px; font-weight: 600; line-height: 1; text-align: center; }
+.A .e2 .elab { text-align: center; margin-top: 2px; }
+/* 3. Three ember crystals */
+.A .e3 { position: absolute; left: 16px; bottom: 30px; width: 136px; height: 116px; padding: 10px 12px; grid-template-rows: auto 1fr; }
+.A .e3 .top { display: flex; justify-content: space-between; align-items: baseline; }
+.A .e3 .top b { font-size: 20px; }
+.A .e3 .shards { display: flex; gap: 10px; align-items: flex-end; justify-content: center; padding-top: 6px; }
+.A .e3 .shards i { width: 26px; height: 58px; clip-path: polygon(50% 0, 100% 30%, 82% 100%, 18% 100%, 0 30%);
+  background: linear-gradient(180deg, #fff0c0, #ffb04a 35%, #e2541c 75%, #7a1e0a); filter: drop-shadow(0 0 8px rgba(255,120,40,.9)); }
+.A .e3 .shards i:nth-child(2) { height: 66px; }
+.A .e3 .shards i.spent { background: rgba(255,255,255,.12); filter: none; }
+/* 4. One dock: energy bar on top, piles under it */
+.A .e4 { position: absolute; left: 16px; bottom: 30px; width: 290px; padding: 12px 14px; gap: 10px; }
+.A .e4 .top { display: flex; align-items: baseline; gap: 10px; }
+.A .e4 .top b { font-size: 34px; font-weight: 600; line-height: 1; }
+.A .e4 .top small { opacity: .5; font-size: 15px; }
+.A .e4 .cells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.A .e4 .cells i { height: 12px; border-radius: 4px; background: linear-gradient(90deg, #ff6a2b, #ffb15c); box-shadow: 0 0 10px rgba(255,110,40,.7); }
+.A .e4 .mini-piles { display: flex; gap: 6px; }
+.A .e4 .mini-piles div { flex: 1; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,150,80,.18);
+  display: flex; justify-content: space-between; font-size: 12px; }
+.A .e4 .mini-piles b { font-size: 14px; }
+
 /* ---------- live bits ---------- */
 @keyframes pulse { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
 .endturn { animation: pulse 2.4s ease-in-out infinite; }
@@ -187,11 +235,18 @@ header .note { font-size: 13px; opacity: .6; margin-left: auto; }
 </header>
 <div class="wrap">
   <p class="desc" id="desc"></p>
+  <div class="ebar" id="ebar"><span>Energy in A:</span>
+    <button data-e="1">1 · Glass card + pips</button>
+    <button data-e="2">2 · Glass ring</button>
+    <button data-e="3">3 · Ember crystals</button>
+    <button data-e="4">4 · One dock with the piles</button>
+    <button data-e="0">Orb (first version)</button>
+  </div>
   <div class="fit" id="fit">
     <div class="stage" id="stage">
 
       <!-- ============ A ============ -->
-      <div class="hud A on" data-s="A">
+      <div class="hud A on" data-s="A" data-e="1">
         <div class="glass boss">
           <div class="row"><span class="name">The Cinder Jackal</span><span class="hp num">70 / 70</span></div>
           <div class="bar"><i></i><span class="notch" style="left:25%"></span><span class="notch" style="left:50%"></span><span class="notch" style="left:75%"></span></div>
@@ -205,7 +260,12 @@ header .note { font-size: 13px; opacity: .6; margin-left: auto; }
         <div class="topr"><div class="glass iconbtn" title="Log">📜</div><div class="glass iconbtn" title="Menu">☰</div></div>
         <div class="glass climb"><span class="lbl">SIGIL</span><div class="track"><div class="fill"></div><span class="glass dot" style="bottom:18%">🐸</span><span class="glass dot" style="bottom:12%;left:120%">👺</span></div><span class="lbl num">5 UP</span></div>
         <div class="frog-tag"><span class="glass hpTag num">❤ 42</span></div>
-        <div class="energy"><div><div class="v num">3</div><div class="of num">of 3</div></div></div>
+        <div class="energy ev" data-e="0"><div><div class="v num">3</div><div class="of num">of 3</div></div></div>
+        <div class="glass ev e1" data-e="1"><span class="elab">ENERGY</span><div class="v num ember">3<small>/3</small></div><div class="pips"><i class="full"></i><i class="full"></i><i class="full"></i></div></div>
+        <div class="glass ev e2" data-e="2"><div class="ring"></div><div><div class="v num ember">3</div><div class="elab">ENERGY</div></div></div>
+        <div class="glass ev e3" data-e="3"><div class="top"><span class="elab">ENERGY</span><b class="num ember">3/3</b></div><div class="shards"><i></i><i></i><i></i></div></div>
+        <div class="glass ev e4" data-e="4"><div class="top"><span class="elab">ENERGY</span><b class="num ember">3</b><small class="num">/ 3</small></div><div class="cells"><i></i><i></i><i></i></div>
+          <div class="mini-piles"><div>🂠 Draw <b class="num">5</b></div><div>♻ Discard <b class="num">0</b></div><div>🔥 Burn <b class="num">0</b></div></div></div>
         <div class="piles"><div class="glass pile">🂠 Draw<b class="num">5</b></div><div class="glass pile">♻ Discard<b class="num">0</b></div><div class="glass pile">🔥 Burn<b class="num">0</b></div></div>
         <div class="glass switch">👺 Switch to Goblin</div>
         <button class="endturn">End Turn</button>
@@ -272,7 +332,14 @@ function show(s) {
   document.querySelectorAll('header button').forEach(b => b.classList.toggle('on', b.dataset.s === s));
   hand.style.display = s === 'now' ? 'none' : '';
   document.getElementById('desc').innerHTML = DESC[s];
+  document.getElementById('ebar').classList.toggle('on', s === 'A');
 }
+function energy(e) {
+  document.querySelector('.hud.A').dataset.e = e;
+  document.querySelectorAll('#ebar button').forEach(b => b.classList.toggle('on', b.dataset.e === e));
+}
+document.querySelectorAll('#ebar button').forEach(b => b.onclick = () => energy(b.dataset.e));
+energy('1');
 document.querySelectorAll('header button').forEach(b => b.onclick = () => show(b.dataset.s));
 addEventListener('keydown', e => { const k = {1:'A',2:'B',3:'C',4:'now'}[e.key]; if (k) show(k); });
 show('A');
