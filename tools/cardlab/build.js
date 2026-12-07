@@ -702,7 +702,6 @@ label.drop input{display:none}
 .artmodal .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#0d0e11;padding:6px}
 .artmodal .pair figure{margin:0;display:flex;flex-direction:column;gap:4px}
 .artmodal .pair img{aspect-ratio:62/87;max-height:48vh;object-fit:cover}
-.artmodal .box{overflow:auto}
 .artmodal .pair figcaption{font-size:11.5px;color:var(--dim);text-align:center;word-break:break-all}
 .artmodal .pair figcaption b{color:var(--sky,#6cf)}
 .artmodal .box.wide{max-width:min(820px,96vw)}
@@ -710,8 +709,12 @@ label.drop input{display:none}
   align-items:center;justify-content:center;z-index:40;padding:24px}
 .artmodal.on{display:flex}
 .artmodal .box{background:var(--panel,#191b20);border:1px solid var(--line);
-  border-radius:8px;max-width:min(620px,94vw);width:100%;overflow:hidden;
+  border-radius:8px;max-width:min(620px,94vw);width:100%;overflow-x:hidden;overflow-y:auto;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   max-height:92vh;display:flex;flex-direction:column}
+/* The card panel scrolls (Nick, 2026-12-06); its parts keep their size rather
+   than squashing to fit. */
+.artmodal .box>*{flex:none}
 /* Capped, so the filename underneath is never below the fold. A modal you
    have to scroll to read the one line you opened it for is a modal that
    failed. */
