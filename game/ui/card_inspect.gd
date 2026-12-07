@@ -50,7 +50,7 @@ const CORNER := 12.0 / 162.0
 const PITCH_MAX := 0.45
 ## A press that travels less than this (px) is a tap, not a drag.
 const TAP_SLOP := 8.0
-var _view: SubViewportContainer
+var _view: TextureRect
 var _vp3: SubViewport
 var _pivot: Node3D
 var _cam: Camera3D
@@ -178,7 +178,12 @@ func _fit() -> void:
 	_holder.custom_minimum_size = CARD * k * VIEW_MARGIN
 	# The face is drawn a little above its on-screen size, so it stays crisp
 	# when the card is tipped toward you; never below 2x.
-	var res := clampf(k * 1.25, 2.0, 5.0)
+	# Screen pixels per layout unit: 2 on a 2560x1440 monitor, 1 at 720p.
+	var px := 1.0
+	if is_inside_tree() and vp.y > 0.0:
+		px = maxf(float(get_window().size.y) / vp.y, 1.0)
+	_vp3.size = Vector2i((CARD * k * VIEW_MARGIN * px).ceil())
+	var res := clampf(k * px * 1.25, 2.0, 8.0)
 	_card.scale = Vector2(res, res)
 	_back.scale = Vector2(res, res)
 	_face_vp.size = Vector2i((CARD * res).ceil())
@@ -196,10 +201,17 @@ func _fit() -> void:
 ## The card as a 3D object: an offscreen viewport for each face, two quads and
 ## a rounded edge, one camera. Built once; _fit() sizes the viewports.
 func _build_3d() -> void:
-	_view = SubViewportContainer.new()
+	# A TextureRect showing the 3D viewport, not a SubViewportContainer: the
+	# game lays its UI out at 1280x720 and stretches it to the screen, and a
+	# stretching container would render the card at that size and blow it up
+	# (Nick, 2026-12-07: "it still feels low rez while inspecting"). _fit()
+	# sizes the viewport in the screen's real pixels instead.
+	_view = TextureRect.new()
 	_view.name = "Card3D"
-	_view.stretch = true
 	_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_view.stretch_mode = TextureRect.STRETCH_SCALE
+	_view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_holder.add_child(_view)
 	_vp3 = SubViewport.new()
@@ -209,6 +221,7 @@ func _build_3d() -> void:
 	_vp3.msaa_3d = Viewport.MSAA_4X
 	_vp3.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_view.add_child(_vp3)
+	_view.texture = _vp3.get_texture()
 
 	# The face: the very CardView the hand draws, so the two never disagree.
 	# Its text is MSDF, so it stays sharp at the viewport's resolution.
