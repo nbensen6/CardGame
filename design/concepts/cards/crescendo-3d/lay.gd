@@ -2,6 +2,7 @@ extends SceneTree
 ## Scratch layer tool. Args after --:
 ##   key <in> <out> [clear_below_frac]   magenta -> alpha (global, with despill), fit 620x870
 ##   stack <out> <flat> <l1> <l2> ...    composite the layers; out = [flat | stack | diff]
+##   cut <in> <out> y n                 waterline: clear below row y, soft over n rows
 ##   move <in> <out> dx dy scale         shift/scale an RGBA layer about its centre (pixels at 620x870)
 func fit(im: Image) -> Image:
 	var h := im.get_height(); var w := int(round(h * 620.0 / 870.0))
@@ -49,6 +50,16 @@ func _init() -> void:
 			for x in range(maxi(0, x1 - n), 620):
 				var c := im.get_pixel(x, y)
 				c.a *= clampf(float(x1 - x) / n, 0.0, 1.0)
+				im.set_pixel(x, y, c)
+		im.save_png(a[2])
+	elif a[0] == "cut":
+		# a waterline: clear everything below row y, softened over n rows above it
+		var im := Image.load_from_file(a[1]); im.convert(Image.FORMAT_RGBA8)
+		var y0 := int(a[3]); var n := int(a[4])
+		for y in range(maxi(0, y0 - n), 870):
+			for x in 620:
+				var c := im.get_pixel(x, y)
+				c.a *= clampf(float(y0 - y) / n, 0.0, 1.0)
 				im.set_pixel(x, y, c)
 		im.save_png(a[2])
 	elif a[0] == "stack":

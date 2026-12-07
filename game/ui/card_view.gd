@@ -2298,6 +2298,16 @@ func _turn_window(t: float) -> void:
 ## with no moulding to read the curve off, a tight radius looks like a
 ## rectangle someone forgot to round.
 const BORDERLESS_RADIUS := 16
+## How far a 3D window is raised on a borderless card, as a fraction of the
+## card. Its layers are placed for the framed window, which shows only the
+## middle of the painting, so full height the hero sits under the rules text
+## (Nick, 2026-12-07: "check the borderless i dont think its fixed": the frog
+## was hidden behind it). What comes up from below is the host's dark, under
+## the bottom fade.
+const BORDERLESS_LIFT := 0.16
+## The borderless cost coin: the framed card now wears its painted frame's
+## small coin, and a 40 px gem beside it read as a different game.
+const BORDERLESS_ORB := 28.0
 ## The hairline edge, per hunter — the LIP colours from tools/blender/frames.py,
 ## which are the highlight on each character's moulding. Using the lip rather
 ## than the body colour is deliberate: the stroke is standing in for the bright
@@ -2337,7 +2347,10 @@ func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.clip_contents = true
-	_layer(art, 0, 0, 1, 1)
+	if win != null:
+		_layer(art, 0, -BORDERLESS_LIFT, 1, 1.0 - BORDERLESS_LIFT)
+	else:
+		_layer(art, 0, 0, 1, 1)
 
 	# 2 - the fade. Where the framed card has an opaque olive panel, this has
 	# the painting continuing down into black. Three stops rather than two: a
@@ -2347,6 +2360,13 @@ func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
 	_layer(_fade(false, Color(0.02, 0.02, 0.03), 0.97), 0, 0.40, 1, 1)
 	# And a shorter one at the top, for the name. Nothing else needs it.
 	_layer(_fade(true, Color(0.02, 0.02, 0.03), 0.80), 0, 0, 1, 0.19)
+	if win != null:
+		# The raised window ends above the card's foot: take it fully to black
+		# before it does, so its bottom edge is never a line.
+		_layer(_fade(false, Color(0.02, 0.02, 0.03), 1.0), 0, 0.62, 1, 1.0 - BORDERLESS_LIFT)
+		var foot := ColorRect.new()
+		foot.color = Color(0.02, 0.02, 0.03)
+		_layer(foot, 0, 1.0 - BORDERLESS_LIFT - 0.002, 1, 1)
 
 	# 4 - the type, small, printed on the art. No steel pill: a plate is
 	# furniture, and this card's argument is that there is none.
@@ -2389,7 +2409,7 @@ func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
 	nm.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 	nm.add_theme_constant_override("outline_size", 6)
 	# Left edge clears the cost orb, exactly as the banner does on a framed card.
-	_layer(nm, 0.0, 0.0, 1.0, 0.0, 40.0, 6.0, -8.0, 32.0)
+	_layer(nm, 0.0, 0.0, 1.0, 0.0, 34.0, 6.0, -8.0, 32.0)
 
 	# 8 - the stroke. This is the border's real job, kept: a card with no edge
 	# at all dissolves into a dark background, and a hand of them looks like one
@@ -2412,8 +2432,17 @@ func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
 	if shows_cost(_data):
 		var orb := _cost_orb(int(_data.get("cost", 0)),
 			String(_data.get("character", "")))
-		orb.position = Vector2(4, 4)
+		(orb as TextureRect).expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		orb.custom_minimum_size = Vector2.ONE * BORDERLESS_ORB
+		orb.position = Vector2(5, 5)
+		for l in orb.get_children():
+			if l is Label:
+				(l as Label).add_theme_font_size_override("font_size", 14)
 		host.add_child(orb)
+		# After it is in the tree: before, the texture's 48 px is still the cached
+		# minimum and the size snaps back up to it.
+		orb.reset_size()
+		orb.size = Vector2.ONE * BORDERLESS_ORB
 
 
 ## A one-directional fade to `to`, as a texture rather than a shader.

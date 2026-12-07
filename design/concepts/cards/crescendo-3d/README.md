@@ -56,3 +56,17 @@ for the inspector. The window's wall is off (no `--wall`).
   Past the layers' oversize each one mirrors, which only the far forest ever shows.
   Hand cards and the Card Lab still use the sheet. `live-turn.png`: 0, 25, 50, 75,
   -50 degrees and a 22 degree tip.
+
+## The golem rising from the pond (2026-12-07)
+
+Nick: "make the golem bigger... maybe its coming out of the water so you dont see
+its legs". `lay.gd move l2b_full.png m2c_big.png 0 5 0.66` (27% bigger than
+`m2b`), then `lay.gd cut m2c_big.png m2c.png 532 6` clears everything below the
+pond's waterline, softened over 6 rows. `m2c.png` is `crescendo_2.png`; `stack_c.png`
+is the check. The golem layer only has to fit between rows ~266 and ~604 (the
+window band, divided by the layer's 1.34 enlargement), so it can't be bigger and
+still show its head.
+
+Borderless: a 3D window is raised 16% of the card (`CardView.BORDERLESS_LIFT`) so
+the frog clears the rules text, and fades to black above where it ends.
+`golem-rising.png`: framed (top) and borderless (bottom) at 0, 50 and -70 degrees.
