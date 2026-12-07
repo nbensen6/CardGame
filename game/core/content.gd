@@ -297,6 +297,13 @@ static func character_hud_icon(id: String) -> String:
 	var chars: Dictionary = _read_json(CHARACTERS_PATH).get("characters", {})
 	return String((chars.get(id, {}) as Dictionary).get("hud_icon", ""))
 
+## The keyword the HUD counts in place of Burn for this character (Nick,
+## 2026-12-06: the Frog's pile pill reads Rhythm, "since that is their main
+## mechanic"). "" keeps Burn.
+static func character_hud_counter(id: String) -> String:
+	var chars: Dictionary = _read_json(CHARACTERS_PATH).get("characters", {})
+	return String((chars.get(id, {}) as Dictionary).get("hud_counter", ""))
+
 static func character_portrait(id: String) -> String:
 	var chars: Dictionary = _read_json(CHARACTERS_PATH).get("characters", {})
 	return String((chars.get(id, {}) as Dictionary).get("portrait", ""))

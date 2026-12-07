@@ -29,6 +29,7 @@
       ],
       "portrait": "res://assets/portraits/frog.png",
       "hud_icon": "res://assets/portraits/frog_icon.png",
+      "hud_counter": "rhythm",
       "reward_pool": [
         "finale",
         "drumroll",

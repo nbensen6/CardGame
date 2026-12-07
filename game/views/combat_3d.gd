@@ -1797,6 +1797,8 @@ func _apply_glass_hud() -> void:
 	_hud.add_child(_glass)
 	_hud.move_child(_glass, 0)            # under the hand, the buttons and the overlays
 	_glass.piles_pressed.connect(func() -> void: open_deck())
+	_glass.counter_pressed.connect(func(key: String) -> void:
+		_show_keyword(Content.keyword(key)))
 	_glass.power_pressed.connect(func(info: Dictionary) -> void:
 		_show_keyword(power_popup(info)))
 	_glass.intent_pressed.connect(func() -> void:
@@ -1851,7 +1853,7 @@ func _render_glass_energy(p: Dictionary) -> void:
 	var priv := _my_private()
 	_piles.visible = false
 	_glass.set_piles(int(priv.get("draw", 0)), int(priv.get("discard", 0)),
-		int(priv.get("exhaust", 0)), priv.has("draw"))
+		int(priv.get("exhaust", 0)), priv.has("draw"), hud_counter(p))
 
 
 ## A portrait, loaded once.
@@ -1874,6 +1876,16 @@ static func hud_face(p: Dictionary) -> Dictionary:
 
 ## What a tapped power chip says: its card's text, and how many copies are in
 ## force when it was played more than once (each one pays out).
+## The keyword a hunter's third pile pill counts instead of Burn, as
+## GlassHud.set_piles takes it: {key, name, value}, or {} to keep Burn.
+static func hud_counter(p: Dictionary) -> Dictionary:
+	var key := Content.character_hud_counter(String(p.get("character", "")))
+	if key == "":
+		return {}
+	return {"key": key, "name": String(Content.keyword(key).get("name", key.capitalize())),
+		"value": int(p.get(key, 0))}
+
+
 static func power_popup(info: Dictionary) -> Dictionary:
 	var stacks := int(info.get("stacks", 1))
 	var text := String(info.get("text", ""))

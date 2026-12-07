@@ -17,6 +17,8 @@ signal piles_pressed
 signal intent_pressed
 ## A power chip on the party panel was tapped: {name, text, stacks}.
 signal power_pressed(info: Dictionary)
+## The third pile pill, when it counts a keyword (set_piles' counter), was tapped.
+signal counter_pressed(key: String)
 
 const BASIS := Vector2(1280, 720)
 
@@ -474,6 +476,9 @@ func _grow() -> Control:
 	return c
 
 
+var _counter_key := ""
+
+
 func _build_piles() -> void:
 	_piles = VBoxContainer.new()
 	_piles.name = "Piles"
@@ -484,19 +489,26 @@ func _build_piles() -> void:
 	var icons := ["draw", "discard", "burn"]
 	for k in range(3):
 		var pill := glass(GLASS_RADIUS, 10.0, 6.0)
+		pill.name = ["DrawPill", "DiscardPill", "ThirdPill"][k]
 		pill.custom_minimum_size = Vector2(PILE_W, 0)
 		pill.mouse_filter = Control.MOUSE_FILTER_STOP
 		pill.tooltip_text = "Look through your deck"
 		pill.gui_input.connect(func(e: InputEvent) -> void:
 			var mb := e as InputEventMouseButton
 			if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-				piles_pressed.emit())
+				if k == 2 and _counter_key != "":
+					counter_pressed.emit(_counter_key)
+				else:
+					piles_pressed.emit())
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 8)
 		pill.add_child(row)
-		row.add_child(icon(icons[k], 16))
+		var ic := icon(icons[k], 16)
+		ic.name = "Icon"
+		row.add_child(ic)
 		var n := label(names[k], 13)
+		n.name = "Name"
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(n)
 		var c := label("0", 16, TEXT, 700, true)
@@ -774,8 +786,25 @@ func _pip() -> Control:
 	return holder
 
 
-func set_piles(draw: int, discard: int, burn: int, shown: bool = true) -> void:
+## The third pill counts Burn, unless `counter` names a keyword to count there
+## instead ({key, name, value}; the Frog shows its Rhythm). Tapping that pill
+## then emits counter_pressed(key), to explain it, rather than opening the deck.
+func set_piles(draw: int, discard: int, burn: int, shown: bool = true,
+		counter: Dictionary = {}) -> void:
 	_piles.visible = shown
+	var key := String(counter.get("key", ""))
+	if key != _counter_key:
+		_counter_key = key
+		var pill := _piles.get_node("ThirdPill") as Control
+		var ic := pill.find_child("Icon", true, false) as TextureRect
+		var art := ICON_DIR + key + ".svg"
+		ic.texture = load(art if key != "" and ResourceLoader.exists(art) else ICON_DIR + "burn.svg")
+		(pill.find_child("Name", true, false) as Label).text = \
+			String(counter.get("name", key)) if key != "" else "Burn"
+		pill.tooltip_text = "What %s does" % String(counter.get("name", key)) if key != "" \
+			else "Look through your deck"
+	if key != "":
+		burn = int(counter.get("value", 0))
 	var n := [draw, discard, burn]
 	for k in range(3):
 		(_pile_counts[k] as Label).text = str(n[k])

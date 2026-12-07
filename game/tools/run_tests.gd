@@ -2437,6 +2437,7 @@ func _init() -> void:
 	_test_jackal_feet_planted_and_death_sinks()
 	_test_test_fight_deals_random_pool_cards()
 	_test_party_row_shows_power_chips()
+	_test_frog_hud_counts_rhythm_not_burn()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -32728,4 +32729,23 @@ func _test_party_row_shows_power_chips() -> void:
 		"one copy says nothing about stacks")
 	row.free()
 	bare.free()
+	hud.free()
+
+
+## Nick, 2026-12-06: "update the hud to have 'Rhythm' instead of burn for the
+## frog. since that is their main mechanic".
+func _test_frog_hud_counts_rhythm_not_burn() -> void:
+	var frog: Dictionary = Combat3D.hud_counter({"character": "frog", "rhythm": 3})
+	_expect(String(frog.get("key", "")) == "rhythm" and String(frog.get("name", "")) == "Rhythm"
+		and int(frog.get("value", 0)) == 3, "the Frog's third pill counts its Rhythm")
+	_expect(Combat3D.hud_counter({"character": "goblin_mech"}).is_empty(), "the Goblin keeps Burn")
+	var hud := GlassHud.new()
+	hud._build_piles()
+	var pill := hud._piles.get_node("ThirdPill")
+	hud.set_piles(5, 0, 7, true, frog)
+	_expect((pill.find_child("Name", true, false) as Label).text == "Rhythm", "the pill reads Rhythm")
+	_expect((hud._pile_counts[2] as Label).text == "3", "and shows Rhythm, not the Burn pile")
+	hud.set_piles(5, 0, 7, true, {})
+	_expect((pill.find_child("Name", true, false) as Label).text == "Burn"
+		and (hud._pile_counts[2] as Label).text == "7", "switching to the Goblin puts Burn back")
 	hud.free()
