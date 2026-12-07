@@ -32713,6 +32713,9 @@ func _test_party_row_shows_power_chips() -> void:
 	_expect(chips != null and chips.get_child_count() == 1, "one chip per power in play")
 	var chip := row.find_child("Power_old_grudge", true, false) as Button
 	_expect(chip != null, "the chip is a tappable button")
+	var words := row.find_child("Chip_old_grudge", true, false).find_children("*", "Label", true, false)
+	_expect(words.size() == 1 and (words[0] as Label).text == "2",
+		"the chip is the card art alone, plus its stack count; the name is in the tap popup")
 	var said := []
 	hud.power_pressed.connect(func(i: Dictionary) -> void: said.append(i))
 	chip.pressed.emit()
