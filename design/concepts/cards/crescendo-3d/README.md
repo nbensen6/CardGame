@@ -36,3 +36,9 @@ Rebuild (Godot console exe as G):
 
 Credits: 24 (v1, v2) + 24 (v3, v4) + 24 (v5, v6) + 60 (layers) = 132.
 `old/` keeps the previous Crescendo (Canva art, four layers, its sheet).
+
+**Render settings (2026-12-07, "it doesnt really pop yet").** Rendered with
+`--shift 0.42 --far 0.38 --near -0.06` (the front reeds sit just in front of the
+card's surface and slide the opposite way), once at normal size into
+`game/assets/cardart3d/` and once with `--scale 2` into `game/assets/cardart3d/hd/`
+for the inspector. The window's wall is off (no `--wall`).
