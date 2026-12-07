@@ -11,7 +11,6 @@
 [ext_resource type="PackedScene" path="res://arenas/props/ember/rock_cluster.tscn" id="8_qpasn"]
 [ext_resource type="PackedScene" path="res://arenas/props/ember/rock_spire.tscn" id="9_lshk1"]
 [ext_resource type="PackedScene" path="res://arenas/props/ember/rock_boulders.tscn" id="10_lrgfb"]
-[ext_resource type="PackedScene" path="res://arenas/props/ember/heat_haze.tscn" id="11_haze"]
 [ext_resource type="PackedScene" path="res://arenas/props/ember/ember_glow.tscn" id="12_glow"]
 [ext_resource type="Material" path="res://arenas/props/ember/lava_lake.tres" id="13_lake"]
 
@@ -104,9 +103,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.107863426, 0, -0.015777588)
 
 [node name="Sheet" parent="Props/EmberSet/Lava" index="0"]
 material_override = ExtResource("13_lake")
-
-[node name="HeatHaze" parent="Props/EmberSet" unique_id=1600154991 instance=ExtResource("11_haze")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35, -6)
 
 [node name="EmberGlow" parent="Props/EmberSet" unique_id=2129473695 instance=ExtResource("12_glow")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, -22)
