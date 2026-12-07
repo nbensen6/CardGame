@@ -71,3 +71,28 @@ fall needs a longer life than the fall (a CPUParticles3D emitter lets go of
 `amount` per lifetime), so a drop lives until the next is due and simply sinks
 out of sight under the lake; the splash and spray run on the same cycle with
 their look squeezed into its first 0.7 s (`lava_drips.gd _squeeze_*`).
+
+## Round 5 — higher quality (2026-12-06)
+
+Nick: "work on making the lava look higher quality". All the pillar lava now
+shares one look, `lava_melt.gdshaderinc`:
+- melt that streaks along the flow (domain-warped noise, stretched);
+- crust plates (Voronoi cells) riding down on it, more and smaller as it
+  cools, with the melt glowing hottest through the cracks between them;
+- one temperature ramp, black crust to red, the pillar's hot and core
+  colours, near white; glow rises faster than linearly so hot cracks bloom;
+- glossy crust bumped up from the cracks so it catches the light;
+- a distance fade: once a plate is a few pixels, the pattern blends to its
+  average instead of turning to speckle.
+Strands are five vertices across with a rounded profile (a rope of melt, not a
+ribbon). On the rock, only the seams' cores are melt; their surroundings are
+set crust whose cracks glow dim red, and only near a seam, so the stone
+blocks stay stone. The drops use the same look.
+
+| Pass | Notes |
+|---|---|
+| 5a | The whole painted column turned to bright plate mosaic, blown to white. |
+| 5b | Crust everywhere off the seams: the column lost its stone blocks. |
+| 5c | Cracks only near seams; strands still a white band (plates as wide as the strand). |
+| 5d | Plates scaled to the strand, cooler base melt: reads as lava up close. |
+| 5e | Far speckle faded out by screen size. |

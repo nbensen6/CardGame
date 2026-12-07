@@ -30,7 +30,8 @@ const VARIANTS := [
 	{"strands": 10, "width": [0.12, 0.24], "reach": [0.6, 4.0]},  # many thin trickles
 	{"strands": 5, "width": [0.16, 0.3], "reach": [0.5, 1.6]},    # crusting over: short runs off the lip
 ]
-const STEP := 0.06          # metres between samples down the rock
+const STEP := 0.06
+const ACROSS := 5            # vertices across a strand          # metres between samples down the rock
 const LIFT := 0.035         # how far a strand floats off the rock
 const SEED := 20261206
 
@@ -233,17 +234,23 @@ func _ribbon(st: SurfaceTool, path: Array, width: float, phase: float) -> Array:
 		var w := width * lerpf(1.0, 0.5, u) * (1.0 + 0.22 * sin(u * 11.0 + phase * 20.0))
 		if i < 4:
 			w *= lerpf(1.25, 1.0, float(i) / 3.0)
-		rows.append([p - side * w * 0.5, p + nn * w * 0.18, p + side * w * 0.5, nn, side, u])
+		# A rope of melt, not a ribbon: five across, bulging out round the
+		# middle, so it holds its body seen from the side.
+		var row: Array = []
+		for k in ACROSS:
+			var a := float(k) / float(ACROSS - 1) * 2.0 - 1.0
+			row.append(p + side * w * 0.5 * a + nn * w * 0.32 * (1.0 - a * a))
+		rows.append(row + [nn, side, u])
 	for i in range(n - 1):
-		for j in 2:
+		for j in ACROSS - 1:
 			var a0: Vector3 = rows[i][j]
 			var a1: Vector3 = rows[i][j + 1]
 			var b0: Vector3 = rows[i + 1][j]
 			var b1: Vector3 = rows[i + 1][j + 1]
-			var x0 := float(j) * 0.5
-			var x1 := x0 + 0.5
-			var u0: float = rows[i][5]
-			var u1: float = rows[i + 1][5]
+			var x0 := float(j) / float(ACROSS - 1)
+			var x1 := float(j + 1) / float(ACROSS - 1)
+			var u0: float = rows[i][ACROSS + 2]
+			var u1: float = rows[i + 1][ACROSS + 2]
 			_v(st, a0, rows[i], j, Vector2(x0, u0), phase, total)
 			_v(st, b0, rows[i + 1], j, Vector2(x0, u1), phase, total)
 			_v(st, a1, rows[i], j + 1, Vector2(x1, u0), phase, total)
@@ -254,10 +261,11 @@ func _ribbon(st: SurfaceTool, path: Array, width: float, phase: float) -> Array:
 
 
 func _v(st: SurfaceTool, p: Vector3, row: Array, col: int, uv: Vector2, phase: float, total: float) -> void:
-	var nn: Vector3 = row[3]
-	var side: Vector3 = row[4]
-	# The rounded profile: the edges' normals tip out sideways.
-	st.set_normal((nn + side * float(col - 1) * 0.8).normalized())
+	var nn: Vector3 = row[ACROSS]
+	var side: Vector3 = row[ACROSS + 1]
+	# The rounded profile: the normals tip out sideways toward the edges.
+	var a := float(col) / float(ACROSS - 1) * 2.0 - 1.0
+	st.set_normal((nn + side * a * 1.2).normalized())
 	st.set_uv(uv)
 	st.set_uv2(Vector2(phase, total))
 	st.add_vertex(p)

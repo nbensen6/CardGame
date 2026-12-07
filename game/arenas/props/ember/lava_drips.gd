@@ -88,6 +88,7 @@ func _fit() -> void:
 			sm.set_shader_parameter("heat", look.heat)
 			sm.set_shader_parameter("flow_speed", look.speed)
 			sm.set_shader_parameter("drip_period", look.period)
+			sm.set_shader_parameter("crust", look.crust)
 	# The rock's painted seams run the same lava (painted_rock.gdshader
 	# "molten"), on its own copy of the material, as arena.gd's stretch does.
 	var col := get_parent()

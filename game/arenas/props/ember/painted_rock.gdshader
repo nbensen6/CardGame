@@ -93,19 +93,7 @@ uniform float split = -1.0;
 
 varying vec3 wpos;
 
-float m_hash(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
-
-float m_noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(m_hash(i), m_hash(i + vec2(1.0, 0.0)), f.x),
-		mix(m_hash(i + vec2(0.0, 1.0)), m_hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+#include "res://arenas/props/ember/lava_melt.gdshaderinc"
 
 void vertex() {
 	if (VERTEX.y < split) {
@@ -149,29 +137,33 @@ void fragment() {
 		glow *= mix(1.0, 0.45 + 1.6 * smoothstep(0.25, 0.9, w), flow * lava);
 	}
 	if (molten > 0.0 && lava > 0.0) {
-		// The strand's look, on the paint: the bright paint is the melt's
-		// middle, the rest of a molten patch its crusted edge.
-		float run = wpos.y + TIME * molten_speed + molten_seed * 7.0;
-		// Round the pillar, not along the texture's islands, which cut the
-		// flow into bands.
+		// The pillars' shared lava (lava_melt.gdshaderinc) on the paint: the
+		// seams' bright cores are fresh melt, the rest of a painted patch is
+		// crust plates nearly set, glowing only in their cracks.
 		vec3 axis = wpos - NODE_POSITION_WORLD;
-		float across = atan(axis.z, axis.x) * 5.0 + molten_seed * 13.0;
-		float n = m_noise(vec2(across, run * 2.4));
-		float fine = m_noise(vec2(across * 2.3, run * 6.5));
-		float surge = smoothstep(0.55, 0.95, sin(run * 2.1 + across * 1.7) * 0.5 + 0.5);
-		float crust = smoothstep(0.5, 0.72, m_noise(vec2(across * 0.7, run * 1.4 + 3.0)));
-		float plates = smoothstep(0.45, 0.6, m_noise(vec2(across * 1.3, run * 3.2 + 11.0)));
-		// Only the seams' bright cores are melt; the rest of a painted patch
-		// is its crust, glowing only where it cracks.
+		vec2 lp = vec2(atan(axis.z, axis.x) * 0.9, -wpos.y);
 		float core = smoothstep(0.05, 0.45, hot / max(lava, 0.001));
-		float t = core * (0.62 + 0.32 * n + 0.14 * fine + surge * 0.3)
-			- (crust * 0.6 + plates * 0.3) * molten_crust_amount * (1.1 - core * 0.8)
-			+ (1.0 - core) * 0.22 * smoothstep(0.75, 0.95, fine);
-		t = clamp(t, 0.0, 1.0);
-		vec3 melt = mix(molten_hot.rgb, molten_core.rgb, smoothstep(0.62, 0.95, t));
-		float mg = smoothstep(0.18, 0.55, t);
-		vec3 molten_glow = melt * mg * molten_heat * 1.4 * (0.45 + 0.55 * t) * lava;
-		ALBEDO = mix(ALBEDO, mix(molten_crust.rgb, molten_hot.rgb * 0.35, mg), lava * molten);
+		float lh;
+		// Off the seams it is all crust (crust 3 plates every cell), its
+		// cracks only a dim red.
+		float t = lava_temp(lp, TIME, molten_speed, mix(0.95, 0.25, core),
+			mix(3.0, molten_crust_amount, core), molten_seed, lh);
+		t *= mix(0.62, 1.0, core);
+		// The crust's cracks only near a seam (a blurred copy of the hot
+		// paint): further off, the stone stays stone.
+		vec3 cn = textureLod(albedo_tex, UV, halo_blur + 0.5).rgb;
+		float near = smoothstep(0.08, 0.3, smoothstep(0.15, 0.35, cn.r - cn.b)
+			* smoothstep(crack_from * 0.7, crack_to, cn.g));
+		float reach = max(core, near);
+		t *= reach;
+		lh *= reach;
+		vec3 lc = lava_ramp(t, molten_hot.rgb, molten_core.rgb);
+		float mg = smoothstep(0.2, 0.5, t);
+		vec3 molten_glow = lc * lava_glow(t) * molten_heat * lava;
+		float on = lava * molten * reach;
+		ALBEDO = mix(ALBEDO, mix(molten_crust.rgb, lc * 0.25, mg), on);
+		ROUGHNESS = mix(ROUGHNESS, mix(0.3, 0.55, mg), on);
+		NORMAL = normalize(mix(NORMAL, lava_bump(NORMAL, VERTEX, lh, 0.012), on));
 		glow = mix(glow, molten_glow, molten);
 	}
 	float h = clamp((heat_floor - wpos.y) / heat_depth, 0.0, 1.0);

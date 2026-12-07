@@ -20,19 +20,7 @@ uniform float tail = 1.6;
 varying vec3 v_obj;
 varying float v_seed;
 
-float hash(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
-
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+#include "res://arenas/props/ember/lava_melt.gdshaderinc"
 
 void vertex() {
 	// The mesh is a unit-ish sphere; its radius is read off the vertex.
@@ -47,22 +35,19 @@ void vertex() {
 }
 
 void fragment() {
-	// Skin sliding back over the drop as it falls.
+	// The strands' lava (lava_melt.gdshaderinc), sliding back over the drop
+	// as it falls; cooler down the tail and as the drop ages (COLOR.a).
 	float a = atan(v_obj.z, v_obj.x);
-	float run = v_obj.y * 1.6 + TIME * 3.0;
-	float n = vnoise(vec2(a * 1.6 + v_seed * 40.0, run * 2.0));
-	float fine = vnoise(vec2(a * 3.5 - v_seed * 11.0, run * 5.0));
-	float back = smoothstep(0.2, -1.2, v_obj.y);  // 0 at the head, 1 down the tail
+	float back = smoothstep(0.2, -1.2, v_obj.y);
 	float hot = clamp(COLOR.a, 0.0, 1.0);
-	float skin = smoothstep(0.5, 0.7, n * 0.7 + fine * 0.3) * (0.35 + 0.65 * back);
-	float t = (0.6 + 0.3 * n + 0.15 * fine) * (0.45 + 0.55 * hot) - skin * 0.8 - back * 0.2;
-	// Facing the camera reads hotter: the edge of a drop is its cooler skin.
-	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	t += 0.15 * facing - 0.1;
-	t = clamp(t, 0.0, 1.0);
-	vec3 melt = mix(COLOR.rgb, mix(COLOR.rgb, vec3(1.0, 0.92, 0.65), 0.6), smoothstep(0.6, 0.95, t));
-	float glow = smoothstep(0.15, 0.5, t);
-	ALBEDO = mix(crust_color.rgb, COLOR.rgb * 0.3, glow);
-	ROUGHNESS = mix(0.75, 0.3, glow);
-	EMISSION = melt * glow * heat * (0.5 + 0.5 * t);
+	float h;
+	float t = lava_temp(vec2(a * 0.05, -v_obj.y * 0.08), TIME, 0.25, back * 0.6 + (1.0 - hot) * 0.3,
+		0.7, v_seed * 9.0, h);
+	t = clamp(t + 0.12 * clamp(dot(NORMAL, VIEW), 0.0, 1.0) - 0.06, 0.0, 1.0);
+	vec3 col = lava_ramp(t, COLOR.rgb, mix(COLOR.rgb, vec3(1.0, 0.88, 0.55), 0.6));
+	float molten = smoothstep(0.2, 0.5, t);
+	ALBEDO = mix(crust_color.rgb, col * 0.25, molten);
+	ROUGHNESS = mix(0.28, 0.5, molten);
+	SPECULAR = 0.6;
+	EMISSION = col * lava_glow(t) * heat;
 }
