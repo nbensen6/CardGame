@@ -31,3 +31,19 @@ whole, at a few moments, for judging it without the fight in the way.
 | 3 | Strands pour over the lip and down the drapes; read as neon wire, beads as light bulbs. |
 | 4 | Wider flows with crust, small skinned beads, thin broken splash ring. |
 | 5 | 7 strands spaced unevenly instead of 11 (the caps read as stripes); more drops. |
+
+## Round 2 — variation, and the old lava restyled (2026-12-06)
+
+Nick: "add variation on how the lava looks per pillar", then "make the drips
+look like the new lava you added in".
+
+- The rock's painted seams and orange drapes (the old dripping lava) are now
+  drawn like the strands: `painted_rock.gdshader` `molten` (on for the pillar
+  material only) runs melt down the seams' bright cores with crust plates over
+  it, and turns the rest of a painted patch to crust that only glints.
+- The falling drops crust along their tails like the strands.
+- Each pillar picks its own look from where it stands (`lava_drips.gd _look`):
+  one of four strand layouts (`lava_strands_0..3.res`: the first cut, a few
+  thick pours, many thin trickles, short runs crusting over), and its own heat
+  and colour (deep red to yellow-white), flow speed, crust, drip timing and
+  drop rate, shared by its strands, seams and drops.

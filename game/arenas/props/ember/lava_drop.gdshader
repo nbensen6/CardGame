@@ -52,6 +52,12 @@ void fragment() {
 	// The head runs hotter than the tail.
 	float hot = mix(1.35, 0.45, smoothstep(0.0, 1.0, t));
 	vec3 c = COLOR.rgb * heat;
-	ALBEDO = mix(c, c + vec3(0.6, 0.5, 0.3), body * (1.0 - smoothstep(0.0, head * 1.4, t)) * 0.5) * hot;
+	// Like the strands it fell from (lava_strand.gdshader, 2026-12-06): a
+	// molten head, and a tail that cools and crusts, flecks of dark skin
+	// sliding back along it.
+	float band = fract(sin(floor(t * 7.0 - TIME * 4.0 + NODE_POSITION_WORLD.x) * 12.9898) * 43758.5453);
+	float skin = step(0.6, band) * smoothstep(0.3, 0.9, t);
+	vec3 core = mix(c, c * vec3(1.0, 1.25, 1.6), body * (1.0 - smoothstep(0.0, head * 1.4, t)) * 0.6);
+	ALBEDO = core * hot * (1.0 - 0.7 * skin);
 	ALPHA = clamp(body + glow, 0.0, 1.0) * COLOR.a;
 }

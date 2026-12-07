@@ -4,7 +4,7 @@
 ##   godot --headless --path game --script res://tools/build_lava_strands.gd
 ##
 ## Reads arenas/props/ember/rock_pillar_mesh.res and writes
-## arenas/props/ember/lava_strands_mesh.res: one mesh, one draw call, holding
+## arenas/props/ember/lava_strands_<n>.res, one per VARIANTS entry: one mesh, one draw call, holding
 ## every strand on the pillar and the bead hanging off each tip. A strand starts
 ## on the cap's top, spills over the lip and runs down the rock, hugging it by
 ## casting rays at the real surface every few centimetres. Some stop at the
@@ -20,8 +20,16 @@
 extends SceneTree
 
 const SRC := "res://arenas/props/ember/rock_pillar_mesh.res"
-const DST := "res://arenas/props/ember/lava_strands_mesh.res"
-const STRANDS := 7
+## One mesh per variant; lava_drips.gd gives each pillar one of them, so the
+## pillars don't all pour alike (Nick, 2026-12-06: "add variation on how the
+## lava looks per pillar").
+const DST := "res://arenas/props/ember/lava_strands_%d.res"
+const VARIANTS := [
+	{"strands": 7, "width": [0.2, 0.36], "reach": [1.2, 7.0]},    # the first cut
+	{"strands": 4, "width": [0.3, 0.46], "reach": [2.5, 7.0]},    # a few thick pours
+	{"strands": 10, "width": [0.12, 0.24], "reach": [0.6, 4.0]},  # many thin trickles
+	{"strands": 5, "width": [0.16, 0.3], "reach": [0.5, 1.6]},    # crusting over: short runs off the lip
+]
 const STEP := 0.06          # metres between samples down the rock
 const LIFT := 0.035         # how far a strand floats off the rock
 const SEED := 20261206
@@ -53,19 +61,28 @@ func _init() -> void:
 			(_slabs[s] as Array).append(t)
 	var top := src.get_aabb().end.y
 
+	for vi in VARIANTS.size():
+		_build(vi, top)
+	quit()
+
+
+## One variant: its own seed, strand count and widths.
+func _build(v: int, top: float) -> void:
+	var spec: Dictionary = VARIANTS[v]
+	var count := int(spec.strands)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = SEED
+	rng.seed = SEED + v * 7919
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var tips := PackedVector3Array()
 	var base := rng.randf() * TAU
-	for k in STRANDS:
-		var ang := base + TAU * (float(k) + rng.randf_range(-0.42, 0.42)) / STRANDS
+	for k in count:
+		var ang := base + TAU * (float(k) + rng.randf_range(-0.42, 0.42)) / count
 		var phase := rng.randf()
 		# Most run until the rock steps in under them (a drape's tip, the
 		# cap's edge) and drip from there; some give out on the way.
-		var length := rng.randf_range(1.2, 7.0)
-		var width := rng.randf_range(0.2, 0.36)
+		var length := rng.randf_range(float(spec.reach[0]), float(spec.reach[1]))
+		var width := rng.randf_range(float(spec.width[0]), float(spec.width[1]))
 		var path := _trace(ang, top, length, rng)
 		if path.size() < 4:
 			continue
@@ -77,9 +94,9 @@ func _init() -> void:
 	st.generate_tangents()
 	var mesh := st.commit()
 	mesh.set_meta("tips", tips)
-	var err := ResourceSaver.save(mesh, DST)
-	print("LAVA STRANDS ", tips.size(), " strands, ", mesh.surface_get_array_len(0), " verts -> ", DST, " err=", err)
-	quit()
+	var dst := DST % v
+	var err := ResourceSaver.save(mesh, dst)
+	print("LAVA STRANDS ", tips.size(), " strands, ", mesh.surface_get_array_len(0), " verts -> ", dst, " err=", err)
 
 
 ## Points down the rock at angle `ang`: [position, outward normal] each.

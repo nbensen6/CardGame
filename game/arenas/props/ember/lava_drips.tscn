@@ -2,7 +2,7 @@
 
 [ext_resource type="Shader" path="res://arenas/props/ember/lava_drop.gdshader" id="1_mh2p2"]
 [ext_resource type="Script" path="res://arenas/props/ember/lava_drips.gd" id="2_fit"]
-[ext_resource type="ArrayMesh" path="res://arenas/props/ember/lava_strands_mesh.res" id="3_strands"]
+[ext_resource type="ArrayMesh" path="res://arenas/props/ember/lava_strands_0.res" id="3_strands"]
 [ext_resource type="Material" path="res://arenas/props/ember/lava_strand.tres" id="4_strandmat"]
 [ext_resource type="Shader" path="res://arenas/props/ember/lava_splash.gdshader" id="5_splash"]
 

@@ -41,3 +41,4 @@ shader_parameter/flow_speed = null
 shader_parameter/flow_scale = null
 shader_parameter/stretch = null
 shader_parameter/split = null
+shader_parameter/molten = 1.0
