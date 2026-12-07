@@ -89,24 +89,33 @@ float lava_temp(vec2 p, float time, float speed, float cool, float crust, float 
 	// Fresh surges: bands of hotter melt sliding down.
 	float surge = smoothstep(0.6, 1.0, sin(q.y * 2.6 + warp.x * 4.0) * 0.5 + 0.5);
 	float hot_melt = 0.5 + 0.34 * melt + 0.16 * surge;
-	// The plates, carried with the melt; smaller and more of them as it cools.
-	vec3 v = lm_voronoi(q * mix(3.2, 4.6, cool) + warp * 0.6);
+	// The plates, carried with the melt; more of them as it cools. One size
+	// everywhere: scaled by `cool`, which changes across a strand, the cells
+	// were squeezed to specks toward its edges (Nick, 2026-12-06).
+	vec3 v = lm_voronoi(q * 3.8 + warp * 0.6);
 	float chance = clamp(crust * mix(0.2, 0.92, cool), 0.0, 1.0);
 	float plated = step(v.z, chance);
-	// A plate's rim is thinner, hotter skin; its middle the coolest.
-	float rim = smoothstep(0.0, 0.16, v.y);
-	float crack = 1.0 - smoothstep(0.015, mix(0.11, 0.05, cool), v.y);
-	float skin = 0.08 + 0.2 * (1.0 - rim) + 0.08 * lm_noise(q * 23.0);
-	float t = mix(hot_melt, skin, plated * (1.0 - crack));
+	// A plate is skin that still glows a dull red (Nick, 2026-12-06: up
+	// close, black plates read as "black lines in it"), hotter toward its
+	// rim, each plate a little different; it melts softly into the crack
+	// round it rather than ending on a hard edge.
+	float rim = smoothstep(0.0, 0.2, v.y);
+	float cw = mix(0.16, 0.08, cool);
+	float crack = 1.0 - smoothstep(0.0, cw, v.y);
+	float skin = 0.3 + 0.16 * (1.0 - rim) - 0.1 * v.z * cool + 0.06 * lm_noise(q * 6.0);
+	float t = mix(hot_melt, skin, plated * smoothstep(cw * 0.4, cw * 1.6, v.y));
 	// The melt in a crack shows hottest.
-	t = max(t, crack * plated * (0.72 + 0.28 * melt));
+	t = max(t, crack * plated * (0.66 + 0.26 * melt));
 	t -= cool * 0.12 * (1.0 - plated);
 	height = plated * rim * (1.0 - crack) * (0.7 + 0.3 * lm_noise(q * 9.0));
 	// Far away a plate is a pixel or two and the pattern turns to speckle:
 	// fade it to what it averages out to, melt dimmed by its share of crust.
-	float cells_px = length(fwidth(q)) * mix(3.2, 4.6, cool);
-	float far = smoothstep(0.07, 0.25, cells_px);
-	float avg = mix(hot_melt - cool * 0.12, 0.3, chance * 0.75);
+	// Also where the surface turns away and squeezes the pattern (the sides
+	// of a strand): the larger of the two screen directions decides.
+	vec2 fw = fwidth(q);
+	float cells_px = max(fw.x, fw.y) * 3.8;
+	float far = smoothstep(0.035, 0.12, cells_px);
+	float avg = mix(hot_melt - cool * 0.12, 0.42, chance * 0.75);
 	t = mix(t, avg, far);
 	height *= 1.0 - far;
 	return clamp(t, 0.0, 1.0);

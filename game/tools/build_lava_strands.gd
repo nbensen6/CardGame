@@ -32,7 +32,7 @@ const VARIANTS := [
 ]
 const STEP := 0.06
 const ACROSS := 5            # vertices across a strand          # metres between samples down the rock
-const LIFT := 0.035         # how far a strand floats off the rock
+const LIFT := 0.05          # how far a strand floats off the rock
 const SEED := 20261206
 
 var _tris: Array = []       # [a, b, c, normal, ymin, ymax]
@@ -84,7 +84,7 @@ func _build(v: int, top: float) -> void:
 		# cap's edge) and drip from there; some give out on the way.
 		var length := rng.randf_range(float(spec.reach[0]), float(spec.reach[1]))
 		var width := rng.randf_range(float(spec.width[0]), float(spec.width[1]))
-		var path := _trace(ang, top, length, rng)
+		var path := _smooth(_trace(ang, top, length, rng))
 		if path.size() < 4:
 			continue
 		var tip := _ribbon(st, path, width, phase)
@@ -153,6 +153,54 @@ func _trace(ang: float, top: float, length: float, rng: RandomNumberGenerator) -
 		out.append([p, h[1]])
 		prev_r = r
 		y -= STEP
+	return out
+
+
+## `p` pushed out of the rock if the rock comes through it there. A strand's
+## edges reach sideways over a bumpy surface and dipped into it: the rock
+## showed through as a band of dashes up close (Nick, 2026-12-06: "black
+## lines"). Sideways out from the axis on the pillar's sides, up on its top.
+func _clear(p: Vector3, nn: Vector3) -> Vector3:
+	const GAP := 0.025
+	if nn.y > 0.7:
+		var down := _hit_down(p, p.y + 1.0)
+		if not down.is_empty() and p.y < (down[0] as Vector3).y + GAP:
+			p.y = (down[0] as Vector3).y + GAP
+		return p
+	var flat := Vector3(p.x, 0.0, p.z)
+	if flat.length() < 0.001:
+		return p
+	var d := flat.normalized()
+	var h := _hit(d, p.y)
+	if h.is_empty():
+		return p
+	var need := (h[0] as Vector3).dot(d) + GAP
+	var have := p.dot(d)
+	if have < need:
+		p += d * (need - have)
+	return p
+
+
+## Evens out a traced path. A ray hits whichever facet is outermost, so
+## neighbouring samples zig-zag in and out by a centimetre or two and the strip
+## folded over itself: stair-step stripes and black hairlines up close (Nick,
+## 2026-12-06). Averaged with its neighbours a few times, both the points and
+## their normals; the ends stay put. Never closer to the rock than before.
+func _smooth(path: Array) -> Array:
+	var out := path.duplicate(true)
+	for pass_i in 4:
+		var prev := out.duplicate(true)
+		for i in range(1, out.size() - 1):
+			var p: Vector3 = (prev[i - 1][0] as Vector3) * 0.25 + (prev[i][0] as Vector3) * 0.5 + (prev[i + 1][0] as Vector3) * 0.25
+			var n: Vector3 = ((prev[i - 1][1] as Vector3) + (prev[i][1] as Vector3) * 2.0 + (prev[i + 1][1] as Vector3)).normalized()
+			# Keep the averaged point off the rock: no nearer the axis than the
+			# sample it came from.
+			var r0 := Vector2((path[i][0] as Vector3).x, (path[i][0] as Vector3).z).length()
+			var flat := Vector2(p.x, p.z)
+			if flat.length() < r0:
+				flat = flat.normalized() * r0
+				p = Vector3(flat.x, p.y, flat.y)
+			out[i] = [p, n]
 	return out
 
 
@@ -239,7 +287,7 @@ func _ribbon(st: SurfaceTool, path: Array, width: float, phase: float) -> Array:
 		var row: Array = []
 		for k in ACROSS:
 			var a := float(k) / float(ACROSS - 1) * 2.0 - 1.0
-			row.append(p + side * w * 0.5 * a + nn * w * 0.32 * (1.0 - a * a))
+			row.append(_clear(p + side * w * 0.5 * a + nn * w * 0.32 * (1.0 - a * a), nn))
 		rows.append(row + [nn, side, u])
 	for i in range(n - 1):
 		for j in ACROSS - 1:

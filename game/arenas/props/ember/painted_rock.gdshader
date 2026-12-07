@@ -163,7 +163,6 @@ void fragment() {
 		float on = lava * molten * reach;
 		ALBEDO = mix(ALBEDO, mix(molten_crust.rgb, lc * 0.25, mg), on);
 		ROUGHNESS = mix(ROUGHNESS, mix(0.3, 0.55, mg), on);
-		NORMAL = normalize(mix(NORMAL, lava_bump(NORMAL, VERTEX, lh, 0.012), on));
 		glow = mix(glow, molten_glow, molten);
 	}
 	float h = clamp((heat_floor - wpos.y) / heat_depth, 0.0, 1.0);

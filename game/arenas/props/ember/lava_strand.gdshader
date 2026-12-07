@@ -24,8 +24,6 @@ uniform vec4 core_color : source_color = vec4(1.0, 0.78, 0.36, 1.0);
 uniform float heat = 2.0;
 // How much crust the melt carries (lava_drips.gd sets it per pillar).
 uniform float crust = 1.0;
-// How far the crust stands up from the cracks, in metres.
-uniform float bump = 0.012;
 // Metres a second the melt runs down.
 uniform float flow_speed = 0.55;
 // Seconds a bead takes to swell and drop, before its strand's own jitter: a
@@ -89,7 +87,7 @@ void fragment() {
 		vec2 p = vec2((UV.x - 0.5) * 0.3, UV.y * v_len) * 2.6;
 		float cool = clamp(0.25 + smoothstep(0.0, 1.0, UV.y) * 0.5 + smoothstep(0.55, 1.0, x) * 0.45, 0.0, 1.0);
 		t = lava_temp(p, TIME, flow_speed * 2.6, cool, crust, v_phase * 3.0, h);
-		t -= smoothstep(0.8, 1.0, x) * 0.25;
+		t -= smoothstep(0.8, 1.0, x) * 0.12;
 		t = clamp(t, 0.0, 1.0);
 	}
 	vec3 col = lava_ramp(t, hot_color.rgb, core_color.rgb);
@@ -99,6 +97,7 @@ void fragment() {
 	ALBEDO = mix(crust_color.rgb, col * 0.25, molten);
 	ROUGHNESS = mix(0.28, 0.55, molten);
 	SPECULAR = 0.6;
-	NORMAL = lava_bump(NORMAL, VERTEX, h, bump * (1.0 - molten * 0.7));
+	// No bump from screen-space slopes: it broke along the strand's triangle
+	// edges into black hairlines up close. The plates show in colour alone.
 	EMISSION = col * g * heat;
 }

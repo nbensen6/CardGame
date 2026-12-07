@@ -96,3 +96,16 @@ blocks stay stone. The drops use the same look.
 | 5c | Cracks only near seams; strands still a white band (plates as wide as the strand). |
 | 5d | Plates scaled to the strand, cooler base melt: reads as lava up close. |
 | 5e | Far speckle faded out by screen size. |
+
+## Round 6 — black lines up close (2026-12-06)
+
+Nick: "from far away the lava looks good but when you zoom in it gets black
+lines in it". Three causes, found by a debug render of the strands' UVs:
+- the crust plates were black with hard edges: now dull-red skin, hotter at
+  the rim, melting softly into the crack round it;
+- the surface bump from screen-space slopes broke along triangle edges into
+  hairlines: removed, plates show in colour alone;
+- the plate size followed `cool`, which changes across a strand, so toward
+  its edges the cells were squeezed to specks (a band of dashes): one size.
+The traced paths are also smoothed and pushed clear of the rock now
+(`_smooth`, `_clear`), so a strand can't fold or let the rock through.
