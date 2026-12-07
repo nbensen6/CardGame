@@ -12,7 +12,7 @@ REM to (-8000,-8000) didn't help either, because Godot clamps that back to the
 REM main screen's corner. Only project settings apply at window creation, and
 REM override.cfg is the one way to change them for a single run:
 REM   no_focus               - the window is never activated, so no tab-out
-REM   initial_position_type=3 (centre of screen N), initial_screen=0 - screen 0,
+REM   initial_position_type=3 (centre of screen N), initial_screen=1 - screen 1,
 REM                            which on this machine is the SECOND monitor
 REM game/override.cfg is now a PERMANENT local file (see its own header) so
 REM every run stays off-screen, not just this harness. This only writes one if
@@ -25,7 +25,7 @@ if not exist "%OV%" (
     echo [display]
     echo window/size/no_focus=true
     echo window/size/initial_position_type=3
-    echo window/size/initial_screen=0
+    echo window/size/initial_screen=1
   )
   set "MADE_OV=1"
 )
