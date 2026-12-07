@@ -22,3 +22,15 @@ with a generic silhouette; jetpack + wrench; colours as on the cards.
 | Pass | Sil | Prop | Hygiene | Colour | Style | Total | Notes |
 |---|---|---|---|---|---|---|---|
 | 1 | – | – | – | – | – | – | Meshy thumbnail only so far: reads as the card goblin. In-arena capture pending (Nick was playing; no windowed Godot). |
+
+## Round 2 (2026-12-06)
+Nick: black teeth, grey eye whites, two satchels a side, distorted backpack.
+- New front/side/back views that agree (goblin_c4; one white fang, painted
+  solid on the images), multi-image-to-3d with meshy-7 4k, remesh 15k, rig,
+  same three clips. 61 credits.
+- The backpack still bent: not the generation (the unrigged model's tank is a
+  clean cylinder) but Meshy's auto-rig, which skins the tank to the spine and
+  both shoulders. `tools/blender/ai/goblin_rigid_gear.py` ties every tank
+  vertex to Spine and the wrench + hand to RightHand, so both move as solid
+  objects. Checked posed (Idle 0, swing 0.9) with `game/tools/hunter_look.gd`
+  and in the arena.
