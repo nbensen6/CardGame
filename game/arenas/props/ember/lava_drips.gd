@@ -135,14 +135,14 @@ func _fit() -> void:
 		drips.preprocess = life
 		drips.amount = maxi(3, int(round(rate * life)))
 	if vary and drips.color_ramp != null and not drips.has_meta("own_ramp"):
-		# The drops in this pillar's colours: its core at the head, its melt
-		# cooling down the tail.
+		# The drops in this pillar's colours, cooling as they fall: the
+		# colour is the melt, the alpha how hot it still is (lava_blob).
 		var g := Gradient.new()
-		g.offsets = PackedFloat32Array([0.0, 0.06, 0.4, 0.85, 1.0])
+		g.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
 		var c: Color = look.core
 		var h: Color = look.hot
-		g.colors = PackedColorArray([Color(c, 0.0), Color(c, 1.0), Color(h, 0.95),
-			Color(h.darkened(0.25), 0.7), Color(h.darkened(0.5), 0.0)])
+		g.colors = PackedColorArray([Color(h.lerp(c, 0.35), 1.0), Color(h, 0.9),
+			Color(h.darkened(0.2), 0.55)])
 		drips.color_ramp = g
 		drips.set_meta("own_ramp", true)
 	for n in ["Splash", "Spray"]:

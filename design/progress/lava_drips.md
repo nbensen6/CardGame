@@ -47,3 +47,17 @@ look like the new lava you added in".
   thick pours, many thin trickles, short runs crusting over), and its own heat
   and colour (deep red to yellow-white), flow speed, crust, drip timing and
   drop rate, shared by its strands, seams and drops.
+
+## Round 3 — the falling drops redesigned (2026-12-06)
+
+Nick, with a screenshot of the old drops: thin orange lines hanging in the air
+by the pillars, "i would like to redesign it". They were additive quads
+stretched to 2.6x their length as they fell: streaks, not drops.
+
+Now a drop is a blob (`lava_blob.gdshader` on a small sphere): a round hot
+head leading the fall, the trailing half drawn into a short tail, crust skin
+sliding back over it, lit by the scene, glowing from its melt, in its pillar's
+colour and cooling as it falls. It draws out to at most 1.35x, so never a line
+(and not the opaque "orange bars" of the first version either: those were
+long, flat-coloured capsules). `tools/build_lava_drips.gd` is retired: it would
+regenerate lava_drips.tscn and wipe all of this.

@@ -32674,11 +32674,15 @@ func _test_party_hud_uses_the_card_style_icons() -> void:
 func _test_lava_drips_and_motes_glow() -> void:
 	var set := (load("res://arenas/props/ember/lava_drips.tscn") as PackedScene).instantiate()
 	var drops := set.get_node("LavaDrips") as CPUParticles3D
-	_expect(drops.mesh is QuadMesh, "a drop is a camera-facing quad, not a capsule")
-	var sh := ((drops.mesh as QuadMesh).material as ShaderMaterial).shader
-	_expect(sh.code.contains("blend_add") and sh.code.contains("skip_vertex_transform"),
-		"the drop glows and turns about its fall axis")
-	_expect(drops.split_scale and drops.scale_curve_y != null, "the drop stretches as it falls")
+	# Redesigned (Nick, 2026-12-06: the drops were glowing lines in the air,
+	# "i would like to redesign it"): a molten blob, the strands' melt, with
+	# a short tail, not a streak and not a bar.
+	_expect(drops.mesh is SphereMesh, "a drop is a blob, not a streak")
+	var sh := ((drops.mesh as SphereMesh).material as ShaderMaterial).shader
+	_expect(sh.resource_path.ends_with("lava_blob.gdshader") and sh.code.contains("EMISSION"),
+		"the drop is melt that glows (lava_blob.gdshader)")
+	_expect(drops.split_scale and drops.scale_curve_y != null and drops.scale_curve_y.sample(1.0) < 1.6,
+		"the drop draws out a little as it falls, never into a line")
 	set.free()
 	_expect(Combat3D.MOTE_SHADER.code.contains("blend_add"), "the rising motes glow additively")
 

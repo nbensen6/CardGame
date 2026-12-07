@@ -18,6 +18,14 @@ const SPOTS := 48
 
 
 func _init() -> void:
+	# RETIRED 2026-12-06: lava_drips.tscn is hand-kept now (strands, beads,
+	# blob drops, splashes; see design/progress/lava_drips.md), and this would
+	# overwrite all of it with the old scattered drops. The strands are built by
+	# tools/build_lava_strands.gd.
+	if not OS.get_cmdline_user_args().has("--really"):
+		print("build_lava_drips.gd is retired: it would overwrite lava_drips.tscn. See tools/build_lava_strands.gd.")
+		quit()
+		return
 	var mesh := load(MESH) as Mesh
 	var img := (load(ALBEDO) as Texture2D).get_image()
 	if img.is_compressed():
