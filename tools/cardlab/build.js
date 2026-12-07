@@ -901,6 +901,7 @@ section#gallery.on{margin-top:18px}
 .altsheet{height:min(56vh,520px);max-width:100%;background-repeat:no-repeat;border-radius:10px;background-color:#0d0e11}
 .altturn{width:min(420px,90%);min-height:34px}
 .altcap{font-size:11.5px;color:var(--dim);text-align:center;word-break:break-all}
+.altmiss{color:#e8b86a;word-break:normal;line-height:1.5;padding:18px 10px;border:1px dashed var(--line);border-radius:8px}
 /* card editor: thumb-sized controls (CLAUDE.md §5), every note visible, no hover */
 .edbox{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel2,#202329)}
 .edbox summary{font-family:inherit;font-size:13px;color:var(--ink);font-weight:600}
@@ -1474,6 +1475,21 @@ function altArtWire(c, box){
     };
   });
 }
+/* A picture that will not load says why, instead of leaving a blank box.
+   The usual cause: the page is rebuilt on every load, but serve.js is only
+   read when the lab starts, so a lab started before a new art route was added
+   answers 404 for it until it is restarted. */
+function altProbe(view, url){
+  const im = new Image();
+  im.onerror = function(){
+    if (!view.isConnected) return;
+    view.innerHTML = '<div class="altcap altmiss">This art did not load (' + esc(url) + ').<br>' +
+      'If the Card Lab was started before this viewer existed, close its window and start it again - ' +
+      'the page updates on reload, but the server only on restart.</div>';
+  };
+  im.src = url;
+}
+
 function altShow(c, kind, view){
   const id = encodeURIComponent(c.id);
   if (kind === "full") {
@@ -1485,6 +1501,7 @@ function altShow(c, kind, view){
     const set = kind.slice(6);
     view.innerHTML = '<img class="altimg" src="/style/' + encodeURIComponent(set) + '/' + id + '.png" alt="' + esc(set) + '">' +
       '<div class="altcap">Style test: ' + esc(set) + ' - design/concepts/cards/style-test/' + esc(set) + '/' + esc(c.id) + '.png</div>';
+    altProbe(view, "/style/" + encodeURIComponent(set) + "/" + id + ".png");
     return;
   }
   // 3D: one cell of the sheet at a time, ping-ponging through the turn.
@@ -1502,6 +1519,7 @@ function altShow(c, kind, view){
     turn.value = i;
   }
   show(0);
+  altProbe(view, "/art3d/" + id + ".png");
   altTimer = setInterval(function(){
     if (!sheet.isConnected) { clearInterval(altTimer); altTimer = null; return; }
     f += dir;
