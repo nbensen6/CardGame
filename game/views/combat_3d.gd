@@ -12108,7 +12108,9 @@ const FAN_TUCK := 26.0        # px the whole hand sits below its band, out of th
 ## card fall off the bottom of the screen - that is what "out of the way"
 ## means and the reference does exactly the same - so a hover has to lift far
 ## enough to bring the rules text back into view, not just nudge it.
-const FAN_RISE := 96.0        # px a hovered card lifts, clear of the deep tuck
+## Nick, 2026-12-06: "make it so the cards that are hovered move up slightly
+## instead of really far from the hand" (was 96 px and 1.34x).
+const FAN_RISE := 34.0        # px a hovered card lifts, clear of the deep tuck
 ## How much a hovered card GROWS.
 ##
 ## Nick, on the Slay the Spire hand: "you cannot even see the information of the
@@ -12117,7 +12119,7 @@ const FAN_RISE := 96.0        # px a hovered card lifts, clear of the deep tuck
 ## and its art and nothing else; hovering blows it up to about a third again its
 ## size and THAT is where the rules become readable. Their cards feel larger
 ## because the one you are looking at is.
-const FAN_HOVER_SCALE := 1.34
+const FAN_HOVER_SCALE := 0.82
 ## A resting card's scale in the fan (checker r2 iter 20). TARGET's hand is
 ## about a fifth of the frame, ours took nearly a third and hid the Frog's
 ## pedestal and HP bar behind it: both critics put the Frog's rock MAJOR.

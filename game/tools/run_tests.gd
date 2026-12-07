@@ -32531,12 +32531,15 @@ func _test_lab_card_is_round_and_rings_on_hover() -> void:
 		_expect(cv._foil != null and cv._foil.get_parent() == mask,
 			"the foil sheen is clipped by the mask too, not a square over the rim")
 	_expect(cv._clock == null, "a timed Lab card has no hourglass")
-	var ring := cv.get_node_or_null("LabHoverRing") as Control
-	_expect(ring != null and not ring.visible, "the hover ring is hidden at rest")
+	# Nick, 2026-12-06: hover highlights the face, no ring.
+	var ring := cv.find_child("LabHoverRing", true, false) as Control
+	var glow := cv.find_child("LabHighlight", true, false) as Control
+	_expect(glow != null and not glow.visible, "the hover highlight is off at rest")
 	cv._on_hover()
-	_expect(ring != null and ring.visible, "hover shows the ring, like the Lab's :hover")
+	_expect(glow != null and glow.visible, "hover highlights the card")
+	_expect(ring == null or not ring.visible, "hover shows no ring round the border")
 	cv._on_unhover()
-	_expect(ring != null and not ring.visible, "leaving hides it again")
+	_expect(glow != null and not glow.visible, "leaving takes the highlight off")
 	cv.free()
 
 

@@ -1929,6 +1929,8 @@ const LAB_RECT_SHADER := preload("res://ui/lab_rect.gdshader")
 var _lab_ring: Panel = null
 var _lab_mask: Panel = null
 var _lab_rim: Panel = null
+var _lab_glow: ColorRect = null
+const LAB_HIGHLIGHT := 0.10   # how much white the hover adds to the face
 const LAB_HOVER_RING := 2.0
 func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 0),
 		painted: Dictionary = {}) -> void:
@@ -1990,6 +1992,18 @@ func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 
 	host.add_child(mask)
 	mask.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_lab_mask = mask
+	# The hover highlight: a soft white wash added over the whole face, inside
+	# the rounded clip so it keeps the card's shape.
+	_lab_glow = ColorRect.new()
+	_lab_glow.name = "LabHighlight"
+	_lab_glow.color = Color(1, 1, 1, LAB_HIGHLIGHT)
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_lab_glow.material = add
+	_lab_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lab_glow.visible = false
+	mask.add_child(_lab_glow)
+	_lab_glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_lab_rim = null
 	if not painted.is_empty():
 		# The painted frame replaces the fill and the drawn rim: it goes right
@@ -3738,8 +3752,10 @@ func lab_face() -> bool:
 
 func _on_hover() -> void:
 	# Optional accelerator only — cards remain fully usable by tap (§5).
-	if is_instance_valid(_lab_ring):
-		_lab_ring.visible = true
+	# Nick, 2026-12-06: "remove the border while hovered and just make it
+	# highlighted": the face brightens, no ring.
+	if is_instance_valid(_lab_glow):
+		_lab_glow.visible = true
 	# A rail card slides out of the column instead of scaling: it's already as
 	# wide as the rail, so growing it would just clip on the screen edge.
 	if _compact:
@@ -3750,8 +3766,8 @@ func _on_hover() -> void:
 
 
 func _on_unhover() -> void:
-	if is_instance_valid(_lab_ring):
-		_lab_ring.visible = false
+	if is_instance_valid(_lab_glow):
+		_lab_glow.visible = false
 	if _compact:
 		position.x = 0.0
 		return
