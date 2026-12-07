@@ -93,13 +93,3 @@ every file, and its README the exact numbers. Follow the same steps for the next
   `card_inspect.gd _apply_turn`.
 - **Sharpness:** LiveWindow `RES` and the inspector's physical-pixel viewport
   (`_fit`).
-
-## Things that touch the ground
-
-Anything that stands on the far layer's ground or water (a stone in a pond, a
-golem on a bank) floats as the card turns: it slides over the far layer and its
-cut-off bottom shows. Give it a patch of that ground at its own depth:
-`lay.gd pool <object layer> <far layer> <out> x0 y0 x1 y1 n` copies a soft-edged
-patch of the far layer's water under the object (water only, so bank rocks are
-not doubled). Check it tipped up and down, not only turned side to side: tipping
-is where a floating base shows most.
