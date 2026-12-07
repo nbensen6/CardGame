@@ -45,6 +45,22 @@ function safe(fn, fallback) {
   try { return fn(); } catch { return fallback; }
 }
 
+/** Every field the game reads off a card, from core/card.gd itself: its kind
+ *  (int, bool, String, Dictionary), its default and its comment. The card
+ *  editor builds its "add an effect" list from this, so a field added to the
+ *  game shows up in the Lab without anyone remembering to list it here. */
+const SCHEMA = safe(() => {
+  const gd = fs.readFileSync(path.join(DATA, "..", "core", "card.gd"), "utf8");
+  const defaults = {};
+  for (const m of gd.matchAll(/d\.get\("([a-z_]+)",\s*([^)]*)\)/g)) defaults[m[1]] = m[2].trim();
+  const out = [];
+  for (const m of gd.matchAll(/^var ([a-z_]+): (int|bool|String|Dictionary)\b[^#\n]*(?:#\s*(.*))?$/gm)) {
+    if (!(m[1] in defaults) || m[1] === "id" || m[1] === "upgraded") continue;
+    out.push({ f: m[1], kind: m[2], def: defaults[m[1]], note: (m[3] || "").trim() });
+  }
+  return out;
+}, []);
+
 const CARDS = cardsFile.cards;
 const CHARS = charsFile.characters;
 const CHAR_ORDER = charsFile.order || Object.keys(CHARS);
@@ -583,6 +599,7 @@ const payload = {
   comboGaps,
   curveAll,
   items: ITEMS,
+  schema: STANDALONE ? [] : SCHEMA,
   counts: {
     cards: model.length,
     timed: model.filter((c) => c.timed).length,
@@ -842,6 +859,26 @@ section#gallery.on{margin-top:18px}
   padding:2px 9px;font-size:12px;color:var(--ink)}
 .artmodal .who{font-size:12.5px;color:var(--dim)}
 .artmodal .who b{color:var(--ink);font-weight:600}
+/* card editor: thumb-sized controls (CLAUDE.md §5), every note visible, no hover */
+.edbox{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel2,#202329)}
+.edbox summary{font-family:inherit;font-size:13px;color:var(--ink);font-weight:600}
+.edsec{margin:10px 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.edgrid{display:flex;flex-direction:column;gap:6px}
+.edrow{display:grid;grid-template-columns:minmax(120px,1fr) minmax(90px,1.2fr) 34px;gap:6px;align-items:center}
+.edrow label{font-size:13px}
+.edrow .ednote{grid-column:1/-1;margin-top:-2px}
+.edbox input[type=text],.edbox input[type=number],.edbox select,.edbox textarea{min-height:34px;box-sizing:border-box;
+  background:#0d0e11;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:inherit;font-size:13px;width:100%}
+.edbox textarea{resize:vertical}
+.edbox input[type=checkbox]{width:22px;height:22px;justify-self:start}
+.edbox .bad{border-color:#e05555}
+.edx{min-height:34px;background:none;border:1px solid var(--line);border-radius:6px;color:var(--dim);font-size:18px;cursor:pointer}
+.edadd{margin-top:6px}
+.edline{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.edbtn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel,#191b20);color:var(--ink);cursor:pointer;font:inherit;font-size:13px}
+.edbtn.save{background:var(--gold,#c8a44a);color:#111;border-color:transparent;font-weight:600}
+.ednote{font-size:11.5px;color:var(--dim);line-height:1.4}
+.edstat{font-size:12.5px;color:var(--gold,#c8a44a)}
 @media (max-width:640px){
   .ggrid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
   #gq{margin-left:0;min-width:0;width:100%}
@@ -1062,6 +1099,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>goTab(b.dataset
       <div class="cap">
         <h3>\${esc(c.name)}</h3>
         \${factsHtml(c)}
+        <div class="ed" id="ed"></div>
         <code>game/assets/cardart/\${esc(id)}.png</code>
         <label class="drop">
           <input type="file" accept="image/png" data-card="\${esc(id)}">
@@ -1071,7 +1109,12 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>goTab(b.dataset
         <div class="why">\${why}</div>
       </div>\`;
     modal.classList.add("on");
+    if (D.schema && D.schema.length) cardEditor(id, $("#ed"));
   }
+  // Back on the card you just saved (the page reloads to rebuild from the file).
+  const reopen = (location.hash.match(/^#card=([A-Za-z0-9_]+)$/) || [])[1];
+  // After load: the editor code further down the page has to exist first.
+  if (reopen && byId[reopen]) addEventListener("load", function(){ history.replaceState(null, "", location.pathname); openArt(reopen); });
   // Upload straight from the modal. The Lab already knows which card you have
   // open, so it names the file — which is the whole point of doing it here
   // rather than in a folder, where getting one of 187 ids wrong is silent.
@@ -1354,6 +1397,156 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>goTab(b.dataset
    Art is the game's own if it has some, else the newest concept (marked NEW),
    else the shared icon. Written with plain strings, not template literals,
    because this whole page is itself a template literal in build.js. */
+/* ---------- card editor ----------------------------------------------------
+   Nick, 2026-12-06: "if i make changes in card lab for rebalancing cards i will
+   see those changes in game? ... i would like the ability to edit the card all
+   together like timing". Saves the card's own line in game/data/cards.json
+   (serve.js /card/<id>), the file the game reads its cards from. */
+const ED_LABEL = {
+  damage:"Damage", hits:"Hits (times the damage lands)", block:"Block", ally_block:"Ally Block",
+  grip:"Climb", ally_grip:"Ally climbs", wound:"Poison", vulnerable:"Expose",
+  strength:"Strength", dexterity:"Dexterity", draw:"Draw", rhythm:"Rhythm",
+  ally_energy:"Ally Energy", taunt:"Taunt", frail:"Frail", thorns:"Thorns",
+  ally_heal:"Heal an ally", light_gain:"Gain Light", light_cost:"Spend Light",
+  timed:"Timed (plays the timing bar)", timed_damage:"Good hit: bonus damage",
+  timed_grip:"Good hit: bonus climb", timed_block:"Good hit: bonus Block",
+  timed_ally_block:"Good hit: bonus ally Block", timed_hits:"Timing windows in a row",
+  create:"Build card (id)", exhaust_pick:"Burn a card", targets_hold:"Climb to the next hold",
+  damage_per_rhythm:"Damage per Rhythm", grip_per_rhythm:"Climb per Rhythm",
+  damage_per_foothold:"Damage per Height", damage_per_ally_foothold:"Damage per ally Height",
+  damage_per_wound:"Damage per Poison", damage_per_vulnerable:"Damage per Expose",
+  pull_ally:"Pull ally up (within)", sac_ally_grip:"Burn a card: ally climbs",
+};
+const ED_BASIC = ["name","cost","type","rarity","target","icon","text"];
+function edLabel(f){ return ED_LABEL[f] || (f.charAt(0).toUpperCase() + f.slice(1)).split("_").join(" "); }
+function edPost(url, card){
+  return fetch(url, { method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify(card) })
+    .then(function(r){ return r.text().then(function(t){ if(!r.ok) throw new Error(t); return t; }); });
+}
+function cardEditor(id, host){
+  const c = D.cards.find(function(x){ return x.id === id; });
+  if (!c || !host) return;
+  const S = {}; D.schema.forEach(function(s){ S[s.f] = s; });
+  const card = JSON.parse(JSON.stringify(c.fields));   // the line as it is in cards.json
+  const types = Array.from(new Set(D.cards.map(function(x){ return x.type; }).concat(["attack","skill","power"])))
+    .filter(function(t){ return t && t !== "—"; });
+  let auto = false;                                     // text follows the numbers?
+
+  function input(f){
+    const s = S[f] || { kind: typeof card[f] === "number" ? "int" : typeof card[f] === "boolean" ? "bool" : "String" };
+    const v = card[f];
+    if (f === "type" || f === "rarity" || f === "target") {
+      const opts = f === "type" ? types : f === "rarity" ? ["common","uncommon","rare"] : ["self","ally","enemy"];
+      if (v && opts.indexOf(v) < 0) opts.push(v);
+      return '<select data-f="' + f + '">' + opts.map(function(o){
+        return '<option' + (o === v ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") + "</select>";
+    }
+    if (s.kind === "bool") return '<input type="checkbox" data-f="' + f + '"' + (v ? " checked" : "") + ">";
+    if (s.kind === "int") return '<input type="number" step="1" data-f="' + f + '" value="' + esc(v == null ? 0 : v) + '">';
+    if (s.kind === "Dictionary") return '<input type="text" data-f="' + f + '" data-json="1" value="' + esc(JSON.stringify(v || {})) + '">';
+    return '<input type="text" data-f="' + f + '" value="' + esc(v == null ? "" : v) + '">';
+  }
+  function row(f, removable){
+    const note = S[f] && S[f].note && ED_BASIC.indexOf(f) < 0 ? '<div class="ednote">' + esc(S[f].note) + "</div>" : "";
+    return '<div class="edrow"><label>' + esc(edLabel(f)) + "</label>" + input(f) +
+      (removable ? '<button type="button" class="edx" data-rm="' + f + '" aria-label="Remove ' + esc(edLabel(f)) + '">&times;</button>' : "<span></span>") +
+      note + "</div>";
+  }
+  function draw(){
+    const timing = Object.keys(card).filter(function(f){ return f.indexOf("timed_") === 0; });
+    const effects = Object.keys(card).filter(function(f){
+      return ED_BASIC.indexOf(f) < 0 && f !== "timed" && f.indexOf("timed_") !== 0; });
+    const addable = D.schema.filter(function(s){
+      return !(s.f in card) && ED_BASIC.indexOf(s.f) < 0 && s.f !== "timed"; });
+    const addEff = addable.filter(function(s){ return s.f.indexOf("timed_") !== 0; });
+    const addTim = addable.filter(function(s){ return s.f.indexOf("timed_") === 0; });
+    function adder(list, what){
+      return list.length ? '<select class="edadd"><option value="">+ add ' + what + "</option>" +
+        list.map(function(s){ return '<option value="' + s.f + '">' + esc(edLabel(s.f)) + "</option>"; }).join("") + "</select>" : "";
+    }
+    host.innerHTML =
+      '<details class="edbox" open><summary>Edit this card</summary>' +
+      '<div class="edgrid">' + ["name","cost","type","rarity","target"].map(function(f){ return row(f, false); }).join("") + "</div>" +
+      '<div class="edsec">Card text</div>' +
+      '<textarea data-f="text" rows="2">' + esc(card.text || "") + "</textarea>" +
+      '<div class="edline"><button type="button" class="edbtn" data-act="describe">Write text from the numbers</button>' +
+      '<span class="ednote">' + (auto ? "Text follows the numbers as you change them." : "Your own wording - kept as typed.") + "</span></div>" +
+      '<div class="edsec">Effects</div>' +
+      '<div class="edgrid">' + effects.map(function(f){ return row(f, true); }).join("") + "</div>" + adder(addEff, "an effect") +
+      '<div class="edsec">Timing</div>' +
+      '<div class="edgrid">' + row("timed", false) +
+      (card.timed ? timing.map(function(f){ return row(f, true); }).join("") : "") + "</div>" +
+      (card.timed ? adder(addTim, "a timing bonus") : "") +
+      '<div class="edline"><button type="button" class="edbtn save" data-act="save">Save to the game</button>' +
+      '<span class="edstat" id="edstat"></span></div>' +
+      '<div class="ednote">Saves into game/data/cards.json. The game loads cards when it starts, so close and reopen the game to play the new version.</div>' +
+      "</details>";
+  }
+  function read(el){
+    const f = el.dataset.f;
+    if (el.type === "checkbox") card[f] = el.checked;
+    else if (el.type === "number") card[f] = Math.round(Number(el.value) || 0);
+    else if (el.dataset.json) { try { card[f] = JSON.parse(el.value || "{}"); el.classList.remove("bad"); } catch(e) { el.classList.add("bad"); } }
+    else card[f] = el.value;
+  }
+  function redescribe(){
+    if (!auto) return;
+    edPost("/describe", card).then(function(t){
+      if (!auto || !t) return;
+      card.text = t;
+      const ta = host.querySelector("textarea[data-f=text]");
+      if (ta) ta.value = t;
+    }).catch(function(){});
+  }
+  host.addEventListener("input", function(e){
+    const el = e.target.closest("[data-f]");
+    if (!el) return;
+    read(el);
+    if (el.dataset.f === "text") auto = false;
+    else if (el.type !== "checkbox" && el.tagName !== "SELECT") redescribe();
+  });
+  host.addEventListener("change", function(e){
+    const add = e.target.closest(".edadd");
+    if (add && add.value) {
+      const s = S[add.value];
+      card[add.value] = s.kind === "bool" ? true : s.kind === "int" ? 1 : s.kind === "Dictionary" ? {} : "";
+      draw(); redescribe(); return;
+    }
+    const el = e.target.closest("[data-f]");
+    if (!el) return;
+    if (el.type === "checkbox" || el.tagName === "SELECT") {
+      read(el);
+      if (el.type === "checkbox" && !el.checked && !(el.dataset.f in c.fields)) delete card[el.dataset.f];
+      if (el.dataset.f === "timed") draw();
+      redescribe();
+    }
+  });
+  host.addEventListener("click", function(e){
+    const rm = e.target.closest("[data-rm]");
+    if (rm) { delete card[rm.dataset.rm]; draw(); redescribe(); return; }
+    const b = e.target.closest("[data-act]");
+    if (!b) return;
+    const stat = host.querySelector("#edstat");
+    if (b.dataset.act === "describe") {
+      auto = true;
+      edPost("/describe", card).then(function(t){ card.text = t; draw(); })
+        .catch(function(err){ stat.textContent = "failed: " + err.message; });
+    } else if (b.dataset.act === "save") {
+      if (host.querySelector(".bad")) { stat.textContent = "fix the red field first"; return; }
+      stat.textContent = "saving...";
+      edPost("/card/" + encodeURIComponent(id), card).then(function(){
+        stat.textContent = "saved";
+        location.hash = "card=" + id;
+        location.reload();
+      }).catch(function(err){ stat.textContent = "not saved: " + err.message; });
+    }
+  });
+  // The text follows the numbers only if it already said exactly what they do;
+  // a card with its own wording keeps it until you ask.
+  edPost("/describe", card).then(function(t){ auto = !!t && t === (card.text || ""); draw(); })
+    .catch(function(){ draw(); });
+  draw();
+}
 function factsHtml(c){
   const bits = [c.cost + " energy", c.type, c.rarity];
   if (c.target && c.target !== "—") bits.push("targets " + c.target);

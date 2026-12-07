@@ -98,6 +98,68 @@ function commitArt(id, file) {
   });
 }
 
+const { describe } = require("./rewrite-text.js");
+const CARDS_FILE = path.join(ROOT, "game", "data", "cards.json");
+
+/** A small JSON body (a card is well under 4 KB), parsed, or a 400. */
+function readJson(req, res, then) {
+  const chunks = [];
+  let size = 0;
+  req.on("data", (c) => {
+    size += c.length;
+    if (size > 64 * 1024) { req.destroy(); return; }
+    chunks.push(c);
+  });
+  req.on("end", () => {
+    let v;
+    try { v = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch (e) { v = null; }
+    if (!v || typeof v !== "object" || Array.isArray(v)) {
+      res.writeHead(400, { "content-type": "text/plain" });
+      return res.end("not a card");
+    }
+    then(v);
+  });
+}
+
+/** One value the way cards.json writes it: `{"a": 1, "b": [2, 3]}`. */
+function fmt(v) {
+  if (Array.isArray(v)) return "[" + v.map(fmt).join(", ") + "]";
+  if (v && typeof v === "object") {
+    return "{" + Object.entries(v).map(([k, x]) => JSON.stringify(k) + ": " + fmt(x)).join(", ") + "}";
+  }
+  return JSON.stringify(v);
+}
+
+/** Only flat values and the small dicts cards already use (condition,
+ *  condition_bonus, rule_upgrade); keys are plain snake_case. */
+function checkCard(card, depth) {
+  for (const [k, v] of Object.entries(card)) {
+    if (!/^[a-z_]+$/.test(k)) throw new Error("bad field name: " + k);
+    const t = typeof v;
+    if (t === "number" && !Number.isFinite(v)) throw new Error(k + " is not a number");
+    if (v && t === "object" && !Array.isArray(v) && depth < 2) { checkCard(v, depth + 1); continue; }
+    if (!["number", "boolean", "string"].includes(t)) throw new Error(k + " has an unsupported value");
+  }
+}
+
+function saveCard(id, card) {
+  checkCard(card, 0);
+  if (!String(card.name || "").trim()) throw new Error("a card needs a name");
+  const src = fs.readFileSync(CARDS_FILE, "utf8");
+  if (!(id in JSON.parse(src).cards)) throw new Error("no card " + id + " in cards.json");
+  const eol = src.includes("\r\n") ? "\r\n" : "\n";
+  const lines = src.split(/\r?\n/);
+  const i = lines.findIndex((l) => l.trimStart().startsWith(JSON.stringify(id) + ":"));
+  if (i < 0) throw new Error("no line for " + id);
+  const indent = lines[i].match(/^\s*/)[0];
+  const comma = lines[i].trimEnd().endsWith(",") ? "," : "";
+  lines[i] = indent + JSON.stringify(id) + ": " + fmt(card) + comma;
+  const out = lines.join(eol);
+  const back = JSON.parse(out); // never write a file that no longer parses
+  if (JSON.stringify(back.cards[id]) !== JSON.stringify(card)) throw new Error("write check failed");
+  fs.writeFileSync(CARDS_FILE, out, "utf8");
+}
+
 http
   .createServer((req, res) => {
     const url = (req.url || "/").split("?")[0];
@@ -152,6 +214,34 @@ http
     // its basename and checked against a strict pattern first. A dev server
     // bound to 0.0.0.0 that accepts writes is worth being careful about even on
     // a home network.
+    // Card editing (Nick, 2026-12-06: "if i make changes in card lab for
+    // rebalancing cards i will see those changes in game ... i would like the
+    // ability to edit the card all together like timing").
+    //
+    // POST /describe   {card}  -> the rules text describe() writes for those numbers
+    // POST /card/<id>  {card}  -> replaces that card's line in game/data/cards.json
+    //
+    // The game reads cards.json at start-up, so a saved edit is in the next
+    // game you launch. Only an existing card's own line is touched; the file
+    // keeps its one-card-per-line shape and is re-parsed before it is written.
+    if (req.method === "POST" && (url === "/describe" || /^\/card\/[A-Za-z0-9_]+$/.test(url))) {
+      return readJson(req, res, (card) => {
+        if (url === "/describe") {
+          res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+          return res.end(describe(card));
+        }
+        const id = url.slice("/card/".length);
+        try {
+          saveCard(id, card);
+        } catch (e) {
+          res.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
+          return res.end(String(e.message || e));
+        }
+        console.log("card edit: saved " + id + " -> " + (card.text || ""));
+        res.writeHead(200, { "content-type": "text/plain" });
+        res.end("ok");
+      });
+    }
     const put = url.match(/^\/upload\/([A-Za-z0-9_]+)$/);
     if (put && req.method === "POST") {
       const dir = path.join(ROOT, "game", "assets", "cardart");

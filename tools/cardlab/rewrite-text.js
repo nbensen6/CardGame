@@ -103,6 +103,11 @@ function describe(c) {
   return out.join(" ");
 }
 
+module.exports = { describe };
+
+// Run as a script: rewrite every card. Required (the Card Lab server does, to
+// draft a card's text from its numbers): only describe() is used.
+if (require.main === module) {
 const src = fs.readFileSync(FILE, "utf8");
 const data = JSON.parse(src);
 
@@ -141,4 +146,5 @@ if (WRITE) {
   console.log(`written → ${FILE}`);
 } else {
   console.log("(dry run — pass --write to apply)");
+}
 }
