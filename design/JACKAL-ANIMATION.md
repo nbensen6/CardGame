@@ -16,7 +16,17 @@ Everything in `BEAST_CLIPS` and `graft_beast_clips` (`combat_3d.gd`); measured w
 | 7. Shrinks when hit | Recoil keeps the push-back, drops the scale | — |
 | 10. Hand deals mid-swing | The hand waits for the clip, less 0.3 s; the lunge reads its strength from the clip | — |
 
-Not touched: the floating left foot (6, 2 cm), foot slide (8, back to the raw clips' numbers), the death fall (9). The guard is a held pose, not a real block; a Meshy Block clip would beat it, but every move now reads differently, so no credits were spent.
+Fixed later the same day (Nick: "start there"):
+
+| Issue | Fix | Measured |
+|---|---|---|
+| 6. Left foot floats | No frame of Idle sets it down (always 2.1 cm up, toe 2.9; the right 0.5). An offline solve re-bent both legs on the held pose; `JACKAL_PLANTED_LEGS`, applied by `pin_clip` | idle and flinch: both feet within 0.1 cm of rest, no slide |
+| 9. Death falls flat into the lava | `death` stops at the forward sag onto its knees (`trim` [0, 0.47]), holds it (`hold` 3.4 s), and sinks the whole titan under the lava (`sink`, `death_sink`) | seen in the arena with `shot.cmd state=3dreward deathat=` |
+| Static pieces | The smoke ribbons, the forearm's smoke curl and the shoulder's flame hook are gone from `cinder_jackal_v3.glb` itself (`tools/clean_glb.gd` rewrites only its index list from `files/meshy/jackal/cinder_jackal_v3_raw.glb`) | same 26042 triangles the old load-time cut left; bones and all six clips identical |
+
+Blender (4.1.1, now on G:) was tried for the model and NOT used: its glTF round trip keeps every pose but flips some bones' rest orientation 180 degrees (Spine02), and the fight's clip fixes work in bone-local axes.
+
+Still not touched: foot slide (8, back to the raw clips' numbers). The guard is a held pose, not a real block; a Meshy Block clip would beat it, but every move now reads differently, so no credits were spent.
 
 **How it is built.** `cinder_jackal_v3.glb` is a Meshy model on a 24-bone humanoid rig, carrying six Meshy library clips. The fight uses four of them, reworked at load by `graft_beast_clips` in `combat_3d.gd` (`BEAST_CLIPS`):
 

@@ -199,17 +199,15 @@ const SURFACE_FINISH := {
 	# warmer, higher floor stops the volumetric fog turning it to a flat shadow.
 	# Then (Nick: "i cant really see it"): "painted" drops the toon shading for
 	# Meshy's own colours (beast_painted.gdshader, out of the haze),
-	# "strip_wisps" cuts the still smoke ribbons out of the mesh, and "smoke"
-	# puts real drifting smoke on those bones instead (beast_smoke).
-	# "cut" drops the smoke curl on the right forearm (Nick, 2026-12-06: "fake
-	# smoke on its right arm thats static"). It is welded to the arm, so
-	# strip_wisps keeps it; the box is in the mesh's own (bind) space.
-	# The second box is the flame hook still standing off the shoulder after
-	# that (Nick, later the same day: "I dont want any static stuff coming out
-	# of the right arm at all"); found with screenshot.gd closeup=beast pickrect.
-	"cinder_jackal_v3": {"painted": true, "strip_wisps": true,
-		"cut": [AABB(Vector3(-1.17, 1.44, -0.37), Vector3(0.32, 0.26, 0.21)),
-			AABB(Vector3(-1.17, 1.36, -0.26), Vector3(0.22, 0.18, 0.21))],
+	# "smoke" puts real drifting smoke on the bones where Meshy had painted
+	# still smoke ribbons (beast_smoke).
+	# The ribbons, the smoke curl on the right forearm and the flame hook off the
+	# right shoulder (Nick, 2026-12-06: "I dont want any static stuff coming out
+	# of the right arm at all") are gone from the .glb itself now, not cut at
+	# every load: tools/clean_glb.gd rewrote its index list from
+	# design/files/meshy/jackal/cinder_jackal_v3_raw.glb (the command is in that
+	# tool's header). "strip_wisps" and "cut" still work for any other model.
+	"cinder_jackal_v3": {"painted": true,
 		# Both now pulse (beast_smoke's "burst"): a rare snort blown forward and
 		# down out of the muzzle (headfront's +Y is the snout's forward, -Z down),
 		# and the fist venting every few seconds (its bone axes put the model's
@@ -287,6 +285,11 @@ const BEAST_CLIPS := {
 		"idle": {"from": "cinder_jackal_v3.glb", "clip": "Idle", "slow": 2.0,
 			"face_front": ["Hips", "Spine02", "Spine01", "Spine", "neck", "Head"],
 			"calm": {"*": 1.0},
+			# Idle's first pose has the left foot 2.1 cm up (toe 2.9) and the right
+			# 0.5, and no frame of the clip sets them down. Both legs are re-bent
+			# so each foot and toe sits at its rest height where it stood
+			# (solved offline: design/JACKAL-ANIMATION.md, "Fixed later").
+			"pin": JACKAL_PLANTED_LEGS,
 			"breath": {"Spine02": 0.8, "Spine01": 0.6, "Spine": 0.4}, "breath_period": 4.0},
 		# Nick, 2026-12-06, "look into the animation of the jackal" (design/
 		# JACKAL-ANIMATION.md). Meshy's clips stand 40-60 degrees off the idle's
@@ -324,7 +327,13 @@ const BEAST_CLIPS := {
 			"slow": 1.1, "front": true, "counter": {"Spine": 0.35, "Spine01": 0.3, "Spine02": 0.25}, "calm": RIGID_HEAD},
 		"guard": {"from": "cinder_jackal_v3.glb", "clip": "Punch_Combo", "hit": 0.5, "lunge": 0.0,
 			"trim": [0.0, 0.05], "hold": 1.6, "front": true, "counter": {"Spine": 0.35, "Spine01": 0.3, "Spine02": 0.25}, "calm": {"*": 1.0}},
-		"death": {"from": "cinder_jackal_v3.glb", "clip": "dying_backwards", "slow": 1.4, "calm": RIGID_HEAD},
+		# dying_backwards topples onto its back, and in the arena it ended flat
+		# and half under the lava (design/JACKAL-ANIMATION.md, issue 9). Now it
+		# stops where the titan sags forward onto its knees ("trim"), holds
+		# that ("hold": the clip's length in seconds), and goes down into the
+		# lava ("sink": from that share of the clip, that share of its height).
+		"death": {"from": "cinder_jackal_v3.glb", "clip": "dying_backwards", "slow": 1.4, "calm": RIGID_HEAD,
+			"trim": [0.0, 0.47], "hold": 3.4, "sink": [0.3, 1.0]},
 	},
 }
 ## Crossfade between grafted clips, seconds: Idle hangs the arms at the hips
@@ -500,6 +509,34 @@ static func trim_clip(a: Animation, from: float, to: float) -> void:
 ## jackal still looks around too much. and its feet dont move around
 ## naturally": the idle swings its head and shuffles its weight foot to foot,
 ## which on a titan reads as fidgeting and as feet sliding over the ground.
+## The jackal's idle legs, planted: each bone's local rotation on the held
+## pose with both feet and toes at rest height and no slide (a small offline
+## solve on Idle's first pose after face_front and the full calm).
+const JACKAL_PLANTED_LEGS := {
+	"LeftUpLeg": Quaternion(0.985377, 0.116327, 0.107889, 0.062131),
+	"LeftLeg": Quaternion(0.213119, -0.098106, 0.088630, 0.968039),
+	"LeftFoot": Quaternion(-0.401906, 0.188578, -0.186733, 0.876379),
+	"RightUpLeg": Quaternion(0.975424, -0.139192, -0.143398, 0.092793),
+	"RightLeg": Quaternion(0.458117, 0.328219, -0.074038, 0.822751),
+	"RightFoot": Quaternion(-0.663961, -0.057326, 0.011073, 0.745484),
+}
+
+
+## Every rotation key of each named bone set to one pose: a held clip's bones
+## fixed where a solve put them (the jackal's planted feet).
+static func pin_clip(a: Animation, pins: Dictionary) -> void:
+	if pins.is_empty():
+		return
+	for t in a.get_track_count():
+		if a.track_get_type(t) != Animation.TYPE_ROTATION_3D:
+			continue
+		var bone := String(a.track_get_path(t).get_concatenated_subnames())
+		if not pins.has(bone):
+			continue
+		for k in a.track_get_key_count(t):
+			a.track_set_key_value(t, k, pins[bone])
+
+
 static func calm_clip(a: Animation, amounts: Dictionary) -> void:
 	for t in a.get_track_count():
 		var bone := String(a.track_get_path(t).get_concatenated_subnames())
@@ -683,6 +720,7 @@ static func graft_beast_clips(anim: AnimationPlayer, table: Dictionary) -> float
 				front_clip(a)
 			counter_clip(a, spec.get("counter", {}))
 			calm_clip(a, spec.get("calm", {}))
+			pin_clip(a, spec.get("pin", {}))
 			slow_clip(a, float(spec.get("slow", 1.0)))
 			if spec.has("hold"):
 				# A held pose (calm "*") as long as it needs to read.
@@ -12057,12 +12095,26 @@ func play_death() -> float:
 		_take_manual_control()
 		_free_dist_target = maxf(_dist, _dist_for_window(_window_for(maxf(_beast_box.size.y, 1.0) * 1.35)))
 	Engine.time_scale = DEATH_TIME_SCALE
+	var sink := death_sink(_beast_model_key)
 	get_tree().create_timer(DEATH_SLOWMO, true, false, true).timeout.connect(func() -> void:
 		Engine.time_scale = 1.0
 		if is_instance_valid(_beast_anim) and _beast_anim.has_animation("death"):
 			_beast_anim.clear_queue()
-			_beast_anim.play("death", 0.1))
+			_beast_anim.play("death", 0.1)
+		if sink.y > 0.0 and is_instance_valid(_beast):
+			var down := create_tween()
+			down.tween_interval(clip_len * sink.x)
+			down.tween_property(_beast, "position:y", _beast.position.y - _beast_height * sink.y,
+				clip_len * (1.0 - sink.x) + DEATH_REST).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN))
 	return death_hold_secs(clip_len)
+
+
+## A model's death sink, (start, depth): from that share of its death clip it
+## goes down into the lava by that share of its height. ZERO for none.
+static func death_sink(model_key: String) -> Vector2:
+	var d: Dictionary = (BEAST_CLIPS.get(model_key, {}) as Dictionary).get("death", {})
+	var s: Array = d.get("sink", [])
+	return Vector2(float(s[0]), float(s[1])) if s.size() == 2 else Vector2.ZERO
 
 
 ## Never leave the game in play_death's slow motion if this view goes early.

@@ -2434,6 +2434,7 @@ func _init() -> void:
 	_test_lava_drips_and_motes_glow()
 	_test_climb_bar_uses_the_card_style_icons()
 	_test_jackal_right_arm_has_no_static_wisps()
+	_test_jackal_feet_planted_and_death_sinks()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -32496,7 +32497,6 @@ func _test_cut_box_drops_only_inside() -> void:
 	var gone := Combat3D.cut_box(mi, AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2)))
 	_expect(gone == 1 and mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() == 6,
 		"cut_box drops the one triangle wholly inside, keeps the one straddling the edge")
-	_expect(Combat3D.SURFACE_FINISH["cinder_jackal_v3"].has("cut"), "the jackal's arm smoke curl is cut")
 	mi.free()
 
 
@@ -32625,13 +32625,47 @@ func _test_climb_bar_uses_the_card_style_icons() -> void:
 
 
 ## Nick, 2026-12-06: "I dont want any static stuff coming out of the right arm
-## at all". Two cuts on the v3 jackal: the smoke curl on the forearm, then the
-## flame hook standing off the shoulder (found with closeup=beast pickrect).
+## at all". The smoke ribbons, the forearm's smoke curl and the shoulder's
+## flame hook are gone from the jackal's .glb itself (tools/clean_glb.gd), so
+## nothing has to cut them at load, and no triangle is left where they were.
 func _test_jackal_right_arm_has_no_static_wisps() -> void:
-	var cuts: Array = Combat3D.surface_finish("cinder_jackal_v3").get("cut", [])
-	_expect(cuts.size() == 2, "both pieces on the right arm are cut (got %d)" % cuts.size())
-	var hook := Vector3(-1.06, 1.45, -0.16)   # the shoulder flame's middle, mesh space
-	var hit := false
-	for b in cuts:
-		hit = hit or (b as AABB).has_point(hook)
-	_expect(hit, "the shoulder flame sits inside a cut box")
+	var fin: Dictionary = Combat3D.surface_finish("cinder_jackal_v3")
+	_expect(not fin.has("cut") and not bool(fin.get("strip_wisps", false)),
+		"the jackal is clean in its file, not cut at load")
+	var j := (load("res://assets/3d/cast/cinder_jackal_v3.glb") as PackedScene).instantiate()
+	var mi := j.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var arr := mi.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	_expect(ix.size() / 3 == 26042, "the cleaned jackal has 26042 triangles (got %d)" % (ix.size() / 3))
+	var gone := [AABB(Vector3(-1.17, 1.44, -0.37), Vector3(0.32, 0.26, 0.21)),
+		AABB(Vector3(-1.17, 1.36, -0.26), Vector3(0.22, 0.18, 0.21))]
+	var left := 0
+	for t in range(0, ix.size(), 3):
+		for b in gone:
+			if (b as AABB).has_point(v[ix[t]]) and (b as AABB).has_point(v[ix[t + 1]]) and (b as AABB).has_point(v[ix[t + 2]]):
+				left += 1
+	_expect(left == 0, "nothing is left of the smoke curl or the shoulder flame (%d triangles)" % left)
+	j.free()
+
+
+## design/JACKAL-ANIMATION.md, issues 6 and 9, fixed 2026-12-06: the idle's
+## held pose stands both feet at their rest height (JACKAL_PLANTED_LEGS,
+## pinned by pin_clip), and the death stops at the kneel and sinks the titan
+## into the lava instead of laying it flat on its back half under it.
+func _test_jackal_feet_planted_and_death_sinks() -> void:
+	var a := Animation.new()
+	var tr := a.add_track(Animation.TYPE_ROTATION_3D)
+	a.track_set_path(tr, NodePath("Skeleton3D:LeftLeg"))
+	a.rotation_track_insert_key(tr, 0.0, Quaternion.IDENTITY)
+	a.rotation_track_insert_key(tr, 1.0, Quaternion(Vector3.RIGHT, 0.5))
+	Combat3D.pin_clip(a, {"LeftLeg": Combat3D.JACKAL_PLANTED_LEGS["LeftLeg"]})
+	_expect(a.track_get_key_value(tr, 1) == Combat3D.JACKAL_PLANTED_LEGS["LeftLeg"],
+		"pin_clip sets every key of a pinned bone")
+	var idle: Dictionary = Combat3D.BEAST_CLIPS["cinder_jackal_v3"]["idle"]
+	_expect(idle.get("pin", {}).size() == 6, "both of the jackal's legs are pinned on its idle")
+	var s := Combat3D.death_sink("cinder_jackal_v3")
+	_expect(s.y >= 1.0 and s.x > 0.0 and s.x < 1.0, "the jackal goes fully under the lava as it dies")
+	_expect(Combat3D.death_sink("nobody") == Vector2.ZERO, "a beast without a sink stays where it falls")
+	var d: Dictionary = Combat3D.BEAST_CLIPS["cinder_jackal_v3"]["death"]
+	_expect(float(d["trim"][1]) < 0.5, "the death stops at the kneel, before the fall onto its back")
