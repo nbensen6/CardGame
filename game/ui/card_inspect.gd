@@ -228,6 +228,34 @@ static func _rule() -> ColorRect:
 	return r
 
 
+## Right-click on a keyword: its name and what it means, in the HUD glass
+## (Nick, 2026-12-06: "update the hud for when you click on a key word"). Sized
+## from the screen `vp` the way the HUD is; the caller centres it on its own
+## dimmed backdrop (DIM) and closes it on a tap.
+static func keyword_panel(kw: Dictionary, vp: Vector2) -> PanelContainer:
+	var tall := vp.y > vp.x * 0.9
+	var basis := Vector2(GlassHud.BASIS.y, GlassHud.BASIS.x) if tall else GlassHud.BASIS
+	var u := minf(vp.x / basis.x, vp.y / basis.y)
+	var w := minf(380.0 * u, vp.x * 0.9)
+	var p := GlassHud.glass(GlassHud.GLASS_RADIUS, 22.0 * u, 18.0 * u)
+	p.name = "KeywordPanel"
+	p.custom_minimum_size = Vector2(w, 0)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", int(8 * u))
+	p.add_child(col)
+	var px := func(s: float) -> int: return maxi(11, roundi(s * u))
+	col.add_child(GlassHud.label(String(kw.get("name", "")), px.call(24), GlassHud.EMBER_TEXT, 700))
+	col.add_child(_rule())
+	var body := GlassHud.label(String(kw.get("text", "")), px.call(16), Color(GlassHud.TEXT, 0.88), 400)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(w - 44.0 * u, 0)
+	col.add_child(body)
+	col.add_child(GlassHud.spacer(2.0 * u))
+	col.add_child(GlassHud.label("Tap anywhere to close", px.call(12), Color(GlassHud.TEXT, 0.45), 400))
+	return p
+
+
 ## Put a menu built from plain Buttons, Labels and a PanelContainer (Settings)
 ## into the HUD's glass: the frosted ember-edged panel, Barlow type, glass
 ## buttons, ember headings, ember hairlines. Walks what is already there, so the

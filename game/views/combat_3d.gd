@@ -10615,7 +10615,7 @@ func _show_keyword(kw: Dictionary) -> void:
 		return
 	_close_overlay()
 	_detail = ColorRect.new()
-	_detail.color = Color(0.04, 0.03, 0.02, 0.55)
+	_detail.color = CardInspect.DIM
 	_detail.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_detail.mouse_filter = Control.MOUSE_FILTER_STOP
 	_overlay_root().add_child(_detail)
@@ -10628,28 +10628,8 @@ func _show_keyword(kw: Dictionary) -> void:
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_detail.add_child(centre)
 
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(360, 0)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.13, 0.105, 0.08, 0.99)
-	st.set_border_width_all(2)
-	st.border_color = Color(0.62, 0.5, 0.3)
-	st.set_corner_radius_all(6)
-	for side in ["left", "right", "top", "bottom"]:
-		st.set("content_margin_" + side, 16.0)
-	panel.add_theme_stylebox_override("panel", st)
-	centre.add_child(panel)
-
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(col)
-	col.add_child(_underlined(String(kw.get("name", "")), 18, Color(1, 0.86, 0.5)))
-	var body := _detail_label(String(kw.get("text", "")), 13, Color(0.86, 0.82, 0.74), true)
-	body.custom_minimum_size = Vector2(328, 0)
-	col.add_child(body)
-	col.add_child(_detail_label("tap anywhere to close", 11, Color(0.6, 0.56, 0.5)))
+	# The HUD glass (Nick, 2026-12-06: "update the hud for when you click on a key word").
+	centre.add_child(CardInspect.keyword_panel(kw, get_viewport().get_visible_rect().size))
 
 
 func _open_settings() -> void:

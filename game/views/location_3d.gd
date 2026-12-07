@@ -477,7 +477,7 @@ func _show_keyword(kw: Dictionary) -> void:
 		if kw.is_empty():
 			return
 	var shade := ColorRect.new()
-	shade.color = Color(0.04, 0.03, 0.02, 0.55)
+	shade.color = CardInspect.DIM
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.gui_input.connect(func(e: InputEvent) -> void:
@@ -495,41 +495,8 @@ func _show_keyword(kw: Dictionary) -> void:
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shade.add_child(centre)
 
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(360, 0)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.13, 0.105, 0.08, 0.99)
-	st.set_border_width_all(2)
-	st.border_color = Color(0.62, 0.5, 0.3)
-	st.set_corner_radius_all(6)
-	for side in ["left", "right", "top", "bottom"]:
-		st.set("content_margin_" + side, 16.0)
-	panel.add_theme_stylebox_override("panel", st)
-	centre.add_child(panel)
-
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(col)
-	var title := RichTextLabel.new()
-	title.bbcode_enabled = true
-	title.text = "[u]%s[/u]" % String(kw.get("name", ""))
-	title.fit_content = true
-	title.scroll_active = false
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.add_theme_font_size_override("normal_font_size", 18)
-	title.add_theme_color_override("default_color", Color(1, 0.86, 0.5))
-	col.add_child(title)
-	var body := Label.new()
-	body.text = String(kw.get("text", ""))
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size = Vector2(328, 0)
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.add_theme_font_size_override("font_size", 13)
-	body.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
-	col.add_child(body)
+	# The HUD glass (Nick, 2026-12-06: "update the hud for when you click on a key word").
+	centre.add_child(CardInspect.keyword_panel(kw, get_viewport().get_visible_rect().size))
 
 
 # --- the reward ------------------------------------------------------------
