@@ -8,8 +8,10 @@ extends Node3D
 ## A climb stone is stretched by its rock shader (arena.gd _reach_floor), so
 ## the strands take the same stretch and the beads move with it.
 
-## Drops a second off one pillar, before its own variation.
-@export var drop_rate := 8.0
+## Drops a second off one pillar, before its own variation. A slow drip
+## (Nick, 2026-12-06: "make them all slow drip and way less often"): a pillar
+## lets go of one drop every two or three seconds, not eight a second.
+@export var drop_rate := 0.45
 ## Each pillar runs its own lava (Nick, 2026-12-06: "add variation on how the
 ## lava looks per pillar"): one of these strand layouts, and its own heat,
 ## colour, speed, crust and drip rate, picked from where it stands so it is
@@ -26,8 +28,10 @@ const COOL := [Color(0.92, 0.2, 0.03), Color(1.0, 0.5, 0.18)]
 const HOT := [Color(1.0, 0.46, 0.08), Color(1.0, 0.9, 0.55)]
 ## Where the lake is when no arena is found above this (world y).
 @export var fallback_lake_y := -0.35
-## Gravity on the drops, as lava_drips.tscn sets it.
-const FALL := 7.5
+## Gravity on the drops, as lava_drips.tscn sets it: slow, thick lava.
+const FALL := 4.0
+## How long a splash shows, however long its emitter's cycle is.
+const SPLASH_SHOW := 0.7
 
 var _queued := false
 
@@ -126,14 +130,18 @@ func _fit() -> void:
 		return
 	drips.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
 	drips.emission_points = from
-	# Long enough for the highest drop to reach the lake; a lower one goes on
-	# under the surface, which hides it.
+	# A drop lives at least long enough for the highest one to reach the lake
+	# (a lower one goes on under the surface, which hides it), and as long as
+	# the wait for the next drop, since an emitter lets go of `amount` per
+	# lifetime: rarer drops just sink out of sight for longer.
 	var rate := drop_rate * (float(look.rate) if vary else 1.0)
-	var life := sqrt(2.0 * most / FALL) + 0.08
-	if not is_equal_approx(drips.lifetime, life) or drips.amount != maxi(3, int(round(rate * life))):
+	var fall := sqrt(2.0 * most / FALL) + 0.08
+	var count := maxi(1, int(ceil(rate * fall)))
+	var life := maxf(fall, float(count) / rate)
+	if not is_equal_approx(drips.lifetime, life) or drips.amount != count:
+		drips.amount = count
 		drips.lifetime = life
 		drips.preprocess = life
-		drips.amount = maxi(3, int(round(rate * life)))
 	if vary and drips.color_ramp != null and not drips.has_meta("own_ramp"):
 		# The drops in this pillar's colours, cooling as they fall: the
 		# colour is the melt, the alpha how hot it still is (lava_blob).
@@ -145,16 +153,61 @@ func _fit() -> void:
 			Color(h.darkened(0.2), 0.55)])
 		drips.color_ramp = g
 		drips.set_meta("own_ramp", true)
+	# One splash and one burst of spray per drop, on the same slow cycle; what
+	# they look like is squeezed into the first SPLASH_SHOW seconds of it.
+	var cycle := float(count) / rate
 	for n in ["Splash", "Spray"]:
 		var sp := get_node_or_null(n) as CPUParticles3D
 		if sp == null:
 			continue
 		sp.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
 		sp.emission_points = land
-		var per := 1 if n == "Splash" else 4
-		var want := maxi(2, int(round(rate * per * sp.lifetime)))
-		if sp.amount != want:
-			sp.amount = want
+		if not sp.has_meta("show_ramp"):
+			sp.set_meta("show_ramp", sp.color_ramp)
+			sp.set_meta("show_curve", sp.scale_amount_curve)
+		# The splash: one per drop over the drops' cycle. The spray: a burst
+		# of four, once per drop.
+		var span := cycle if n == "Splash" else 1.0 / rate
+		var f := clampf(SPLASH_SHOW / span, 0.02, 1.0)
+		sp.color_ramp = _squeeze_ramp(sp.get_meta("show_ramp"), f)
+		if sp.get_meta("show_curve") != null:
+			sp.scale_amount_curve = _squeeze_curve(sp.get_meta("show_curve"), f)
+		sp.amount = count if n == "Splash" else 4
+		sp.explosiveness = 0.0 if n == "Splash" else 1.0
+		sp.lifetime = span
+		sp.preprocess = span
+
+
+## `g` played over the first `f` of a lifetime, then gone.
+static func _squeeze_ramp(g: Gradient, f: float) -> Gradient:
+	if g == null:
+		return null
+	var out := Gradient.new()
+	var offs := PackedFloat32Array()
+	var cols := PackedColorArray()
+	for i in g.get_point_count():
+		offs.append(g.get_offset(i) * f)
+		cols.append(g.get_color(i))
+	var last := g.get_color(g.get_point_count() - 1)
+	offs.append(minf(1.0, f + 0.001))
+	cols.append(Color(last, 0.0))
+	offs.append(1.0)
+	cols.append(Color(last, 0.0))
+	out.offsets = offs
+	out.colors = cols
+	return out
+
+
+## `c` played over the first `f` of a lifetime, then held.
+static func _squeeze_curve(c: Curve, f: float) -> Curve:
+	var out := Curve.new()
+	out.min_value = c.min_value
+	out.max_value = c.max_value
+	for i in c.point_count:
+		var p := c.get_point_position(i)
+		out.add_point(Vector2(p.x * f, p.y))
+	out.add_point(Vector2(1.0, c.get_point_position(c.point_count - 1).y))
+	return out
 
 
 ## This pillar's own lava, from where it stands: the same pillar always gets
@@ -173,8 +226,8 @@ func _look() -> Dictionary:
 		"heat": lerpf(1.4, 2.6, temp) * rng.randf_range(0.85, 1.15),
 		"speed": rng.randf_range(0.3, 0.9),
 		"crust": lerpf(1.4, 0.6, temp) * rng.randf_range(0.85, 1.15),
-		"period": rng.randf_range(1.6, 3.6),
-		"rate": rng.randf_range(0.5, 1.5),
+		"period": rng.randf_range(4.5, 9.0),
+		"rate": rng.randf_range(0.5, 1.4),
 		"seed": rng.randf() * 10.0,
 	}
 

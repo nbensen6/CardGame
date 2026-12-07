@@ -21,8 +21,9 @@ uniform vec4 core_color : source_color = vec4(1.0, 0.78, 0.36, 1.0);
 uniform float heat = 2.0;
 // Metres a second the melt runs down.
 uniform float flow_speed = 0.55;
-// Seconds a bead takes to swell and drop, before its strand's own jitter.
-uniform float drip_period = 2.4;
+// Seconds a bead takes to swell and drop, before its strand's own jitter: a
+// slow drip (Nick, 2026-12-06).
+uniform float drip_period = 6.0;
 
 varying float v_len;
 varying float v_phase;

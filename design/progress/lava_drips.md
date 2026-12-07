@@ -61,3 +61,13 @@ colour and cooling as it falls. It draws out to at most 1.35x, so never a line
 (and not the opaque "orange bars" of the first version either: those were
 long, flat-coloured capsules). `tools/build_lava_drips.gd` is retired: it would
 regenerate lava_drips.tscn and wipe all of this.
+
+## Round 4 — slow drip (2026-12-06)
+
+Nick: "make them all slow drip and way less often". A pillar now lets go of
+one drop every 1.6–4.5 s (was 4–12 a second); its beads take 4.5–9 s to swell
+and part (was 1.6–3.6); drops fall under 4 m/s² gravity, not 7.5. Rarer than one drop per
+fall needs a longer life than the fall (a CPUParticles3D emitter lets go of
+`amount` per lifetime), so a drop lives until the next is due and simply sinks
+out of sight under the lake; the splash and spray run on the same cycle with
+their look squeezed into its first 0.7 s (`lava_drips.gd _squeeze_*`).
