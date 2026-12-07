@@ -12,7 +12,7 @@ const os = require("os");
 const path = require("path");
 const { execFileSync, execFile, exec } = require("child_process");
 
-const PORT = 5180;
+const PORT = Number(process.env.CARDLAB_PORT) || 5180; // another port only for testing beside a running Lab
 const DIR = __dirname;
 const ROOT = path.resolve(__dirname, "..", "..");
 const OPEN = process.argv.includes("--open");
@@ -142,10 +142,8 @@ function checkCard(card, depth) {
   }
 }
 
-function saveCard(id, card) {
-  checkCard(card, 0);
-  if (!String(card.name || "").trim()) throw new Error("a card needs a name");
-  const src = fs.readFileSync(CARDS_FILE, "utf8");
+/** `src` (the text of a cards.json) with card `id`'s line replaced by `card`. */
+function withCard(src, id, card) {
   if (!(id in JSON.parse(src).cards)) throw new Error("no card " + id + " in cards.json");
   const eol = src.includes("\r\n") ? "\r\n" : "\n";
   const lines = src.split(/\r?\n/);
@@ -157,7 +155,63 @@ function saveCard(id, card) {
   const out = lines.join(eol);
   const back = JSON.parse(out); // never write a file that no longer parses
   if (JSON.stringify(back.cards[id]) !== JSON.stringify(card)) throw new Error("write check failed");
-  fs.writeFileSync(CARDS_FILE, out, "utf8");
+  return out;
+}
+
+function saveCard(id, card) {
+  checkCard(card, 0);
+  if (!String(card.name || "").trim()) throw new Error("a card needs a name");
+  fs.writeFileSync(CARDS_FILE, withCard(fs.readFileSync(CARDS_FILE, "utf8"), id, card), "utf8");
+  commits = commits.then(() => commitCard(id, card)).catch((e) =>
+    console.log("card commit: " + id + " saved but not committed - " + (e.message || e)));
+}
+
+/** Commit ONE card's edit and push it (Nick, 2026-12-06: "make card lab edits
+ *  commit and push automatically").
+ *
+ *  Several agents share this checkout and its git index (CLAUDE.md §13), and
+ *  cards.json can hold another session's unfinished edits. So this never
+ *  commits the file on disk: it takes cards.json as it is in HEAD, changes only
+ *  this card's line, and commits that, through a throwaway index so nothing
+ *  anyone else has staged goes in. Saves are queued, one commit at a time. */
+let commits = Promise.resolve();
+const REL = "game/data/cards.json";
+function git(args, opts) {
+  return new Promise((ok, fail) => {
+    const child = execFile("git", args, Object.assign({ cwd: ROOT, timeout: 60000, maxBuffer: 16 << 20 }, opts || {}),
+      (err, out, errOut) => err ? fail(new Error(String(errOut || err.message).trim()))
+        : ok(opts && opts.raw ? String(out) : String(out).trim()));
+    if (opts && opts.input != null) child.stdin.end(opts.input);
+  });
+}
+async function commitCard(id, card) {
+  const head = await git(["rev-parse", "HEAD"]);
+  const before = await git(["rev-parse", "HEAD:" + REL]);
+  const src = await git(["show", "HEAD:" + REL], { raw: true });
+  const blob = await git(["hash-object", "-w", "--stdin", "--path", REL], { input: withCard(src, id, card) });
+  if (blob === before) return console.log("card commit: " + id + " is unchanged from the last commit");
+  const tmpIndex = path.join(os.tmpdir(), "cardlab-index-" + process.pid);
+  const env = Object.assign({}, process.env, { GIT_INDEX_FILE: tmpIndex });
+  await git(["read-tree", head], { env });
+  await git(["update-index", "--cacheinfo", "100644," + blob + "," + REL], { env });
+  const tree = await git(["write-tree"], { env });
+  fs.rmSync(tmpIndex, { force: true });
+  const msg = "Card Lab: " + (card.name || id) + " - " + (card.text || "") +
+    "\n\nEdited and saved in the Card Lab; this commit carries only that card's line in " + REL + ".";
+  const commit = await git(["commit-tree", tree, "-p", head, "-m", msg]);
+  await git(["update-ref", "HEAD", commit, head]); // fails, rather than clobbers, if HEAD moved meanwhile
+  // The shared index still holds the old cards.json; point it at the new one so
+  // git status doesn't show this commit as a staged undo. Only if nobody else
+  // had staged their own version of the file.
+  const staged = (await git(["ls-files", "-s", "--", REL])).split(/\s+/)[1];
+  if (staged === before) await git(["update-index", "--cacheinfo", "100644," + blob + "," + REL]);
+  console.log("card commit: committed " + id + " (" + commit.slice(0, 8) + ")");
+  try {
+    await git(["push", "origin", "HEAD"]);
+    console.log("card commit: pushed " + id);
+  } catch (e) {
+    console.log("card commit: committed but not pushed - it will go with the next push");
+  }
 }
 
 http
