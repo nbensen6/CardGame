@@ -97,6 +97,9 @@ const HUNTER_AI_ART := {"frog": "_ai", "goblin_mech": "_ai"}
 ## "in the lunge can you add a tongue coming out like its attacking with its
 ## tongue at the beast"). Presentation only; the value is its colour.
 const HUNTER_TONGUE := {"frog": Color(0.93, 0.36, 0.5)}
+## How far in front of its centre line a hunter's mouth is, as a share of its
+## drawn height: where the tongue leaves the face.
+const HUNTER_MOUTH_FORWARD := {"frog": 0.33}
 ## A rigged hunter's clips under the names the fight plays (idle, attack,
 ## hit), keyed by what the model calls them. goblin_mech_ai.glb is Meshy's
 ## auto-rig with three library actions (Nick, 2026-12-06 redesign: the
@@ -105,6 +108,9 @@ const HUNTER_TONGUE := {"frog": Color(0.93, 0.36, 0.5)}
 ## clips are already called.
 const HUNTER_CLIPS := {
 	"goblin_mech": {"idle": "Idle", "attack": "Heavy_Hammer_Swing", "hit": "Hit_Reaction"},
+	# The card-art frog (2026-12-06) rigged and keyed in Blender,
+	# tools/blender/ai/frog_rig.py: a crouch-and-lunge under the tongue flick.
+	"frog": {"idle": "Idle", "attack": "Attack", "hit": "Hit"},
 }
 ## How fast a hunter's attack and hit clips play. The library swing takes
 ## 1.8 s; the beat it rides (hunter_act_beat) is over in under half a second,
@@ -9033,7 +9039,7 @@ func _spawn_hunter(slot: int, players: Array) -> Dictionary:
 		m.set_meta("rest_scale", m.scale)
 		body = m
 		# A rigged hunter starts in its held stance (alias_hunter_clips) — a
-		# no-op for a model with no AnimationPlayer (the Frog).
+		# no-op for a model with no AnimationPlayer.
 		anim = _find_anim(m)
 		if anim != null:
 			alias_hunter_clips(anim, HUNTER_CLIPS.get(cid, {}))
@@ -11650,6 +11656,12 @@ func _aim_tongue(t: float, slot: int) -> void:
 	var grow: float = body.scale.y / maxf(rest.y, 0.001)
 	var mouth: Vector3 = holder.transform * (body.position + Vector3(0.0, HUNTER_HEIGHT * 0.55 * grow, 0.0))
 	var target := _yaw_point()  # where the beast stands, not its old box
+	# Out to the front of the face, toward the beast: from the centre line the
+	# arc came up through the back of the card-art frog's big head (2026-12-06).
+	var ahead := Vector3(target.x - mouth.x, 0.0, target.z - mouth.z)
+	if ahead.length() > 0.001:
+		mouth += ahead.normalized() * HUNTER_HEIGHT * HUNTER_DRAW_SCALE * grow \
+			* float(HUNTER_MOUTH_FORWARD.get(String(h.get("cid", "")), 0.0))
 	var r0 := HUNTER_HEIGHT * 0.05 * grow
 	for i in TONGUE_SEGMENTS:
 		var a := tongue_point(mouth, target, t * float(i) / TONGUE_SEGMENTS)

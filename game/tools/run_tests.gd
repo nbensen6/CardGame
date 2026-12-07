@@ -9242,7 +9242,7 @@ func _test_backlog86_soft_fall_drops_to_base_when_only_hold_below_is_unsafe() ->
 
 ## Nick, 2026-12-06: the hunters rebuilt from their card art. The goblin is
 ## a Meshy auto-rig whose library clips must answer to the fight's
-## idle/attack/hit; the frog has no rig and still lunges with its tongue.
+## idle/attack/hit; the frog is rigged in Blender and lunges with its tongue.
 ## Neither breathes or sways: Nick asked for no idle animation.
 func _test_hunter_redesign_2026_12_06() -> void:
 	var gob := (load("res://assets/3d/cast/goblin_mech_ai.glb") as PackedScene).instantiate()
@@ -9260,7 +9260,14 @@ func _test_hunter_redesign_2026_12_06() -> void:
 			_expect(ap.get_animation("attack").loop_mode == Animation.LOOP_NONE, "the goblin's swing plays once")
 	gob.free()
 	var frog := (load("res://assets/3d/cast/frog_ai.glb") as PackedScene).instantiate() as Node3D
-	_expect(Combat3D._find_anim(frog) == null, "the frog has no rig of its own (its idle is built at spawn)")
+	var fap: AnimationPlayer = Combat3D._find_anim(frog)
+	_expect(fap != null, "the card-art frog is rigged (tools/blender/ai/frog_rig.py)")
+	if fap != null:
+		Combat3D.alias_hunter_clips(fap, Combat3D.HUNTER_CLIPS["frog"])
+		for want in ["idle", "attack", "hit"]:
+			_expect(fap.has_animation(want), "the frog answers to '%s'" % want)
+		if fap.has_animation("idle"):
+			_expect(fap.get_animation("idle").length <= 0.05, "the frog's idle is a held stance, not a loop")
 	var low := INF
 	for mi in frog.find_children("*", "MeshInstance3D", true, false):
 		var b: AABB = (mi as MeshInstance3D).transform * (mi as MeshInstance3D).get_aabb()

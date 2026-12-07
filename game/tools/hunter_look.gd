@@ -54,11 +54,15 @@ func _run() -> void:
 		var b: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
 		box = b if first else box.merge(b)
 		first = false
-	# A skinned mesh's node transform says nothing about where the skeleton
-	# draws it (Meshy's rig nests it under a scaled Armature); frame the
-	# 1 m-tall box the rig was made at instead.
-	if not m.find_children("*", "Skeleton3D", true, false).is_empty():
-		box = AABB(Vector3(-0.45, 0.0, -0.35), Vector3(0.9, 1.0, 0.7))
+	# A skinned mesh is drawn by its skeleton, so the mesh node's own
+	# transform is not where it shows: Meshy's rig nests a centimetre mesh
+	# under an Armature scaled 0.01. Scale its rest box by the skeleton's.
+	var skels := m.find_children("*", "Skeleton3D", true, false)
+	if not skels.is_empty():
+		var k: float = (skels[0] as Node3D).global_transform.basis.get_scale().y
+		var mi0 := m.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var lb := mi0.get_aabb()
+		box = AABB(lb.position * k, lb.size * k)
 	var c := box.get_center()
 	var r := box.size.length() * 0.62
 	var cam := Camera3D.new()
