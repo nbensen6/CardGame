@@ -32595,9 +32595,23 @@ func _test_card_inspect_shows_a_big_card_and_its_keywords() -> void:
 	d["keywords"] = [kw]
 	var ci := CardInspect.open(host, d)
 	var card := ci.find_child("BigCard", true, false) as Control
-	_expect(card != null and card.get_child(0) is CardView, "the inspector shows the card itself")
-	if card != null:
-		_expect((card.get_child(0) as Control).scale.x > 1.5, "the card is drawn well above hand size")
+	var faces := card.find_children("*", "CardView", true, false) if card != null else []
+	_expect(faces.size() == 1, "the inspector shows the card itself")
+	if faces.size() == 1:
+		_expect((faces[0] as Control).scale.x > 1.5, "the card is drawn well above hand size")
+	# Nick, 2026-12-07: the big card is 3D and turns to show its back.
+	_expect(card != null and card.find_child("Front", true, false) is MeshInstance3D 		and card.find_child("BackFace", true, false) is MeshInstance3D 		and card.find_child("Edge", true, false) is MeshInstance3D, "the big card is a 3D card: a front, a back and an edge")
+	_expect(not ci.showing_back(), "it opens face up")
+	ci.spin_to(180.0)
+	_expect(ci.showing_back(), "turned half way round, its back faces the player")
+	ci.spin_to(0.0)
+	ci.flip()
+	for i in 60:
+		ci._process(1.0 / 60.0)
+	_expect(ci.showing_back(), "a tap flips it over")
+	ci.spin_to(40.0)
+	_expect(absf((faces[0] as CardView).turn_override) > 0.5 and (faces[0] as CardView).tilt_overridden,
+		"turning the card turns its foil and its 3D art with it")
 	var words: Array = []
 	for n in ci.find_children("*", "Label", true, false):
 		words.append((n as Label).text)
