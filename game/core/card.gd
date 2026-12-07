@@ -46,7 +46,9 @@ var ally_grip_per_rhythm: int  # bonus ALLY Height per Rhythm (Hopscotch: "All p
                         # with the ally needs its own field, because Ripple Leap proves the
                         # two can't be inferred from grip_per_rhythm+ally_grip alone: it also
                         # carries both, but its ally gets a flat climb, no rhythm scaling)
-var create: String     # card id this card builds and adds to your hand (Goblin Mech)
+var create: String     # card id this card builds and adds to your hand (Goblin Mech);
+                       # several ids, comma-separated, open the Workshop: you pick one
+                       # (Nick, 2026-12-06) -- see build_options()
 var pull_ally: int     # grapple the ally UP to your Height, if the gap is within this
 var block_per_play: int # extra Block for each earlier time you've played this card this fight
 var damage_per_exhausted: int # bonus damage per card burned to the exhaust pile this fight (Goblin)
@@ -659,3 +661,18 @@ func archetype_tags() -> Array:
 	if not condition.is_empty():
 		tags.append("condition")
 	return tags
+
+
+## The tools this card can build: one id builds that tool outright; several
+## (create "grapple,winch,bulwark") open the Workshop, where the player picks.
+func build_options() -> PackedStringArray:
+	return Card.split_build(create)
+
+
+static func split_build(ids: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for part in ids.split(",", false):
+		var id := part.strip_edges()
+		if id != "":
+			out.append(id)
+	return out

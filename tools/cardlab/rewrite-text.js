@@ -34,7 +34,19 @@ function withScaling(clause, extras) {
   return extras.length ? `${clause} and an additional ${extras.join(" and ")}` : clause;
 }
 
-function describe(c) {
+/** "Build a Grappling Hook." / "Build one: Grappling Hook, Bulwark or Turret."
+ *  The Workshop (Nick, 2026-12-06). Same words as CardView.build_line(). */
+function buildLine(create, cards) {
+  const names = String(create).split(",").map((x) => x.trim()).filter(Boolean)
+    .map((id) => (cards && cards[id] && cards[id].name) || id);
+  if (!names.length) return "Build a tool into your hand.";
+  if (names.length === 1) return `Build ${/^[AEIOU]/.test(names[0]) ? "an" : "a"} ${names[0]}.`;
+  return `Build one: ${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}.`;
+}
+
+/** cards: every card by id, to name what a build card makes. Defaults to cards.json. */
+function describe(c, cards) {
+  if (!cards) cards = JSON.parse(fs.readFileSync(FILE, "utf8")).cards;
   const out = [];
 
   // A card that scales off both hunters' Height by the same amount says so once.
@@ -90,7 +102,7 @@ function describe(c) {
       ? `Burn a card to cheapen another by ${n(c, "cheapen_amount") || 1}.`
       : "Burn a card.");
   }
-  if (c.create) out.push("Build a tool into your hand.");
+  if (c.create) out.push(buildLine(c.create, cards));
   if (c.prepare) out.push("Primed for next turn.");
   // Costing 1 less is the whole reason to meld (combat._meld_cards), so it stays
   // even though it reads like flavour next to the other one-liners.

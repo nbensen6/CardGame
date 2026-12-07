@@ -112,8 +112,9 @@ for (const [cid, ch] of Object.entries(CHARS)) {
 // Cards a card can build into your hand are reachable even if never drafted.
 const createdBy = {};
 for (const [id, c] of Object.entries(CARDS)) {
-  const made = c.create || c.prepare;
-  if (made) (createdBy[made] ??= []).push(id);
+  // A build card offering several tools (the Workshop) reaches each of them.
+  for (const made of String(c.create || c.prepare || "").split(",").map((x) => x.trim()).filter(Boolean))
+    (createdBy[made] ??= []).push(id);
 }
 
 // Status/curse cards (backlog #27) are never drafted — an event INFLICTS one
@@ -1411,7 +1412,7 @@ const ED_LABEL = {
   timed:"Timed (plays the timing bar)", timed_damage:"Good hit: bonus damage",
   timed_grip:"Good hit: bonus climb", timed_block:"Good hit: bonus Block",
   timed_ally_block:"Good hit: bonus ally Block", timed_hits:"Timing windows in a row",
-  create:"Build card (id)", exhaust_pick:"Burn a card", targets_hold:"Climb to the next hold",
+  create:"Builds (tool ids, comma = Workshop pick)", exhaust_pick:"Burn a card", targets_hold:"Climb to the next hold",
   damage_per_rhythm:"Damage per Rhythm", grip_per_rhythm:"Climb per Rhythm",
   damage_per_foothold:"Damage per Height", damage_per_ally_foothold:"Damage per ally Height",
   damage_per_wound:"Damage per Poison", damage_per_vulnerable:"Damage per Expose",

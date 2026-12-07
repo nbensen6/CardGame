@@ -32,7 +32,7 @@
     "leap": {"name": "Leap", "icon": "ascend", "rarity": "uncommon", "type": "skill", "cost": 2, "grip": 3, "target": "enemy", "text": "Climb 3."},
     "route_finder": {"name": "Route Finder", "icon": "ascend", "rarity": "uncommon", "type": "skill", "cost": 1, "targets_hold": true, "target": "enemy", "text": "Climb straight to the next hold."},
     "tongue_lash": {"name": "Tongue Lash", "icon": "sword", "rarity": "common", "type": "attack", "cost": 1, "damage": 3, "grip": 1, "text": "Deal 3 damage. Climb 1."},
-    "build_grapple": {"name": "Build Grapple", "icon": "gadget", "rarity": "uncommon", "type": "skill", "cost": 0, "create": "grapple", "text": "Build a tool into your hand."},
+    "build_grapple": {"name": "Build Grapple", "icon": "gadget", "rarity": "uncommon", "type": "skill", "cost": 0, "create": "grapple,bulwark,turret", "text": "Build one: Grappling Hook, Bulwark or Turret."},
     "grapple": {"name": "Grappling Hook", "icon": "ascend", "rarity": "common", "type": "skill", "cost": 0, "grip": 1, "timed": true, "timed_grip": 2, "target": "enemy", "text": "Climb 1."},
     "vine": {"name": "Vine", "icon": "rope", "rarity": "common", "type": "skill", "cost": 1, "grip": 1, "ally_grip": 2, "target": "ally", "text": "Climb 1. Ally climbs 2."},
     "spore": {"name": "Spore Burst", "rarity": "common", "type": "attack", "icon": "fire", "cost": 1, "damage": 2, "wound": 2, "text": "Deal 2 damage. Poison 2."},
@@ -67,12 +67,12 @@
     "tangle": {"name": "Tangle", "rarity": "common", "type": "skill", "icon": "support", "cost": 1, "ally_block": 5, "wound": 2, "target": "ally", "text": "Ally gains 5 Block. Poison 2."},
     "anchor_line": {"name": "Anchor Line", "rarity": "uncommon", "type": "skill", "icon": "lift", "cost": 2, "block": 4, "ally_block": 4, "ally_grip": 1, "target": "ally", "text": "All players gain 4 Block. Ally climbs 1."},
     "crest_strike": {"name": "Crest Strike", "rarity": "uncommon", "type": "attack", "icon": "peak", "cost": 2, "damage": 4, "damage_per_foothold": 3, "timed": true, "timed_damage": 4, "target": "enemy", "text": "Deal 4 damage and an additional 3 per Height."},
-    "build_bomb": {"name": "Build Bomb", "rarity": "uncommon", "type": "skill", "icon": "gadget", "cost": 0, "create": "bomb", "text": "Build a tool into your hand."},
+    "build_bomb": {"name": "Build Bomb", "rarity": "uncommon", "type": "skill", "icon": "gadget", "cost": 0, "create": "bomb,turret,winch", "text": "Build one: Bomb, Turret or Winch."},
     "bomb": {"name": "Bomb", "rarity": "rare", "type": "attack", "icon": "bomb", "cost": 0, "damage": 4, "timed": true, "timed_hits": 2, "timed_damage": 12, "target": "enemy", "text": "Deal 4 damage."},
 
     "dig_in": {"name": "Dig In", "rarity": "uncommon", "type": "skill", "icon": "guard", "cost": 1, "block": 4, "timed": true, "timed_block": 6, "target": "self", "text": "Gain 4 Block.", "rule_upgrade": {"cost": 0}},
     "anchor_brace": {"name": "Anchor Brace", "rarity": "uncommon", "type": "skill", "icon": "guard", "cost": 1, "block": 2, "ally_block": 4, "timed": true, "timed_ally_block": 6, "target": "ally", "text": "Gain 2 Block. Ally gains 4 Block."},
-    "deploy_bulwark": {"name": "Deploy Bulwark", "rarity": "uncommon", "type": "skill", "icon": "gadget", "cost": 1, "create": "bulwark", "text": "Build a tool into your hand."},
+    "deploy_bulwark": {"name": "Deploy Bulwark", "rarity": "uncommon", "type": "skill", "icon": "gadget", "cost": 1, "create": "bulwark,drone,grapple", "text": "Build one: Bulwark, Shield Drone or Grappling Hook."},
     "bulwark": {"name": "Bulwark", "rarity": "uncommon", "type": "skill", "icon": "guard", "cost": 0, "block": 3, "timed": true, "timed_block": 8, "target": "self", "text": "Gain 3 Block."},
 
     "grand_leap": {"name": "Grand Leap", "rarity": "rare", "type": "attack", "icon": "sword", "cost": 3, "damage": 4, "grip": 3, "grip_per_rhythm": 2, "timed": true, "timed_damage": 4, "timed_grip": 3, "target": "enemy", "text": "Deal 4 damage. Climb 3 and an additional 2 per Rhythm."},
@@ -115,9 +115,9 @@
     "belay_master": {"name": "Belay Master", "rarity": "uncommon", "type": "skill", "icon": "lift", "cost": 2, "block": 3, "ally_block": 6, "ally_grip": 2, "target": "ally", "text": "Gain 3 Block. Ally gains 6 Block. Ally climbs 2."},
 
     "salvage": {"name": "Salvage", "rarity": "common", "type": "skill", "icon": "burn", "cost": 0, "exhaust_pick": true, "draw": 2, "text": "Draw 2. Burn a card.", "rule_upgrade": {"exhaust_pick": false, "text": "Draw 2."}},
-    "build_winch": {"name": "Build Winch", "rarity": "uncommon", "type": "skill", "icon": "gadget", "cost": 0, "create": "winch", "text": "Build a tool into your hand."},
+    "build_winch": {"name": "Build Winch", "rarity": "uncommon", "type": "skill", "icon": "gadget", "cost": 0, "create": "winch,drone,turret", "text": "Build one: Winch, Shield Drone or Turret."},
     "winch": {"name": "Winch", "rarity": "uncommon", "type": "skill", "icon": "ascend", "cost": 0, "grip": 2, "timed": true, "timed_grip": 3, "target": "enemy", "text": "Climb 2."},
-    "build_turret": {"name": "Build Turret", "rarity": "uncommon", "type": "skill", "icon": "gadget", "cost": 1, "create": "turret", "text": "Build a tool into your hand."},
+    "build_turret": {"name": "Build Turret", "rarity": "uncommon", "type": "skill", "icon": "gadget", "cost": 1, "create": "turret,bomb,bulwark", "text": "Build one: Turret, Bomb or Bulwark."},
     "turret": {"name": "Turret", "rarity": "common", "type": "attack", "icon": "volley", "cost": 0, "damage": 3, "hits": 2, "target": "enemy", "text": "Deal 3 damage twice."},
     "scrap_drive": {"name": "Scrap Drive", "rarity": "uncommon", "type": "attack", "icon": "burn", "cost": 1, "damage": 3, "damage_per_exhausted": 3, "target": "enemy", "text": "Deal 3 damage and an additional 3 per card burned."},
     "pressure_valve": {"name": "Pressure Valve", "rarity": "uncommon", "type": "skill", "icon": "burn", "cost": 1, "block": 4, "block_per_exhausted": 3, "target": "self", "text": "Gain 4 Block and an additional 3 per card burned."},
@@ -165,13 +165,13 @@
 
     "oil_can": {"name": "Oil Can", "rarity": "common", "type": "skill", "icon": "strength", "cost": 0, "strength": 2, "target": "self", "text": "Strength 2."},
     "scrap_heap": {"name": "Scrap Heap", "rarity": "common", "type": "skill", "icon": "burn", "cost": 0, "exhaust_pick": true, "block": 6, "target": "self", "text": "Gain 6 Block. Burn a card."},
-    "build_drone": {"name": "Build Drone", "rarity": "uncommon", "type": "skill", "icon": "gadget", "cost": 1, "create": "drone", "text": "Build a tool into your hand."},
+    "build_drone": {"name": "Build Drone", "rarity": "uncommon", "type": "skill", "icon": "gadget", "cost": 1, "create": "drone,winch,bulwark", "text": "Build one: Shield Drone, Winch or Bulwark."},
     "drone": {"name": "Shield Drone", "rarity": "uncommon", "type": "skill", "icon": "lift", "cost": 0, "ally_block": 6, "ally_grip": 1, "target": "ally", "text": "Ally gains 6 Block. Ally climbs 1."},
     "rivet_gun": {"name": "Rivet Gun", "rarity": "common", "type": "attack", "icon": "volley", "cost": 1, "damage": 2, "hits": 3, "vulnerable": 1, "target": "enemy", "text": "Deal 2 damage 3 times. Expose 1."},
     "scrap_shield": {"name": "Scrap Shield", "rarity": "uncommon", "type": "skill", "icon": "burn", "cost": 1, "block": 3, "block_per_exhausted": 2, "ally_block": 3, "target": "ally", "text": "All players gain 3 Block and an additional 2 per card burned."},
     "flamethrower": {"name": "Flamethrower", "rarity": "uncommon", "type": "attack", "icon": "fire", "cost": 2, "damage": 5, "wound": 3, "target": "enemy", "text": "Deal 5 damage. Poison 3."},
     "wrecking_ball": {"name": "Wrecking Ball", "rarity": "rare", "type": "attack", "icon": "bomb", "cost": 2, "damage": 8, "timed": true, "timed_damage": 10, "target": "enemy", "text": "Deal 8 damage."},
-    "grand_contraption": {"name": "Grand Contraption", "rarity": "rare", "type": "attack", "icon": "gadget", "cost": 3, "damage": 6, "damage_per_exhausted": 4, "create": "bomb", "target": "enemy", "text": "Deal 6 damage and an additional 4 per card burned. Build a tool into your hand."},
+    "grand_contraption": {"name": "Grand Contraption", "rarity": "rare", "type": "attack", "icon": "gadget", "cost": 3, "damage": 6, "damage_per_exhausted": 4, "create": "bomb", "target": "enemy", "text": "Deal 6 damage and an additional 4 per card burned. Build a Bomb."},
 
     "bruised_grip": {"name": "Bruised Grip", "rarity": "common", "type": "skill", "icon": "skull", "cost": 1, "status": true, "text": "Does nothing. A dead card in your hand."},
 

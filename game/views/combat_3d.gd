@@ -12455,6 +12455,15 @@ func _on_card_tapped(card: Dictionary, cv: CardView) -> void:
 		_layout_hand()
 		cv.start_timing(hits)
 		return
+	# The Workshop (Nick, 2026-12-06): a build card offering several tools asks
+	# which one first; backing out leaves the card in hand, unplayed.
+	var tools := Card.split_build(String((card.get("fx", {}) as Dictionary).get("create", "")))
+	if tools.size() > 1:
+		var ws := Workshop.open(_overlay_root(), tools, _my_character(), String(card.get("name", "")))
+		ws.picked.connect(func(id: String) -> void:
+			Sfx.play("card")
+			_client.play_card(index, true, _cmd_slot(), -1, -1, Combat.TIMING_PERFECT, -1, id))
+		return
 	if bool(card.get("exhaust_pick", false)) or bool(card.get("cheapen_pick", false)) 			or bool(card.get("meld", false)):
 		# Nothing else in hand to pick: play it as it stands rather than open
 		# a pick that can never be answered.

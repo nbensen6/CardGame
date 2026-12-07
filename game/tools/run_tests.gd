@@ -2431,6 +2431,7 @@ func _init() -> void:
 	_test_lab_card_prints_like_the_lab()
 	_test_card_inspect_shows_a_big_card_and_its_keywords()
 	_test_pile_pills_carry_their_own_cards()
+	_test_workshop_builds_the_tool_you_pick()
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
 	_test_lava_drips_and_motes_glow()
@@ -10107,7 +10108,9 @@ func _test_backlog86_meld_create_tiebreak_is_positional_not_combined() -> void:
 	ps.energy = 9
 	combat.play_card(0, 0, true, 1, 2)
 	var bomb_first: Card = ps.hand[0]
-	_expect(grapple_first.create == "grapple" and bomb_first.create == "bomb",
+	# Each build card offers several tools now (the Workshop); compare to its own offer.
+	_expect(grapple_first.create == Content.make_card("build_grapple").create
+			and bomb_first.create == Content.make_card("build_bomb").create,
 		"melding two `create` cards keeps whichever was the SACRIFICE (the a-side), " +
 		"not both and not always the same one [grapple_first=%s bomb_first=%s]"
 			% [grapple_first.create, bomb_first.create])
@@ -11495,8 +11498,9 @@ func _test_content_integrity_graph() -> void:
 	var known_prepares := ["jetpack"]  # every key Combat._resolve_prepared() handles
 	for id in Content.all_card_ids():
 		var card := Content.make_card(String(id))
-		if card.create != "" and String(Content.make_card(card.create).name).is_empty():
-			bad.append("%s create: %s" % [id, card.create])
+		for tool in card.build_options():  # a Workshop card names several
+			if String(Content.make_card(tool).name).is_empty():
+				bad.append("%s create: %s" % [id, tool])
 		if card.prepare != "" and not known_prepares.has(card.prepare):
 			bad.append("%s prepare: %s (unhandled by combat.gd)" % [id, card.prepare])
 		if card.topdeck != "" and String(Content.make_card(card.topdeck).name).is_empty():
@@ -11568,8 +11572,8 @@ func _test_backlog86_every_card_is_reachable_from_somewhere() -> void:
 		var card2 := Content.make_card(String(id))
 		if card2.status:
 			reachable[String(id)] = true
-		if card2.create != "":
-			reachable[card2.create] = true
+		for tool2 in card2.build_options():
+			reachable[tool2] = true
 		if card2.topdeck != "":
 			reachable[card2.topdeck] = true
 		if card2.shuffle_in != "":
@@ -32522,6 +32526,37 @@ func _test_cut_box_drops_only_inside() -> void:
 ## when you click on it and the draw hud show your draw pile". The host sends
 ## each pile's cards beside its count, and the draw pile by name, never in the
 ## order it will be drawn.
+## Nick, 2026-12-06: "Workshop choice". A build card offering several tools
+## builds the one picked; a pick it doesn't offer (or none) builds the first;
+## the face names what it can build; the Workshop shows one card per tool.
+func _test_workshop_builds_the_tool_you_pick() -> void:
+	var card := Content.make_card("build_grapple")
+	_expect(card.build_options().size() == 3 and card.build_options()[0] == "grapple",
+		"Build Grapple offers three tools, its own first: %s" % [card.build_options()])
+	for pick in ["turret", "", "bomb"]:
+		var c := _solo_combat(_deck_of(_slash, 10), 42, _dummy_boss(99, 1))
+		var ps: PlayerState = c.players[0]
+		ps.hand.clear()
+		ps.hand.append(Content.make_card("build_grapple"))
+		ps.energy = 3
+		_expect(c.play_card(0, 0, true, -1, -1, -1, Combat.TIMING_PERFECT, -1, pick), "build card plays (pick '%s')" % pick)
+		var want := "turret" if pick == "turret" else "grapple"
+		_expect(ps.hand.size() == 1 and (ps.hand[0] as Card).id == want,
+			"picking '%s' builds %s, got %s" % [pick, want, (ps.hand[0] as Card).id if ps.hand.size() > 0 else "nothing"])
+	_expect(CardView.build_line("grapple,bulwark,turret") == "Build one: Grappling Hook, Bulwark or Turret.",
+		"the face names the tools: " + CardView.build_line("grapple,bulwark,turret"))
+	_expect(CardView.build_line("bomb") == "Build a Bomb.", "a single tool is named outright")
+	var host := Control.new()
+	get_root().add_child(host)
+	var ws := Workshop.open(host, card.build_options(), "goblin_mech", "Build Grapple")
+	_expect(ws.find_children("Tool_*", "", true, false).size() == 3, "the Workshop shows one card per tool")
+	var got := [""]
+	ws.picked.connect(func(id: String) -> void: got[0] = id)
+	ws.pick("bulwark")
+	_expect(got[0] == "bulwark" and ws.is_queued_for_deletion(), "tapping a tool reports it and closes")
+	host.free()
+
+
 func _test_pile_pills_carry_their_own_cards() -> void:
 	var s := _make_session()
 	var host: GameHost = s["host"]

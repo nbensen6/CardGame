@@ -933,7 +933,8 @@ func incoming_for(pi: int) -> Dictionary:
 ## This is engine-only: no card face lets a player choose one yet (the picker
 ## is a needs-a-screen follow-up, same split item #25 drew for hold-targeting).
 func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, target_index: int = -1,
-		hold_target: int = -1, timing_quality: int = TIMING_PERFECT, enemy_index: int = -1) -> bool:
+		hold_target: int = -1, timing_quality: int = TIMING_PERFECT, enemy_index: int = -1,
+		build: String = "") -> bool:
 	if not can_play(pi, ci):
 		return false
 	var ps: PlayerState = players[pi]
@@ -1179,7 +1180,12 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 		_log("%s plays %s — lifts %s (+%d Height, now %d)." % [who, card.name, lifted.combatant.name, ally_climbed, lifted.foothold])
 		_lift_roped_ally(ally_index(pi), lifted_before)  # the lifted ally might themselves be roped (#86 duty 2)
 	if card.create != "":
-		var built := Content.make_card(card.create)
+		# The Workshop (Nick, 2026-12-06): a card offering several tools builds
+		# the one the player picked. A pick it doesn't offer, or none (a peer
+		# without the screen, a test), takes the first.
+		var options := card.build_options()
+		var pick := build if options.has(build) else (options[0] if not options.is_empty() else card.create)
+		var built := Content.make_card(pick)
 		ps.hand.append(built)
 		_log("%s plays %s — builds %s." % [who, card.name, built.name])
 	if card.exhaust_pick:  # Burn Coal / Catapult — sacrifice a chosen card

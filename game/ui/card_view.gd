@@ -227,6 +227,7 @@ var _face_host: Control = null
 ## The full-bleed painting, when this card has one; a frame mock re-cuts it to
 ## its own art window. null on an icon card.
 var _art_full: TextureRect = null
+var _art_icon: TextureRect   # the shared icon, on a card with no painting yet
 
 ## The 3D window, when this card has one (backlog #84). See _window_art().
 var _win: AtlasTexture = null
@@ -424,6 +425,7 @@ func setup(data: Dictionary, playable: bool = true, compact: bool = false) -> vo
 	_lab_mask = null    # _lab_round sets these two
 	_lab_ring = null
 	_art_full = null
+	_art_icon = null
 	_win = null         # _window_art() sets it if this card has a 3D window
 
 	if compact:
@@ -520,6 +522,7 @@ func _build_face(data: Dictionary) -> void:
 		# No painting yet: the shared icon, small and centred, so the card is
 		# still legible while 187 of these are waiting to be drawn.
 		art.texture = ICONS[String(data.get("icon", ""))]
+		_art_icon = art
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		if SHIP_A1:
@@ -2025,6 +2028,11 @@ func _lab_round(radius: float, border: float = 0.0, rim: Color = Color(0, 0, 0, 
 		var at_i := 1
 		if _art_full != null and is_instance_valid(_art_full) and _art_full.get_parent() == host:
 			at_i = _art_full.get_index() + 1
+		elif _art_icon != null and is_instance_valid(_art_icon) and _art_icon.get_parent() == host:
+			# No painting yet: over the icon (and the dark ground under it), or
+			# the ground hides the whole frame (Nick, 2026-12-06: the Workshop's
+			# Bulwark and Turret had no frame at all).
+			at_i = _art_icon.get_index() + 1
 		host.move_child(np, at_i)
 		border = 0.0
 	if border > 0.0:
@@ -2592,6 +2600,21 @@ static func _keyword_words(id: String) -> Array:
 	return [kw_name] if kw_name != "" else []
 
 
+## What a build card says it makes, naming the tools (Nick, 2026-12-06: the
+## Workshop). One tool: "Build a Grappling Hook." Several: "Build one: Grappling
+## Hook, Bulwark or Turret." Must say the same as rewrite-text.js's describe().
+static func build_line(create: String) -> String:
+	var names: PackedStringArray = []
+	for id in Card.split_build(create):
+		var nm := String(Content.make_card(id).name)
+		names.append(nm if nm != "" else id)
+	if names.is_empty():
+		return "Build a tool into your hand."
+	if names.size() == 1:
+		return "Build %s %s." % ["an" if "AEIOU".contains(names[0].left(1)) else "a", names[0]]
+	return "Build one: %s or %s." % [", ".join(names.slice(0, names.size() - 1)), names[-1]]
+
+
 static func face_text(data: Dictionary, rich: bool = false) -> String:
 	var pv: Dictionary = data.get("preview", {})
 	if pv.is_empty():
@@ -2860,7 +2883,7 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 	if int(fx.get("scry", 0)) > 0:
 		out.append("%s %d." % [_kw("Scry", "scry", kw, rich), int(fx["scry"])])
 	if String(fx.get("create", "")) != "":
-		out.append("Build a tool into your hand.")
+		out.append(build_line(String(fx["create"])))
 	if String(fx.get("prepare", "")) != "":
 		out.append("Primed for next turn.")
 	# backlog #86 duty 2 — Reach (#68: topdeck/shuffle_in/tutor) had the same
