@@ -6,7 +6,7 @@ root, body, head, and a front and a back leg on each side. Weights come from
 distance to each bone, not bone heat, because the remeshed body is many loose
 pieces that heat weighting cannot solve. Clips:
 
-  Idle    one held frame: the sitting stance (Nick: no idle animation)
+  Idle    a 3 s breathing loop: two breaths, a small look up on the second
   Attack  a quick crouch, then the body and head pitch up and forward, front
           legs reaching, for the tongue flick the game draws; back to the stance
   Hit     the head and body snap back, front feet lift, and settle
@@ -165,7 +165,14 @@ def clip(name, frames):
 
 
 REST = {}
-clip("Idle", [(0, REST)])
+# Breathing, 3 s, first frame = last so it loops: the body swells up and
+# back twice, the second breath with a small look up (Nick 2026-12-06:
+# "create some idle animations").
+BREATH = {"root": (0, 0.02), "body": (3,), "head": (-2,), "arm.L": (1,), "arm.R": (1,),
+          "thigh.L": (-1,), "thigh.R": (-1,)}
+LOOK = {"root": (0, 0.02), "body": (3,), "head": (-6,), "arm.L": (1,), "arm.R": (1,),
+        "thigh.L": (-1,), "thigh.R": (-1,)}
+clip("Idle", [(0, REST), (22, BREATH), (45, REST), (67, LOOK), (90, REST)])
 clip("Attack", [
     (0, REST),
     # wind up: sink into the haunches, head dips

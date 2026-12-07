@@ -9253,9 +9253,9 @@ func _test_hunter_redesign_2026_12_06() -> void:
 		for want in ["idle", "attack", "hit"]:
 			_expect(ap.has_animation(want), "the goblin answers to '%s' after its clips are aliased" % want)
 		if ap.has_animation("idle"):
-			_expect(ap.get_animation("idle").loop_mode == Animation.LOOP_NONE
-				and ap.get_animation("idle").length <= 0.05,
-				"the goblin's idle is a held stance, not a loop (Nick: remove the idle animation)")
+			_expect(ap.get_animation("idle").loop_mode == Animation.LOOP_LINEAR
+				and ap.get_animation("idle").length > 1.0,
+				"the goblin's idle is a whole loop (Nick: create some idle animations)")
 		if ap.has_animation("attack"):
 			_expect(ap.get_animation("attack").loop_mode == Animation.LOOP_NONE, "the goblin's swing plays once")
 	gob.free()
@@ -9267,7 +9267,8 @@ func _test_hunter_redesign_2026_12_06() -> void:
 		for want in ["idle", "attack", "hit"]:
 			_expect(fap.has_animation(want), "the frog answers to '%s'" % want)
 		if fap.has_animation("idle"):
-			_expect(fap.get_animation("idle").length <= 0.05, "the frog's idle is a held stance, not a loop")
+			_expect(fap.get_animation("idle").loop_mode == Animation.LOOP_LINEAR
+				and fap.get_animation("idle").length > 1.0, "the frog's idle is a breathing loop")
 	var low := INF
 	for mi in frog.find_children("*", "MeshInstance3D", true, false):
 		var b: AABB = (mi as MeshInstance3D).transform * (mi as MeshInstance3D).get_aabb()

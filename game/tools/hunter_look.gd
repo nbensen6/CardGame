@@ -55,14 +55,17 @@ func _run() -> void:
 		box = b if first else box.merge(b)
 		first = false
 	# A skinned mesh is drawn by its skeleton, so the mesh node's own
-	# transform is not where it shows: Meshy's rig nests a centimetre mesh
-	# under an Armature scaled 0.01. Scale its rest box by the skeleton's.
+	# transform is not where it shows (Meshy's rig nests a centimetre mesh
+	# under a scaled, turned Armature; the Blender frog rig does not). Frame
+	# the bones instead, from the floor up, padded for the flesh round them.
 	var skels := m.find_children("*", "Skeleton3D", true, false)
 	if not skels.is_empty():
-		var k: float = (skels[0] as Node3D).global_transform.basis.get_scale().y
-		var mi0 := m.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
-		var lb := mi0.get_aabb()
-		box = AABB(lb.position * k, lb.size * k)
+		var sk := skels[0] as Skeleton3D
+		var bb := AABB(sk.global_transform * sk.get_bone_global_pose(0).origin, Vector3.ZERO)
+		for i in sk.get_bone_count():
+			bb = bb.expand(sk.global_transform * sk.get_bone_global_pose(i).origin)
+		var hgt := maxf(bb.end.y, 0.01)
+		box = AABB(Vector3(bb.position.x, 0.0, bb.position.z), Vector3(bb.size.x, hgt, bb.size.z)).grow(hgt * 0.15)
 	var c := box.get_center()
 	var r := box.size.length() * 0.62
 	var cam := Camera3D.new()

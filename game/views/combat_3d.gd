@@ -116,8 +116,6 @@ const HUNTER_CLIPS := {
 ## 1.8 s; the beat it rides (hunter_act_beat) is over in under half a second,
 ## so at 1x the wrench was still winding up after the lunge came home.
 const HUNTER_CLIP_SPEED := 1.6
-## How long the held "idle" stance lasts: one frame, so it never moves.
-const HUNTER_STILL_LENGTH := 1.0 / 30.0
 ## outline.gdshader draws one fixed screen-space line weight on every model,
 ## tuned against thick rounded masses (the jackal, the Frog). A HUNTER_AI_ART
 ## model built from many thin parts (straps, tank fittings, limb segments)
@@ -11449,9 +11447,9 @@ func _hunter_play(slot: int, anim: String) -> void:
 
 ## Copy each `from` clip of `player` to its `to` name (HUNTER_CLIPS), so the
 ## fight's idle/attack/hit find it. A clip the model lacks, or a name already
-## taken, is left alone. The "idle" is cut to its first frame and held: a
-## still stance, not a loop (Nick, 2026-12-06: "remove ... the idle
-## animation"). It is still a clip so attack and hit settle back into it.
+## taken, is left alone. The "idle" loops (Nick, 2026-12-06: "create some
+## idle animations", after the toon-era idle was cut); attack and hit play
+## once and settle back into it.
 static func alias_hunter_clips(player: AnimationPlayer, names: Dictionary) -> void:
 	for want in names:
 		var src := String(names[want])
@@ -11461,9 +11459,7 @@ static func alias_hunter_clips(player: AnimationPlayer, names: Dictionary) -> vo
 		if lib == null:
 			continue
 		var a := player.get_animation(src).duplicate() as Animation
-		a.loop_mode = Animation.LOOP_NONE
-		if want == "idle":
-			a.length = HUNTER_STILL_LENGTH
+		a.loop_mode = Animation.LOOP_LINEAR if want == "idle" else Animation.LOOP_NONE
 		lib.add_animation(StringName(want), a)
 
 
