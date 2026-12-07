@@ -111,16 +111,3 @@ for all borderless".
   `borderless-3d.png` shows 0, +-45, +-75 degrees and a tip.
 - CardView picks `<id>_full` for a borderless card when it exists: its painting,
   and its own sheet and live layers if it has them.
-
-## The stone and the golem sit in the water (2026-12-07)
-
-Nick: "it looks like the stone is floating when looking at the 3d borderless. as
-well as the golem". The pond was all on the far layer, so as the card turned the
-nearer stone and golem slid over it and their bottoms showed. Now each one
-carries a patch of the pond under it, at its own depth:
-`lay.gd pool f2c.png crescendo_full_1.png f2p.png 80 540 680 740 50` and
-`lay.gd pool f4.png crescendo_full_1.png f4p.png 130 590 490 750 55`. `pool`
-copies only the blue water (blue well above red), softly edged, so the bank
-rocks are not doubled. `f2p.png` is `crescendo_full_2`, `f4p.png` is
-`crescendo_full_4`. `pooled-turn.png` is the layer stack turned and tipped;
-`borderless-pooled.png` is the real inspector at 0, +-45 degrees, tipped +-25, and 30/20.
