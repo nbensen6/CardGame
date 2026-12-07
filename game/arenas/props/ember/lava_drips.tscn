@@ -1,6 +1,10 @@
 [gd_scene format=3]
 
 [ext_resource type="Shader" path="res://arenas/props/ember/lava_drop.gdshader" id="1_mh2p2"]
+[ext_resource type="Script" path="res://arenas/props/ember/lava_drips.gd" id="2_fit"]
+[ext_resource type="ArrayMesh" path="res://arenas/props/ember/lava_strands_mesh.res" id="3_strands"]
+[ext_resource type="Material" path="res://arenas/props/ember/lava_strand.tres" id="4_strandmat"]
+[ext_resource type="Shader" path="res://arenas/props/ember/lava_splash.gdshader" id="5_splash"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_xnb14"]
 render_priority = 0
@@ -25,7 +29,77 @@ point_count = 4
 offsets = PackedFloat32Array(0, 1, 0.06, 0.4, 0.85)
 colors = PackedColorArray(1, 0.72, 0.3, 0, 0.6, 0.08, 0.02, 0, 1, 0.7, 0.28, 1, 1, 0.4, 0.07, 0.95, 0.8, 0.16, 0.03, 0.7)
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_splash"]
+render_priority = 0
+shader = ExtResource("5_splash")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_splash"]
+material = SubResource("ShaderMaterial_splash")
+size = Vector2(1, 1)
+
+[sub_resource type="Curve" id="Curve_splash"]
+_data = [Vector2(0, 0.25), 0.0, 2.2, 0, 0, Vector2(0.5, 0.85), 0.6, 0.6, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_splash"]
+offsets = PackedFloat32Array(0, 0.25, 1)
+colors = PackedColorArray(1, 0.78, 0.4, 1, 1, 0.38, 0.07, 0.8, 0.6, 0.1, 0.02, 0)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_spray"]
+render_priority = 0
+shader = ExtResource("1_mh2p2")
+shader_parameter/heat = 2.2
+shader_parameter/head = 0.4
+
+[sub_resource type="QuadMesh" id="QuadMesh_spray"]
+material = SubResource("ShaderMaterial_spray")
+size = Vector2(0.1, 0.32)
+
+[sub_resource type="Gradient" id="Gradient_spray"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 0.75, 0.35, 1, 1, 0.38, 0.07, 0.85, 0.7, 0.12, 0.02, 0)
+
 [node name="LavaDripSet" type="Node3D" unique_id=2107334512]
+script = ExtResource("2_fit")
+
+[node name="Strands" type="MeshInstance3D" parent="." unique_id=1460210031]
+cast_shadow = 0
+mesh = ExtResource("3_strands")
+material_override = ExtResource("4_strandmat")
+
+[node name="Splash" type="CPUParticles3D" parent="." unique_id=1460210032]
+amount = 4
+lifetime = 0.7
+randomness = 0.5
+mesh = SubResource("PlaneMesh_splash")
+emission_shape = 4
+emission_points = PackedVector3Array(0, -12, 0)
+direction = Vector3(0, 1, 0)
+spread = 0.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.0
+initial_velocity_max = 0.0
+scale_amount_min = 0.55
+scale_amount_max = 0.95
+scale_amount_curve = SubResource("Curve_splash")
+color_ramp = SubResource("Gradient_splash")
+
+[node name="Spray" type="CPUParticles3D" parent="." unique_id=1460210033]
+amount = 10
+lifetime = 0.5
+randomness = 0.5
+mesh = SubResource("QuadMesh_spray")
+emission_shape = 4
+emission_points = PackedVector3Array(0, -12, 0)
+particle_flag_align_y = true
+direction = Vector3(0, 1, 0)
+spread = 32.0
+gravity = Vector3(0, -7.5, 0)
+initial_velocity_min = 1.2
+initial_velocity_max = 2.6
+scale_amount_min = 0.6
+scale_amount_max = 1.2
+color_ramp = SubResource("Gradient_spray")
 
 [node name="LavaDrips" type="CPUParticles3D" parent="." unique_id=89678096]
 amount = 22
