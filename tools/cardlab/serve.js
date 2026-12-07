@@ -245,6 +245,22 @@ http
       res.writeHead(404);
       return res.end();
     }
+    // Alternate art, read-only (Nick, 2026-12-06: "see alternate arts in the
+    // card lab"): 3D sprite sheets and the style-test looks. Strict patterns,
+    // so neither can be walked out of its folder.
+    const a3 = url.match(/^\/art3d\/([A-Za-z0-9_]+)\.png$/);
+    const st = url.match(/^\/style\/([a-z0-9]+)\/([A-Za-z0-9_]+)\.png$/);
+    if (a3 || st) {
+      const file = a3
+        ? path.join(ROOT, "game", "assets", "cardart3d", a3[1] + ".png")
+        : path.join(ROOT, "design", "concepts", "cards", "style-test", st[1], st[2] + ".png");
+      if (fs.existsSync(file)) {
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "no-cache" });
+        return res.end(fs.readFileSync(file));
+      }
+      res.writeHead(404);
+      return res.end();
+    }
     // Concept art (design/concepts/cards/deck/), read-only. The id must match
     // a strict pattern, so this can't be walked out of its folder.
     const con = url.match(/^\/concept\/([A-Za-z0-9_]+)\.png$/);

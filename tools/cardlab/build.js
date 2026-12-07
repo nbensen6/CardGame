@@ -195,6 +195,28 @@ const haveConcept = new Set(
     .filter((f) => /^[A-Za-z0-9_]+\.png$/.test(f))
     .map((f) => f.slice(0, -4))
 );
+// Alternate art (Nick, 2026-12-06: "make a way to see alternate arts in the
+// card lab. IE 3D arts and full arts"). 3D art is a turning sprite sheet with
+// a grid sidecar (game/assets/cardart3d/<id>.png + .json, tools/blender/rare3d);
+// style tests are the same card painted in other looks.
+const ART3D_DIR = path.join(ROOT, "game", "assets", "cardart3d");
+const art3d = {};
+for (const f of fs.existsSync(ART3D_DIR) ? fs.readdirSync(ART3D_DIR) : []) {
+  const m = f.match(/^([A-Za-z0-9_]+)\.json$/);
+  if (!m || !fs.existsSync(path.join(ART3D_DIR, m[1] + ".png"))) continue;
+  const g = safe(() => JSON.parse(fs.readFileSync(path.join(ART3D_DIR, f), "utf8")), null);
+  if (g && g.frames > 0 && g.cols > 0) art3d[m[1]] = { frames: g.frames, cols: g.cols, rows: g.rows || Math.ceil(g.frames / g.cols), cw: g.cell_w || 62, ch: g.cell_h || 87 };
+}
+const STYLE_DIR = path.join(ROOT, "design", "concepts", "cards", "style-test");
+const styleSets = (fs.existsSync(STYLE_DIR) ? fs.readdirSync(STYLE_DIR) : [])
+  .filter((d) => /^[a-z0-9]+$/.test(d) && fs.statSync(path.join(STYLE_DIR, d)).isDirectory());
+const stylesOf = {};
+for (const set of styleSets) {
+  for (const f of fs.readdirSync(path.join(STYLE_DIR, set))) {
+    const m = f.match(/^([A-Za-z0-9_]+)\.png$/);
+    if (m) (stylesOf[m[1]] ??= []).push(set);
+  }
+}
 const iconUse = {};
 for (const [id, c] of Object.entries(CARDS)) {
   const k = c.icon || "(none)";
@@ -588,6 +610,8 @@ const payload = {
     fields: c.fields,
     hasArt: haveArt.has(c.id),
     concept: haveConcept.has(c.id),
+    art3d: STANDALONE ? null : art3d[c.id] || null,
+    styles: STANDALONE ? [] : stylesOf[c.id] || [],
     iconShared: iconUse[c.icon || "(none)"] || 1,
     icon: c.icon || "",
   })),
@@ -860,6 +884,20 @@ section#gallery.on{margin-top:18px}
   padding:2px 9px;font-size:12px;color:var(--ink)}
 .artmodal .who{font-size:12.5px;color:var(--dim)}
 .artmodal .who b{color:var(--ink);font-weight:600}
+/* alternate art: chips under the picture, the chosen one below them */
+.alt{padding:10px 18px 0}
+.altchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.altlab{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-right:4px}
+.altchip{min-height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel2,#202329);
+  color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.altchip.on{background:var(--gold,#c8a44a);color:#111;border-color:transparent;font-weight:600}
+.altview:empty{display:none}
+.altview{margin-top:10px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.altimg{max-width:100%;max-height:62vh;object-fit:contain;background:#0d0e11;border-radius:8px}
+.artmodal .altview img.altimg{width:auto;aspect-ratio:auto}
+.altsheet{height:min(56vh,520px);max-width:100%;background-repeat:no-repeat;border-radius:10px;background-color:#0d0e11}
+.altturn{width:min(420px,90%);min-height:34px}
+.altcap{font-size:11.5px;color:var(--dim);text-align:center;word-break:break-all}
 /* card editor: thumb-sized controls (CLAUDE.md §5), every note visible, no hover */
 .edbox{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel2,#202329)}
 .edbox summary{font-family:inherit;font-size:13px;color:var(--ink);font-weight:600}
@@ -1096,7 +1134,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>goTab(b.dataset
       ? \`<div class="pair"><figure>\${cur}<figcaption>In the game now</figcaption></figure>
           <figure><img class="has" src="\${pic("concept", id)}" alt="New art">
           <figcaption><b>New art</b> - concept, not in the game yet<br>design/concepts/cards/deck/\${esc(id)}.png</figcaption></figure></div>\`
-      : cur) + \`
+      : cur) + altArtHtml(c) + \`
       <div class="cap">
         <h3>\${esc(c.name)}</h3>
         \${factsHtml(c)}
@@ -1110,6 +1148,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>goTab(b.dataset
         <div class="why">\${why}</div>
       </div>\`;
     modal.classList.add("on");
+    altArtWire(c, box);
     if (D.schema && D.schema.length) cardEditor(id, $("#ed"));
   }
   // Back on the card you just saved (the page reloads to rebuild from the file).
@@ -1398,6 +1437,80 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>goTab(b.dataset
    Art is the game's own if it has some, else the newest concept (marked NEW),
    else the shared icon. Written with plain strings, not template literals,
    because this whole page is itself a template literal in build.js. */
+/* ---------- alternate art ---------------------------------------------------
+   Nick, 2026-12-06: "make a way to see alternate arts in the card lab. IE 3D
+   arts and full arts". Under the card's picture: a chip per other version of
+   its art, and a viewer that shows the one you tap.
+     Full art  - the whole painting; the card shows only a band of it.
+     3D        - the turning sprite sheet (game/assets/cardart3d), played back
+                 and scrubbable with the slider.
+     style     - the same card in each style-test look. */
+function altArtHtml(c){
+  const chips = [];
+  if (c.hasArt) chips.push(["full", "Full art"]);
+  if (c.art3d) chips.push(["3d", "3D"]);
+  (c.styles || []).forEach(function(s){ chips.push(["style:" + s, s.charAt(0).toUpperCase() + s.slice(1)]); });
+  if (!chips.length) return "";
+  return '<div class="alt"><div class="altchips"><span class="altlab">Other art</span>' +
+    chips.map(function(k){ return '<button type="button" class="altchip" data-alt="' + esc(k[0]) + '">' + esc(k[1]) + "</button>"; }).join("") +
+    '</div><div class="altview" id="altview"></div></div>';
+}
+let altTimer = null;
+function altArtWire(c, box){
+  if (altTimer) { clearInterval(altTimer); altTimer = null; }
+  const view = box.querySelector("#altview");
+  if (!view) return;
+  box.querySelectorAll(".altchip").forEach(function(b){
+    b.onclick = function(){
+      const on = !b.classList.contains("on");
+      box.querySelectorAll(".altchip").forEach(function(x){ x.classList.remove("on"); });
+      if (altTimer) { clearInterval(altTimer); altTimer = null; }
+      if (!on) { view.innerHTML = ""; return; }
+      b.classList.add("on");
+      altShow(c, b.dataset.alt, view);
+    };
+  });
+}
+function altShow(c, kind, view){
+  const id = encodeURIComponent(c.id);
+  if (kind === "full") {
+    view.innerHTML = '<img class="altimg" src="/art/' + id + '.png?t=' + (c.artStamp || 0) + '" alt="Full art">' +
+      '<div class="altcap">The whole painting. The card shows a band of it, centred on its subject (assets/cardart/focus.json).</div>';
+    return;
+  }
+  if (kind.indexOf("style:") === 0) {
+    const set = kind.slice(6);
+    view.innerHTML = '<img class="altimg" src="/style/' + encodeURIComponent(set) + '/' + id + '.png" alt="' + esc(set) + '">' +
+      '<div class="altcap">Style test: ' + esc(set) + ' - design/concepts/cards/style-test/' + esc(set) + '/' + esc(c.id) + '.png</div>';
+    return;
+  }
+  // 3D: one cell of the sheet at a time, ping-ponging through the turn.
+  const g = c.art3d;
+  view.innerHTML = '<div class="altsheet" id="altsheet" style="aspect-ratio:' + g.cw + '/' + g.ch +
+    ';background-image:url(/art3d/' + id + '.png);background-size:' + (g.cols * 100) + '% ' + (g.rows * 100) + '%"></div>' +
+    '<input type="range" class="altturn" id="altturn" min="0" max="' + (g.frames - 1) + '" value="0" aria-label="Turn the 3D art">' +
+    '<div class="altcap">3D art, ' + g.frames + ' frames - drag the slider to turn it yourself. game/assets/cardart3d/' + esc(c.id) + '.png</div>';
+  const sheet = view.querySelector("#altsheet"), turn = view.querySelector("#altturn");
+  let f = 0, dir = 1;
+  function show(i){
+    const col = i % g.cols, row = Math.floor(i / g.cols);
+    sheet.style.backgroundPosition = (g.cols > 1 ? col / (g.cols - 1) * 100 : 0) + "% " +
+      (g.rows > 1 ? row / (g.rows - 1) * 100 : 0) + "%";
+    turn.value = i;
+  }
+  show(0);
+  altTimer = setInterval(function(){
+    if (!sheet.isConnected) { clearInterval(altTimer); altTimer = null; return; }
+    f += dir;
+    if (f >= g.frames - 1 || f <= 0) dir = -dir;
+    show(f);
+  }, 70);
+  turn.oninput = function(){
+    if (altTimer) { clearInterval(altTimer); altTimer = null; }
+    show(Number(turn.value));
+  };
+}
+
 /* ---------- card editor ----------------------------------------------------
    Nick, 2026-12-06: "if i make changes in card lab for rebalancing cards i will
    see those changes in game? ... i would like the ability to edit the card all
