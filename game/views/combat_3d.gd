@@ -6115,7 +6115,7 @@ func _add_embers(beast_id: String) -> void:
 	_ember_field.add_child(air)
 	# A sparser second layer: bigger, dimmer, slower glows, so the air has
 	# depth instead of one even size of dot.
-	var glow := _mote_particles(maxf(r * 0.07, 0.16), 0.22)
+	var glow := _mote_particles(maxf(r * 0.07, 0.16), 0.22, false)
 	glow.name = "RisingGlow"
 	glow.amount = 60
 	glow.lifetime = 9.0
@@ -6167,7 +6167,7 @@ func _add_embers(beast_id: String) -> void:
 ## mote flickering and swaying on its own phase. `size` is the quad's side;
 ## `peak` its brightest alpha.
 const MOTE_SHADER := preload("res://arenas/props/ember/ember_mote.gdshader")
-func _mote_particles(size: float, peak: float = EMBER_PEAK_ALPHA) -> CPUParticles3D:
+func _mote_particles(size: float, peak: float = EMBER_PEAK_ALPHA, spark := true) -> CPUParticles3D:
 	var e := CPUParticles3D.new()
 	e.local_coords = false
 	var quad := QuadMesh.new()
@@ -6176,8 +6176,17 @@ func _mote_particles(size: float, peak: float = EMBER_PEAK_ALPHA) -> CPUParticle
 	mat.shader = MOTE_SHADER
 	# Behind the drawn jackal, never on it (as _ember_particles).
 	mat.render_priority = -1
+	if not spark:
+		# The RisingGlow layer: soft round warm glows, no streak, no white.
+		mat.set_shader_parameter("stretch", 1.0)
+		mat.set_shader_parameter("white", 0.0)
+		mat.set_shader_parameter("body", 0.25)
+		mat.set_shader_parameter("halo", 0.6)
+		mat.set_shader_parameter("flicker", 0.2)
 	quad.material = mat
 	e.mesh = quad
+	# The shader streaks each spark along its own Y axis: its velocity.
+	e.particle_flag_align_y = true
 	e.scale_amount_min = 0.4
 	e.scale_amount_max = 1.5
 	# The shader's per-mote seed (INSTANCE_CUSTOM.z).

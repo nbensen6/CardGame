@@ -26,7 +26,7 @@ extends Node3D
 
 var _embers: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
-var _spark_mat: StandardMaterial3D
+const MOTE_SHADER := preload("res://arenas/props/ember/ember_mote.gdshader")
 
 
 func _ready() -> void:
@@ -40,24 +40,6 @@ func _rebuild() -> void:
 	for e in _embers:
 		(e["light"] as Node).queue_free()
 	_embers.clear()
-	_spark_mat = StandardMaterial3D.new()
-	_spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_spark_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	_spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_spark_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_spark_mat.albedo_color = Color(1.0, 0.78, 0.45)
-	_spark_mat.disable_fog = true
-	var dot := GradientTexture2D.new()
-	dot.width = 32
-	dot.height = 32
-	dot.fill = GradientTexture2D.FILL_RADIAL
-	dot.fill_from = Vector2(0.5, 0.5)
-	dot.fill_to = Vector2(1.0, 0.5)
-	var fall := Gradient.new()
-	fall.set_color(0, Color(1, 1, 1, 1))
-	fall.set_color(1, Color(1, 1, 1, 0))
-	dot.gradient = fall
-	_spark_mat.albedo_texture = dot
 	for i in count:
 		var l := OmniLight3D.new()
 		l.light_color = color
@@ -68,13 +50,21 @@ func _rebuild() -> void:
 		var spark := MeshInstance3D.new()
 		var q := QuadMesh.new()
 		q.size = Vector2.ONE * spark_size
-		q.material = _spark_mat
+		# The same spark as the rising embers (ember_mote.gdshader): a short
+		# streak up the way it rises, white-hot head, orange tail; its own
+		# phase. Nick, 2026-12-06: "making the embers higher quality".
+		var m := ShaderMaterial.new()
+		m.shader = MOTE_SHADER
+		m.set_shader_parameter("seed", _rng.randf())
+		m.set_shader_parameter("curl", 0.0)
+		m.set_shader_parameter("tint", Color(1.0, 0.55, 0.2))
+		q.material = m
 		spark.mesh = q
 		spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		l.add_child(spark)
 		# Internal: never saved into the scene, never selectable by a click.
 		add_child(l, false, Node.INTERNAL_MODE_BACK)
-		var e := {"light": l, "spark": spark}
+		var e := {"light": l, "spark": spark, "mat": m}
 		_embers.append(e)
 		_reset(e, true)
 
@@ -114,3 +104,6 @@ func _process(delta: float) -> void:
 		spark.visible = a > 0.02
 		(spark.mesh as QuadMesh).size = Vector2.ONE * spark_size * (0.6 + 0.6 * a)
 		l.light_color = color.lerp(Color(1.0, 0.25, 0.06), life)
+		# The spark cools with its light: orange low, deep red as it fades.
+		(e["mat"] as ShaderMaterial).set_shader_parameter("tint",
+			Color(1.0, 0.55, 0.2).lerp(Color(0.9, 0.22, 0.06), life))

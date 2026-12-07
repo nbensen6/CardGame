@@ -32720,7 +32720,11 @@ func _test_lava_drips_and_motes_glow() -> void:
 	_expect(drops.split_scale and drops.scale_curve_y != null and drops.scale_curve_y.sample(1.0) < 1.6,
 		"the drop draws out a little as it falls, never into a line")
 	set.free()
-	_expect(Combat3D.MOTE_SHADER.code.contains("blend_add"), "the rising motes glow additively")
+	# Nick, 2026-12-06: "making the embers higher quality". Additive washed them
+	# to cream over the dusk sky; they are saturated sparks now, streaked along
+	# their flight (particle_flag_align_y) with a hot head.
+	_expect(Combat3D.MOTE_SHADER.code.contains("skip_vertex_transform")
+		and Combat3D.MOTE_SHADER.code.contains("stretch"), "each rising ember is a streak along its flight")
 
 
 ## Nick, 2026-12-06: "fix the icons on the climbing bar to be the new ones".
