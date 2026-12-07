@@ -1,0 +1,12 @@
+{
+  "frames": 24,
+  "cols": 6,
+  "rows": 4,
+  "cell_w": 310,
+  "cell_h": 435,
+  "parallax": 0.25,
+  "layers": 5,
+  "far": 0.38,
+  "near": -0.06,
+  "source": "crescendo_full.png"
+}

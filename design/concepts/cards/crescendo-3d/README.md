@@ -89,3 +89,25 @@ framed and the borderless card both.
   the name and the frog clears the type line.
 - `original-golem.png`: framed (top, 3D) and borderless (bottom) at 0 and +-45
   degrees.
+
+## Borderless in 3D, full art to the bottom (2026-12-07)
+
+Nick: "I want borderless to be 3d also i want the full card not a black bottom
+for all borderless".
+
+- Every borderless card now shows its painting corner to corner, with a light
+  shade under the text. The type line and rules sit in one column pinned to the
+  foot, which grows up only as far as the card's text needs.
+- Crescendo has its own borderless 3D, `crescendo_full`, in the original
+  painting's arrangement: `crescendo_full_1` = `l1` (unraised),
+  `_2` = `f2c` (`move l2o_full f2 0 0 1.0524`, then `move f2 f2b 19 -63 0.95`, then
+  `cut f2b f2c 590 10`: the golem where the painting has it, behind the bank
+  rocks), `_3` = `f3` (`move l3 f3 30 -61 0.75`, the notes shortened to end at
+  the frog), `_4` = `f4` (`move l4 f4 25 -105 1.0`, the frog raised clear of the
+  text), `_5` = `l5`. `crescendo_full.png` is the flat painting, as the fallback.
+  Rendered with `--name crescendo_full --shift 0.25` (less travel than the
+  framed card's 0.42, because the whole card shows and the layers' oversize
+  would otherwise crop the golem's head). `stack_f.png` is the check;
+  `borderless-3d.png` shows 0, +-45, +-75 degrees and a tip.
+- CardView picks `<id>_full` for a borderless card when it exists: its painting,
+  and its own sheet and live layers if it has them.

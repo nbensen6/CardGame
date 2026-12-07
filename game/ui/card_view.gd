@@ -2298,12 +2298,6 @@ func _turn_window(t: float) -> void:
 ## with no moulding to read the curve off, a tight radius looks like a
 ## rectangle someone forgot to round.
 const BORDERLESS_RADIUS := 16
-## How far the painting is raised on a borderless card, as a fraction of the
-## card. A painting puts its subject in the middle (the band the framed window
-## shows), which full height lands under the rules text (Nick, 2026-12-07:
-## Crescendo's frog was hidden behind it). What comes up from below is the
-## host's dark, under the bottom fade.
-const BORDERLESS_LIFT := 0.16
 ## The hairline edge, per hunter — the LIP colours from tools/blender/frames.py,
 ## which are the highlight on each character's moulding. Using the lip rather
 ## than the body colour is deliberate: the stroke is standing in for the bright
@@ -2349,34 +2343,31 @@ func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
 	# 1 - ART_LAYER. Same index as the framed face on purpose: backlog #84's 3D
 	# window replaces exactly this node whichever treatment it lands on.
 	#
-	# A painting with its own borderless composition (`<id>_full.png`) uses that,
-	# flat: Crescendo's 3D layers are arranged for the framed window, and full
-	# height that is a different, worse picture (Nick: "i liked the original
-	# golemn that was behind all the rocks").
+	# A card can have its own borderless arrangement, `<id>_full`: a painting
+	# and, for a 3D card, its own layers and sheet. Crescendo's framed layers
+	# are placed for the framed window, which shows only the middle of the
+	# picture; full height that is a different, worse picture (Nick: "i liked
+	# the original golemn that was behind all the rocks", "I want borderless to
+	# be 3d also").
 	var art := TextureRect.new()
-	var full := CARD_ART + id + "_full.png"
-	var win: Texture2D = null
-	if id != "" and ResourceLoader.exists(full):
-		tex = load(full)
-	else:
-		win = _window_art(id)
+	var look := id
+	if id != "" and ResourceLoader.exists(CARD_ART + id + "_full.png"):
+		look = id + "_full"
+		tex = load(CARD_ART + look + ".png")
+	var win: Texture2D = _window_art(look)
 	art.texture = win if win != null else tex
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.clip_contents = true
-	# Raised, so the picture's middle - where every painting puts its subject,
-	# and the band the framed window shows - sits above the rules, not under.
-	_layer(art, 0, -BORDERLESS_LIFT, 1, 1.0 - BORDERLESS_LIFT)
+	# The whole card, corner to corner (Nick, 2026-12-07: "i want the full card
+	# not a black bottom for all borderless").
+	_layer(art, 0, 0, 1, 1)
 
-	# 2 - the fades. The painting goes dark under the text (soft shoulder, then
-	# committed), fully black before the raised art ends so its edge is never a
-	# line, and a short dark band at the top for the name.
-	_layer(_fade(false, Color(0.02, 0.02, 0.03), 0.97), 0, 0.40, 1, 1)
-	_layer(_fade(false, Color(0.02, 0.02, 0.03), 1.0), 0, 0.62, 1, 1.0 - BORDERLESS_LIFT)
-	var foot := ColorRect.new()
-	foot.color = Color(0.02, 0.02, 0.03)
-	_layer(foot, 0, 1.0 - BORDERLESS_LIFT - 0.002, 1, 1)
-	_layer(_fade(true, Color(0.02, 0.02, 0.03), 0.85), 0, 0, 1, 0.20)
+	# 2 - the shades: enough dark under the text to read it, never so much that
+	# the painting stops at a black panel; and a short band at the top for the
+	# name.
+	_layer(_fade(false, Color(0.02, 0.02, 0.03), 0.62), 0, 0.46, 1, 1)
+	_layer(_fade(true, Color(0.02, 0.02, 0.03), 0.70), 0, 0, 1, 0.20)
 
 	# Everything printed goes on a layer OUTSIDE the clip box. A clipping
 	# parent draws its children into its own buffer at 1x and scales that up, so
@@ -2388,6 +2379,15 @@ func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
 	ink.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(ink)
 	_face_host = ink
+
+	# 3 and 4 sit in one column pinned to the card's foot that grows UP only as
+	# far as this card's text needs, so a short card shows more of its painting
+	# (Crescendo's frog was under "SKILL" with the text at a fixed height).
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", int(round(1.0 * k)))
+	_layer(col, 0, 1, 1, 1, 10.0, -h * 0.065, -10.0, -h * 0.065)
+	col.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 	# 3 - the type line, as the framed card prints it.
 	var kind := String(_data.get("type", ""))
@@ -2408,7 +2408,7 @@ func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
 		tl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 		tl.add_theme_constant_override("shadow_offset_x", 0)
 		tl.add_theme_constant_override("shadow_offset_y", 1)
-		_place(tl, Rect2(6.0, h * 0.635, w - 12.0, 14.0 * k))
+		col.add_child(tl)
 
 	# 4 - the rules, as the framed card prints them: same size, same colours.
 	_rules = _rich_body(_data, int(round(12.0 * k)), 30)
@@ -2418,7 +2418,9 @@ func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
 	_rules.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	_rules.add_theme_constant_override("shadow_offset_x", 0)
 	_rules.add_theme_constant_override("shadow_offset_y", 1)
-	_place(_rules, Rect2(10.0, h * 0.635 + 14.0 * k, w - 20.0, h * 0.935 - h * 0.635 - 14.0 * k))
+	_rules.fit_content = true
+	_rules.custom_minimum_size = Vector2.ZERO
+	col.add_child(_rules)
 	_rules.mouse_filter = Control.MOUSE_FILTER_PASS
 
 	# 5 - rarity: the framed card's dot, at the foot.
