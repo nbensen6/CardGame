@@ -215,6 +215,7 @@ func _build_3d() -> void:
 	_face_vp = _face_viewport("Face")
 	_vp3.add_child(_face_vp)
 	_card = CardView.new()
+	_card.window_hd = true    # the big card loads the double-size 3D art
 	var d := _data.duplicate()
 	d["playable"] = true      # shown as it reads in the hand, never greyed
 	_face_vp.add_child(_card)

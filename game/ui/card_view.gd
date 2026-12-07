@@ -242,6 +242,10 @@ var _win_at := -1
 ## drags ONE card and everything else on screen should carry on as it was. A
 ## static could not express that.
 var turn_override := 2.0
+## Use the double-size sheet in cardart3d/hd/ when there is one. Only the big
+## inspected card sets it (Nick, 2026-12-07: "the quality of the card is low when
+## you inspect"); a hand card is too small to gain from it.
+var window_hd := false
 ## While something else is driving this card's viewing angle, this replaces the
 ## pointer-relative tilt the foil normally reads.
 ##
@@ -2196,7 +2200,10 @@ func _has_window(id: String) -> bool:
 func _window_art(id: String) -> AtlasTexture:
 	if not _has_window(id):
 		return null
-	var grid := _window_grid(CARD_ART_3D + id + ".json")
+	var base := CARD_ART_3D + id
+	if window_hd and ResourceLoader.exists(CARD_ART_3D + "hd/" + id + ".png"):
+		base = CARD_ART_3D + "hd/" + id
+	var grid := _window_grid(base + ".json")
 	if grid.is_empty():
 		return null
 	_win_frames = int(grid.get("frames", 0))
@@ -2205,7 +2212,7 @@ func _window_art(id: String) -> AtlasTexture:
 	if _win_frames <= 0 or _win_cell.x <= 0 or _win_cell.y <= 0:
 		return null
 	_win = AtlasTexture.new()
-	_win.atlas = load(CARD_ART_3D + id + ".png")
+	_win.atlas = load(base + ".png")
 	_win_at = -1
 	_turn_window(0.0)          # a still card shows the head-on view
 	set_process(true)          # the window needs a tick even with no foil
@@ -3697,8 +3704,11 @@ func _process(delta: float) -> void:
 		# The same tilt drives the window, so on a card that is both foil and
 		# 3D the sheen and the parallax move together — two effects out of step
 		# read as two effects, not as one card being turned.
-		# This card, then the global pin, then the pointer.
-		var t := tilt.x
+		# This card, then the global pin. NOT the pointer: a card in the hand
+		# shows its window head-on and only turns when inspected (Nick,
+		# 2026-12-07: "make it so it doesnt show the 3d effect before you
+		# inspect. currently it does it when you move your mouse").
+		var t := 0.0
 		if absf(force_turn) <= 1.0:
 			t = force_turn
 		if absf(turn_override) <= 1.0:

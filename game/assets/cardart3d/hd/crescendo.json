@@ -1,0 +1,10 @@
+{
+  "frames": 24,
+  "cols": 6,
+  "rows": 4,
+  "cell_w": 620,
+  "cell_h": 870,
+  "parallax": 0.3,
+  "layers": 5,
+  "source": "crescendo.png"
+}

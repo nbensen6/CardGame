@@ -146,6 +146,14 @@ BACK_FIT = 1.0 + SHIFT + 0.05
 ## Cell size, and how many views. 24 is enough that the sweep has no visible
 ## steps at hand size; the sheet is 6x4 of them.
 CELL = (310, 435)
+## The inspector's copy (Nick, 2026-12-07: "the quality of the card is low when
+## you inspect"): `--scale 2` renders 620x870 cells into an hd/ folder, which only
+## the big inspected card loads, so the hand keeps the small sheet.
+SCALE = 1
+## The window's inner wall. Off unless `--wall` is passed (Nick, 2026-12-07: the
+## "grey sides" when the card turns). The layers are oversized to cover the
+## opening at every angle, so nothing shows through where the wall was.
+SHOW_WALL = False
 FRAMES = 24
 COLS = 6
 
@@ -386,12 +394,17 @@ def set_shear(planes, wall, t):
     wall.data.update()
 
 
+def cell():
+    return (CELL[0] * SCALE, CELL[1] * SCALE)
+
+
 def render_views(scene, tmp):
     cam, planes, wall = scene
     sc = bpy.context.scene
     sc.render.engine = engine(sc)
     sc.render.film_transparent = False    # every pixel is inside the window
-    sc.render.resolution_x, sc.render.resolution_y = CELL
+    sc.render.resolution_x, sc.render.resolution_y = cell()
+    wall.hide_render = not SHOW_WALL
     sc.render.image_settings.file_format = "PNG"
     sc.render.image_settings.color_mode = "RGBA"
     sc.view_settings.view_transform = "Standard"
@@ -419,7 +432,7 @@ def pack(views, out_png):
     a screenshot.
     """
     rows = int(math.ceil(len(views) / float(COLS)))
-    w, h = CELL
+    w, h = cell()
     sheet = np.zeros((rows * h, COLS * w, 4), dtype=np.float32)
     buf = np.zeros(w * h * 4, dtype=np.float32)
     for i, path in enumerate(views):
@@ -452,7 +465,7 @@ def one(art, out_dir, name, fg=None):
     os.rmdir(tmp)
     meta = {
         "frames": FRAMES, "cols": COLS, "rows": rows,
-        "cell_w": CELL[0], "cell_h": CELL[1],
+        "cell_w": cell()[0], "cell_h": cell()[1],
         # How much of the card's width the painting travels, end to end. The
         # game does not need it to play the sheet back; it is here so a future
         # pass can tell whether a rebuild changed the feel or only the picture.
@@ -520,6 +533,9 @@ def main():
     out_dir = os.path.abspath(opt("--out",
                                   os.path.join(repo_root(), "game", "assets",
                                                "cardart3d")))
+    global SCALE, SHOW_WALL
+    SCALE = max(1, int(opt("--scale", "1")))
+    SHOW_WALL = "--wall" in argv
     os.makedirs(out_dir, exist_ok=True)
 
     if "--all" in argv:
