@@ -10,6 +10,11 @@ pieces that heat weighting cannot solve. Clips:
   Attack  a quick crouch, then the body and head pitch up and forward, front
           legs reaching, for the tongue flick the game draws; back to the stance
   Hit     the head and body snap back, front feet lift, and settle
+  Look    a glance over one shoulder, then the other, and back
+  Shift   a little hop that turns it a few degrees, then it eases back round
+  Gulp    two swallows, the throat bobbing, after it eats a fly
+  (Nick 2026-12-07: "occasionaly it eats a fly that comes along or it just
+  moves around a bit"; the game plays these between the breaths)
 
     blender --background --python tools/blender/ai/frog_rig.py -- IN.glb OUT.glb
 
@@ -130,7 +135,8 @@ def local(pb, axis):
 
 
 def pose(spec):
-    """spec: bone -> (pitch_deg, [lift_z in heights], [forward in depth])."""
+    """spec: bone -> (pitch_deg, [lift_z in heights], [forward in depth],
+    [yaw_deg, + turns toward the frog's own left])."""
     for pb in arm.pose.bones:
         pb.rotation_mode = 'QUATERNION'
         pb.rotation_quaternion = Quaternion()
@@ -139,6 +145,9 @@ def pose(spec):
         pb = arm.pose.bones[name]
         pitch = s[0]
         pb.rotation_quaternion = Quaternion(local(pb, X), -pitch * 3.14159265 / 180.0)
+        yaw = s[3] if len(s) > 3 else 0.0
+        if yaw:
+            pb.rotation_quaternion = Quaternion(local(pb, Z), yaw * 3.14159265 / 180.0)                 @ pb.rotation_quaternion
         lift = s[1] if len(s) > 1 else 0.0
         fwd = s[2] if len(s) > 2 else 0.0
         if lift or fwd:
@@ -193,6 +202,22 @@ clip("Hit", [
     (9, {"root": (0, 0.0, -0.05), "body": (-6,), "head": (6,), "arm.L": (-4,), "arm.R": (-4,)}),
     (16, REST),
 ])
+# The fidgets. Each starts and ends on REST, so the game can cut back to the
+# breathing loop from any of them.
+L1 = {"root": (0, 0.01), "body": (2, 0, 0, 6), "head": (-3, 0, 0, 30), "arm.L": (1,), "arm.R": (1,)}
+R1 = {"root": (0, 0.01), "body": (2, 0, 0, -6), "head": (-5, 0, 0, -32), "arm.L": (1,), "arm.R": (1,)}
+clip("Look", [(0, REST), (10, L1), (30, L1), (42, R1), (64, R1), (78, REST)])
+CROUCH = {"root": (0, -0.05), "body": (-6,), "head": (5,), "thigh.L": (6,), "thigh.R": (6,),
+          "arm.L": (-4,), "arm.R": (-4,)}
+HOP = {"root": (0, 0.14, 0.04, 14), "body": (6,), "head": (-5,), "thigh.L": (-14,), "thigh.R": (-14,),
+       "shin.L": (-10,), "shin.R": (-10,), "arm.L": (10,), "arm.R": (10,)}
+LAND = {"root": (0, -0.04, 0.05, 18), "body": (-4,), "head": (4,), "thigh.L": (5,), "thigh.R": (5,),
+        "arm.L": (-3,), "arm.R": (-3,)}
+SET = {"root": (0, 0.0, 0.05, 18)}
+clip("Shift", [(0, REST), (6, CROUCH), (12, HOP), (18, LAND), (24, SET), (60, SET), (84, REST)])
+SWALLOW = {"root": (0, 0.025), "body": (4,), "head": (-9,), "arm.L": (2,), "arm.R": (2,)}
+DOWN = {"root": (0, -0.015), "body": (-2,), "head": (4,)}
+clip("Gulp", [(0, REST), (5, SWALLOW), (10, DOWN), (16, SWALLOW), (22, DOWN), (34, REST)])
 arm.animation_data.action = bpy.data.actions["Idle"]
 pose(REST)
 

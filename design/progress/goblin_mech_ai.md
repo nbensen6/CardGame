@@ -34,3 +34,10 @@ Nick: black teeth, grey eye whites, two satchels a side, distorted backpack.
   vertex to Spine and the wrench + hand to RightHand, so both move as solid
   objects. Checked posed (Idle 0, swing 0.9) with `game/tools/hunter_look.gd`
   and in the arena.
+
+## Idle less often (2026-12-07)
+
+Nick: "make the goblin idle animation happen less often. it should only look
+around every once in a while. maybe a minute or so." The library Idle (4 s,
+looks all round) is now `idle_look`, a fidget played every 45-75 s
+(HUNTER_FIDGETS); `idle` holds its first frame (HUNTER_HELD_IDLE).

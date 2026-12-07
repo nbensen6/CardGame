@@ -107,10 +107,30 @@ const HUNTER_MOUTH_FORWARD := {"frog": 0.33}
 ## swung with the wrench. A hunter not listed here plays whatever its own
 ## clips are already called.
 const HUNTER_CLIPS := {
-	"goblin_mech": {"idle": "Idle", "attack": "Heavy_Hammer_Swing", "hit": "Hit_Reaction"},
+	# The goblin's library Idle looks all round; as its loop it looked round
+	# every four seconds (Nick, 2026-12-07: "it should only look around every
+	# once in a while. maybe a minute or so"). So it is "idle_look", a fidget
+	# (HUNTER_FIDGETS), and "idle" holds its first frame (HUNTER_HELD_IDLE).
+	"goblin_mech": {"idle": "Idle", "idle_look": "Idle", "attack": "Heavy_Hammer_Swing",
+		"hit": "Hit_Reaction"},
 	# The card-art frog (2026-12-06) rigged and keyed in Blender,
-	# tools/blender/ai/frog_rig.py: a crouch-and-lunge under the tongue flick.
-	"frog": {"idle": "Idle", "attack": "Attack", "hit": "Hit"},
+	# tools/blender/ai/frog_rig.py: a crouch-and-lunge under the tongue flick,
+	# and between breaths a glance round, a little hop-turn, and the gulp after
+	# it eats a fly.
+	"frog": {"idle": "Idle", "attack": "Attack", "hit": "Hit", "idle_look": "Look",
+		"idle_shift": "Shift", "gulp": "Gulp"},
+}
+## Hunters whose "idle" is their idle clip's first frame held still, the clip
+## itself kept for a fidget.
+const HUNTER_HELD_IDLE := ["goblin_mech"]
+## What a hunter does now and then while it waits, and how many seconds apart:
+## each time, one of `do` picked at random, a clip name or "fly" (a fly buzzes
+## in and the frog eats it, _hunter_fly). Nick, 2026-12-07: "add some more
+## idle animations to the frog. like occasionaly it eats a fly that comes
+## along or it just moves around a bit".
+const HUNTER_FIDGETS := {
+	"goblin_mech": {"every": Vector2(45.0, 75.0), "do": ["idle_look"]},
+	"frog": {"every": Vector2(9.0, 20.0), "do": ["idle_look", "idle_shift", "fly"]},
 }
 ## How fast a hunter's attack and hit clips play. The library swing takes
 ## 1.8 s; the beat it rides (hunter_act_beat) is over in under half a second,
@@ -2248,6 +2268,9 @@ var _prev_reached: Array = []
 var _prev_php: Array = []   # per-hunter hp last frame, so a hit on YOU pops a number too
 var _prev_energy: Array = []  # per-hunter energy last frame: who spent it is who struck
 var _act_tw: Dictionary = {}  # slot -> the lunge / flinch tween on that hunter's body
+var _fidget_tw: Dictionary = {}  # slot -> a fly being caught (_hunter_fly)
+var _fidget_at: Dictionary = {}  # slot -> _time of that hunter's next fidget
+var _fidget_rng := RandomNumberGenerator.new()
 var _detail: ColorRect = null   # the card inspector overlay, when one is open
 ## The climb gauge on the right edge, and the snapshot it draws from.
 var _gauge: Control = null
@@ -3360,6 +3383,8 @@ func _process(delta: float) -> void:
 			continue
 		var want := atan2(at_beast.x, at_beast.z) - holder.rotation.y
 		hb.rotation.y = lerp_angle(hb.rotation.y, want, 1.0 - exp(-delta * 9.0))
+	for i in _hunters.size():
+		_hunter_fidget_tick(i)
 
 	# A stone with a hunter on it holds still: hunters do not move up and down
 	# while idle (Nick, 2026-09-30 11:44), and the stone under them must not
@@ -9073,7 +9098,7 @@ func _spawn_hunter(slot: int, players: Array) -> Dictionary:
 		# no-op for a model with no AnimationPlayer.
 		anim = _find_anim(m)
 		if anim != null:
-			alias_hunter_clips(anim, HUNTER_CLIPS.get(cid, {}))
+			alias_hunter_clips(anim, HUNTER_CLIPS.get(cid, {}), cid in HUNTER_HELD_IDLE)
 		if anim != null and anim.has_animation("idle"):
 			anim.play("idle")
 	# Nick, 2026-10-20: "remove the icon above the characters". The pip existed
@@ -11368,6 +11393,7 @@ func _hunter_play(slot: int, anim: String) -> void:
 	# the lunge toward the beast, the knock-back and the white hit flash. A
 	# rigged hunter gets it too, under its clip: the clip moves the limbs, the
 	# tween moves the whole body, and neither touches what the other drives.
+	_end_fidget(slot)
 	_hunter_tween_act(slot, anim)
 	if player == null or not player.has_animation(anim):
 		return
@@ -11380,9 +11406,10 @@ func _hunter_play(slot: int, anim: String) -> void:
 ## Copy each `from` clip of `player` to its `to` name (HUNTER_CLIPS), so the
 ## fight's idle/attack/hit find it. A clip the model lacks, or a name already
 ## taken, is left alone. The "idle" loops (Nick, 2026-12-06: "create some
-## idle animations", after the toon-era idle was cut); attack and hit play
-## once and settle back into it.
-static func alias_hunter_clips(player: AnimationPlayer, names: Dictionary) -> void:
+## idle animations", after the toon-era idle was cut); attack, hit and the
+## fidgets play once and settle back into it. `held`: "idle" is the clip's
+## first frame, held (HUNTER_HELD_IDLE).
+static func alias_hunter_clips(player: AnimationPlayer, names: Dictionary, held := false) -> void:
 	for want in names:
 		var src := String(names[want])
 		if player.has_animation(String(want)) or not player.has_animation(src):
@@ -11392,7 +11419,175 @@ static func alias_hunter_clips(player: AnimationPlayer, names: Dictionary) -> vo
 			continue
 		var a := player.get_animation(src).duplicate() as Animation
 		a.loop_mode = Animation.LOOP_LINEAR if want == "idle" else Animation.LOOP_NONE
+		if want == "idle" and held:
+			for tr in a.get_track_count():
+				for k in range(a.track_get_key_count(tr) - 1, 0, -1):
+					a.track_remove_key(tr, k)
+			a.length = 1.0
 		lib.add_animation(StringName(want), a)
+
+
+## When hunter `slot` is waiting, standing in its idle with nothing else under
+## way, and its time has come: one of its HUNTER_FIDGETS. The first is a while
+## off, so a fresh fight (and a capture of one) opens calm.
+func _hunter_fidget_tick(slot: int) -> void:
+	var h: Dictionary = _hunters[slot]
+	var plan: Dictionary = HUNTER_FIDGETS.get(String(h.get("cid", "")), {})
+	if plan.is_empty():
+		return
+	var every: Vector2 = plan["every"]
+	if not _fidget_at.has(slot):
+		_fidget_at[slot] = _time + _fidget_rng.randf_range(every.x, every.y)
+		return
+	if _time < float(_fidget_at[slot]):
+		return
+	var player := h.get("anim") as AnimationPlayer
+	if player == null or player.current_animation != "idle" or _beast == null:
+		return
+	for tws in [_act_tw, _climb_tw, _fidget_tw]:
+		var tw := (tws as Dictionary).get(slot) as Tween
+		if tw != null and tw.is_valid() and tw.is_running():
+			return
+	_fidget_at[slot] = _time + _fidget_rng.randf_range(every.x, every.y)
+	var do: Array = plan["do"]
+	var pick := String(do[_fidget_rng.randi() % do.size()])
+	if pick == "fly":
+		_hunter_fly(slot)
+	elif player.has_animation(pick):
+		player.play(pick, 0.25)
+		player.queue("idle")
+
+
+## A fly buzzes in, hovers beside the frog's face, and the frog flicks
+## its tongue out, snaps it up and gulps. Its own tween (_fidget_tw): an
+## attack or a hit ends it on the spot, fly and all (_end_fidget). Big for a
+## fly (FLY_SIZE): at the fight camera's distance a true-to-scale one was a
+## speck of two pixels.
+const FLY_SIZE := 0.06
+func _hunter_fly(slot: int) -> void:
+	var h: Dictionary = _hunters[slot]
+	var holder := h.get("node") as Node3D
+	var body := h.get("body") as Node3D
+	if holder == null or body == null or not is_instance_valid(body):
+		return
+	var tall := HUNTER_HEIGHT * HUNTER_DRAW_SCALE
+	var mouth := holder.transform * (body.position + Vector3(0.0, HUNTER_HEIGHT * 0.55, 0.0))
+	var ahead := _yaw_point() - mouth
+	ahead.y = 0.0
+	ahead = ahead.normalized() if ahead.length() > 0.001 else Vector3.FORWARD
+	var side := ahead.cross(Vector3.UP).normalized()
+	if _fidget_rng.randf() < 0.5:
+		side = -side
+	# It hangs a little off to one side of the face and above it, where the
+	# camera behind the frog sees it, and in reach of the tongue.
+	var hover := mouth + ahead * tall * 0.8 + side * tall * 0.7 + Vector3.UP * tall * 0.35
+	var from := hover + side * tall * 5.0 + ahead * tall * 1.5 + Vector3.UP * tall * 1.2
+	var fly := _make_fly()
+	_rig.add_child(fly)
+	fly.position = from
+	h["fly"] = fly
+	var phase := _fidget_rng.randf() * 10.0
+	var buzz := func(p: Vector3, amp: float) -> Vector3:
+		var t := _time * 7.0 + phase
+		return p + Vector3(sin(t * 1.3), sin(t * 2.1) * 0.6, cos(t * 1.7)) * amp
+	var flap := func() -> void:
+		for w in fly.get_children():
+			if w.has_meta("wing"):
+				(w as Node3D).rotation.z = float(w.get_meta("wing")) * (0.4 + 0.5 * sin(_time * 90.0))
+	var tw := create_tween()
+	_fidget_tw[slot] = tw
+	# In, wandering, slowing as it arrives.
+	tw.tween_method(func(u: float) -> void:
+		var path := from.lerp(hover, u) + Vector3.UP * sin(u * PI * 3.0) * tall * 0.15 * (1.0 - u)
+		fly.position = buzz.call(path, tall * 0.06 * (1.0 - u * 0.6))
+		flap.call(), 0.0, 1.0, 2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	# Hovering, while the frog sizes it up.
+	tw.tween_method(func(_u: float) -> void:
+		fly.position = buzz.call(hover, tall * 0.025)
+		flap.call(), 0.0, 1.0, 1.4)
+	# Snap: out fast to where it is, back with it stuck on the tip.
+	var snap := {"at": hover}
+	tw.tween_callback(func() -> void: snap["at"] = fly.position)
+	tw.tween_method(func(u: float) -> void:
+		_aim_tongue(u, slot, snap["at"])
+		flap.call(), 0.0, 1.0, 0.09).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(u: float) -> void:
+		var tip := _aim_tongue(u, slot, snap["at"])
+		fly.position = tip
+		fly.scale = Vector3.ONE * clampf(u * 1.5, 0.0, 1.0), 1.0, 0.0, 0.16).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		_hide_tongue(slot)
+		fly.queue_free()
+		h.erase("fly")
+		var player := h.get("anim") as AnimationPlayer
+		if player != null and player.has_animation("gulp"):
+			player.play("gulp", 0.1)
+			player.queue("idle"))
+
+
+## A fly: a dark body, a head, and two glassy wings that _hunter_fly beats.
+func _make_fly() -> Node3D:
+	var fly := Node3D.new()
+	fly.name = "Fly"
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.08, 0.08, 0.1)
+	dark.roughness = 0.35
+	dark.metallic = 0.3
+	var bod := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = FLY_SIZE * 0.5
+	ball.height = FLY_SIZE * 1.6
+	ball.radial_segments = 8
+	ball.rings = 4
+	bod.mesh = ball
+	bod.material_override = dark
+	bod.rotation.x = PI * 0.5
+	fly.add_child(bod)
+	var head := MeshInstance3D.new()
+	var hb := SphereMesh.new()
+	hb.radius = FLY_SIZE * 0.36
+	hb.height = FLY_SIZE * 0.72
+	hb.radial_segments = 8
+	hb.rings = 4
+	head.mesh = hb
+	head.material_override = dark
+	head.position = Vector3(0, 0, -FLY_SIZE * 0.75)
+	fly.add_child(head)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.85, 0.92, 1.0, 0.45)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var quad := QuadMesh.new()
+	quad.size = Vector2(FLY_SIZE * 1.1, FLY_SIZE * 0.55)
+	for s in [1.0, -1.0]:
+		var pivot := Node3D.new()
+		pivot.set_meta("wing", s)
+		pivot.position = Vector3(0, FLY_SIZE * 0.3, 0)
+		var w := MeshInstance3D.new()
+		w.mesh = quad
+		w.material_override = glass
+		w.rotation.x = -PI * 0.5
+		w.position = Vector3(s * FLY_SIZE * 0.55, 0, FLY_SIZE * 0.15)
+		w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pivot.add_child(w)
+		fly.add_child(pivot)
+	return fly
+
+
+## Stop a fly being caught: its tween, the fly, the tongue it was on.
+func _end_fidget(slot: int) -> void:
+	var tw := _fidget_tw.get(slot) as Tween
+	if tw != null and tw.is_valid():
+		tw.kill()
+	_fidget_tw.erase(slot)
+	if slot >= 0 and slot < _hunters.size():
+		var h: Dictionary = _hunters[slot]
+		var fly := h.get("fly") as Node3D
+		if fly != null and is_instance_valid(fly):
+			fly.queue_free()
+		h.erase("fly")
+		_hide_tongue(slot)
 
 
 ## How far a hunter's body moves, and for how long, for each act beat. Pulled
@@ -11539,14 +11734,16 @@ static func tongue_point(mouth: Vector3, target: Vector3, u: float) -> Vector3:
 ## TONGUE_SEGMENTS pink cylinders along tongue_point's arc, tapering to the
 ## tip, plus a round sticky pad on the end. Parented to the rig the hunters
 ## and the beast box share, made on first use; hidden again at t = 0.
-func _aim_tongue(t: float, slot: int) -> void:
+## `at`: flick it there instead (a fly, _hunter_fly), all the way, not short
+## of it. Returns where the tip is.
+func _aim_tongue(t: float, slot: int, at := Vector3.INF) -> Vector3:
 	if slot < 0 or slot >= _hunters.size() or _beast == null:
-		return
+		return Vector3.ZERO
 	var h: Dictionary = _hunters[slot]
 	var holder := h.get("node") as Node3D
 	var body := h.get("body") as Node3D
 	if holder == null or body == null or not is_instance_valid(body):
-		return
+		return Vector3.ZERO
 	var tongue := h.get("tongue") as Node3D
 	if tongue == null or not is_instance_valid(tongue):
 		tongue = Node3D.new()
@@ -11579,7 +11776,7 @@ func _aim_tongue(t: float, slot: int) -> void:
 		h["tongue"] = tongue
 	if t <= 0.001:
 		tongue.visible = false
-		return
+		return Vector3.ZERO
 	var rest := hunter_rest_scale(body)
 	var grow: float = body.scale.y / maxf(rest.y, 0.001)
 	var mouth: Vector3 = holder.transform * (body.position + Vector3(0.0, HUNTER_HEIGHT * 0.55 * grow, 0.0))
@@ -11590,6 +11787,9 @@ func _aim_tongue(t: float, slot: int) -> void:
 	if ahead.length() > 0.001:
 		mouth += ahead.normalized() * HUNTER_HEIGHT * HUNTER_DRAW_SCALE * grow \
 			* float(HUNTER_MOUTH_FORWARD.get(String(h.get("cid", "")), 0.0))
+	if at != Vector3.INF:
+		# tongue_point stops TONGUE_SHORT short of its target: aim past the fly.
+		target = at + (at - mouth).normalized() * TONGUE_SHORT
 	var r0 := HUNTER_HEIGHT * 0.05 * grow
 	for i in TONGUE_SEGMENTS:
 		var a := tongue_point(mouth, target, t * float(i) / TONGUE_SEGMENTS)
@@ -11612,9 +11812,10 @@ func _aim_tongue(t: float, slot: int) -> void:
 		seg.transform = Transform3D(Basis(side * r, dir * length, fwd * r), a + span * 0.5)
 		seg.visible = true
 	var pad := tongue.get_child(TONGUE_SEGMENTS) as MeshInstance3D
-	pad.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * r0 * 1.5),
-		tongue_point(mouth, target, t))
+	var tip := tongue_point(mouth, target, t)
+	pad.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * r0 * 1.5), tip)
 	tongue.visible = true
+	return tip
 
 
 func _hide_tongue(slot: int) -> void:

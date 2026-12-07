@@ -9257,13 +9257,23 @@ func _test_hunter_redesign_2026_12_06() -> void:
 	var ap: AnimationPlayer = Combat3D._find_anim(gob)
 	_expect(ap != null, "the redesigned goblin is rigged (it has an AnimationPlayer)")
 	if ap != null:
-		Combat3D.alias_hunter_clips(ap, Combat3D.HUNTER_CLIPS["goblin_mech"])
-		for want in ["idle", "attack", "hit"]:
+		Combat3D.alias_hunter_clips(ap, Combat3D.HUNTER_CLIPS["goblin_mech"],
+			"goblin_mech" in Combat3D.HUNTER_HELD_IDLE)
+		for want in ["idle", "idle_look", "attack", "hit"]:
 			_expect(ap.has_animation(want), "the goblin answers to '%s' after its clips are aliased" % want)
-		if ap.has_animation("idle"):
-			_expect(ap.get_animation("idle").loop_mode == Animation.LOOP_LINEAR
-				and ap.get_animation("idle").length > 1.0,
-				"the goblin's idle is a whole loop (Nick: create some idle animations)")
+		if ap.has_animation("idle") and ap.has_animation("idle_look"):
+			# Nick, 2026-12-07: "it should only look around every once in a
+			# while. maybe a minute or so".
+			var still := true
+			var idle := ap.get_animation("idle")
+			for tr in idle.get_track_count():
+				still = still and idle.track_get_key_count(tr) <= 1
+			_expect(still, "the goblin's idle holds still; it no longer looks round every 4 s")
+			_expect(ap.get_animation("idle_look").length > 2.0
+				and ap.get_animation("idle_look").loop_mode == Animation.LOOP_NONE,
+				"its look-round is a one-off fidget")
+			var every: Vector2 = Combat3D.HUNTER_FIDGETS["goblin_mech"]["every"]
+			_expect(every.x >= 40.0 and every.y <= 90.0, "the goblin looks round about once a minute")
 		if ap.has_animation("attack"):
 			_expect(ap.get_animation("attack").loop_mode == Animation.LOOP_NONE, "the goblin's swing plays once")
 	gob.free()
@@ -9272,8 +9282,13 @@ func _test_hunter_redesign_2026_12_06() -> void:
 	_expect(fap != null, "the card-art frog is rigged (tools/blender/ai/frog_rig.py)")
 	if fap != null:
 		Combat3D.alias_hunter_clips(fap, Combat3D.HUNTER_CLIPS["frog"])
-		for want in ["idle", "attack", "hit"]:
+		for want in ["idle", "attack", "hit", "idle_look", "idle_shift", "gulp"]:
 			_expect(fap.has_animation(want), "the frog answers to '%s'" % want)
+		# Nick, 2026-12-07: "occasionaly it eats a fly that comes along or it
+		# just moves around a bit".
+		for want in Combat3D.HUNTER_FIDGETS["frog"]["do"]:
+			_expect(want == "fly" or fap.has_animation(want), "the frog's fidget '%s' is a clip it has" % want)
+		_expect("fly" in Combat3D.HUNTER_FIDGETS["frog"]["do"], "now and then a fly comes by and the frog eats it")
 		if fap.has_animation("idle"):
 			_expect(fap.get_animation("idle").loop_mode == Animation.LOOP_LINEAR
 				and fap.get_animation("idle").length > 1.0, "the frog's idle is a breathing loop")

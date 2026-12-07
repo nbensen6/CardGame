@@ -72,6 +72,7 @@ var _turnat: Array = []  # turnat=0.2,0.8 — the beast's turn over real time
 var _strikeat: Array = []  # strikeat=0,0.2 — the beast's reaction to a blow
 var _move := ""  # move=block — the move the beast makes in turnat
 var _closeup := -1  # closeup=N — a camera beside hunter N
+var _lungeact := "attack"  # lungeact=fly — what lungeat= plays: the lunge, or a fly caught (_hunter_fly)
 var _lungeat: Array = []  # lungeat=0.1,0.2 — with closeup=N, hunter N attacks; a grid
 var _pickrect := Rect2()  # pickrect=x0,y0,x1,y1 — with closeup=beast, which mesh verts land there
 var _weak := false  # weak — strikeat lands on the weak point
@@ -255,6 +256,8 @@ func _initialize() -> void:
 		elif a.begins_with("pickrect="):
 			var pr := a.substr(9).split(",")
 			_pickrect = Rect2(float(pr[0]), float(pr[1]), float(pr[2]) - float(pr[0]), float(pr[3]) - float(pr[1]))
+		elif a.begins_with("lungeact="):
+			_lungeact = a.substr(9)
 		elif a.begins_with("lungeat="):
 			for t in a.substr(8).split(","):
 				_lungeat.append(float(t))
@@ -2048,7 +2051,10 @@ func _shoot_closeup() -> void:
 	if _pickrect.size.x > 0.0:
 		_pick_verts(body, cam)
 	if not _lungeat.is_empty() and _closeup != 99:
-		fight.call("_hunter_tween_act", _closeup, "attack")
+		if _lungeact == "fly":
+			fight.call("_hunter_fly", _closeup)
+		else:
+			fight.call("_hunter_tween_act", _closeup, _lungeact)
 		var t0 := Time.get_ticks_msec()
 		var shots: Array[Image] = []
 		for t in _lungeat:
