@@ -2440,6 +2440,7 @@ func _init() -> void:
 	_test_test_fight_deals_random_pool_cards()
 	_test_party_row_shows_power_chips()
 	_test_frog_hud_counts_rhythm_not_burn()
+	_test_jackal_forearm_has_nothing_sticking_out()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -32819,3 +32820,29 @@ func _test_frog_hud_counts_rhythm_not_burn() -> void:
 	_expect((pill.find_child("Name", true, false) as Label).text == "Burn"
 		and (hud._pile_counts[2] as Label).text == "7", "switching to the Goblin puts Burn back")
 	hud.free()
+
+
+## Nick, 2026-12-06: "the arm still has stuff coming out of it. i would like for
+## nothing to be pertruding from its arm". The flame curls on the right forearm
+## were the arm's own skin bent outward; clean_glb's radial= pressed them back
+## onto it. No vertex on the forearm's outer side may stand out past it.
+func _test_jackal_forearm_has_nothing_sticking_out() -> void:
+	var j := (load("res://assets/3d/cast/cinder_jackal_v3.glb") as PackedScene).instantiate()
+	var mi := j.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var v: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var centre := Vector2(-0.77, -0.17)
+	var out_dir := Vector2(-1.0, 0.15).normalized()
+	var worst := 0.0
+	var in_band := 0
+	for p in v:
+		if p.y < 0.8 or p.y > 1.6:
+			continue
+		var off := Vector2(p.x, p.z) - centre
+		if off.length() < 0.01 or off.normalized().dot(out_dir) < cos(deg_to_rad(80.0)):
+			continue
+		in_band += 1
+		var limit := 0.215 if p.y >= 1.3 else 0.235
+		worst = maxf(worst, off.length() - limit)
+	_expect(in_band > 100, "the forearm's outer side is where the test looks (%d verts)" % in_band)
+	_expect(worst <= 0.001, "nothing on the jackal's right forearm stands out past it (worst %.3f)" % worst)
+	j.free()

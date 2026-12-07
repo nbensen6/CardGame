@@ -8,12 +8,16 @@ extends SceneTree
 ## What goes is what combat_3d used to cut at load: the pale loose pieces
 ## (strip_wisps' rule: every island but the body whose mean texture colour is
 ## not orange) and every triangle wholly inside a "cut" box (mesh space).
+## "radial" then presses curls that are the limb's own skin back onto it
+## (moving vertices; see _press_radial).
 ##
-##   Godot_v4.7.1-stable_win64_console.exe --headless --path game --script res://tools/clean_glb.gd -- in=<raw.glb> out=<clean.glb> [wisps] [cut=x,y,z,sx,sy,sz ...]
+##   Godot_v4.7.1-stable_win64_console.exe --headless --path game --script res://tools/clean_glb.gd -- in=<raw.glb> out=<clean.glb> [wisps] [cut=x,y,z,sx,sy,sz ...] [radial=cx,cz,y0,y1,R,dx,dz,half ...]
 ##
 ## The jackal: in=../design/files/meshy/jackal/cinder_jackal_v3_raw.glb
 ##   out=assets/3d/cast/cinder_jackal_v3.glb wisps
 ##   cut=-1.17,1.44,-0.37,0.32,0.26,0.21 cut=-1.17,1.36,-0.26,0.22,0.18,0.21
+##   radial=-0.77,-0.17,0.8,1.6,0.235,-1,0.15,80
+##   radial=-0.77,-0.17,1.3,1.6,0.215,-1,0.15,80
 
 const GLB_MAGIC := 0x46546C67
 const CHUNK_JSON := 0x4E4F534A
@@ -25,6 +29,7 @@ func _init() -> void:
 	var dst := ""
 	var wisps := false
 	var boxes: Array[AABB] = []
+	var radials: Array = []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("in="):
 			src = a.substr(3)
@@ -35,13 +40,16 @@ func _init() -> void:
 		elif a.begins_with("cut="):
 			var f := a.substr(4).split_floats(",")
 			boxes.append(AABB(Vector3(f[0], f[1], f[2]), Vector3(f[3], f[4], f[5])))
-	var res := clean(src, dst, wisps, boxes)
+		elif a.begins_with("radial="):
+			radials.append(a.substr(7).split_floats(","))
+	var res := clean(src, dst, wisps, boxes, radials)
 	print("CLEAN_GLB ", res)
 	quit(0 if res.has("kept") else 1)
 
 
-## Returns {kept, dropped} triangle counts, or {error}.
-static func clean(src: String, dst: String, wisps: bool, boxes: Array[AABB]) -> Dictionary:
+## Returns {kept, dropped, pressed} counts, or {error}.
+static func clean(src: String, dst: String, wisps: bool, boxes: Array[AABB],
+		radials: Array = []) -> Dictionary:
 	var bytes := FileAccess.get_file_as_bytes(src)
 	if bytes.size() < 20 or bytes.decode_u32(0) != GLB_MAGIC:
 		return {"error": "not a glb: " + src}
@@ -80,6 +88,10 @@ static func clean(src: String, dst: String, wisps: bool, boxes: Array[AABB]) -> 
 					break
 			if inside:
 				drop[t] = true
+	# Last, so the cuts above are judged on the model as Meshy made it.
+	var pressed := 0
+	for r in radials:
+		pressed += _press_radial(gltf, bin, prim, pos, r)
 	var keep := PackedInt32Array()
 	for t in range(0, idx.size() / 3):
 		if not drop.has(t):
@@ -135,7 +147,7 @@ static func clean(src: String, dst: String, wisps: bool, boxes: Array[AABB]) -> 
 		return {"error": "cannot write " + dst}
 	f.store_buffer(out)
 	f.close()
-	return {"kept": keep.size() / 3, "dropped": drop.size()}
+	return {"kept": keep.size() / 3, "dropped": drop.size(), "pressed": pressed}
 
 
 static func _view(gltf: Dictionary, acc: Dictionary) -> Dictionary:
@@ -236,3 +248,50 @@ static func _root(up: PackedInt32Array, i: int) -> int:
 		up[i] = up[up[i]]
 		i = up[i]
 	return i
+
+
+## radial=cx,cz,y0,y1,R,dx,dz,half: a limb hanging along Y with its centre at
+## (cx, cz). Every vertex with y in [y0, y1], farther than R from the centre,
+## within `half` degrees of the direction (dx, dz), is pulled in to R and its
+## normal pointed straight out. For painted flame curls that are the limb's own
+## skin bent outward (Nick, 2026-12-06: "i would like for nothing to be
+## pertruding from its arm"): cutting them leaves holes in the arm, pressing
+## them onto a plane leaves a flat fin beside it, so they follow its curve and
+## keep their paint. Rewrites POSITION (and NORMAL) in place in `bin`.
+static func _press_radial(gltf: Dictionary, bin: PackedByteArray, prim: Dictionary,
+		pos: PackedFloat32Array, a: PackedFloat64Array) -> int:
+	var c := Vector2(a[0], a[1])
+	var y0 := float(a[2])
+	var y1 := float(a[3])
+	var R := float(a[4])
+	var dir := Vector2(a[5], a[6]).normalized()
+	var cos_half := cos(deg_to_rad(float(a[7])))
+	var pa: Dictionary = gltf["accessors"][int(prim["attributes"]["POSITION"])]
+	var pv := _view(gltf, pa)
+	var pstride: int = pv["stride"] if int(pv["stride"]) > 0 else 12
+	var nv := {}
+	var nstride := 12
+	if (prim["attributes"] as Dictionary).has("NORMAL"):
+		nv = _view(gltf, gltf["accessors"][int(prim["attributes"]["NORMAL"])])
+		nstride = nv["stride"] if int(nv["stride"]) > 0 else 12
+	var moved := 0
+	for i in pos.size() / 3:
+		var y := pos[i * 3 + 1]
+		if y < y0 or y > y1:
+			continue
+		var off := Vector2(pos[i * 3], pos[i * 3 + 2]) - c
+		var r := off.length()
+		if r <= R or off.normalized().dot(dir) < cos_half:
+			continue
+		var q := c + off / r * R
+		pos[i * 3] = q.x
+		pos[i * 3 + 2] = q.y
+		bin.encode_float(int(pv["start"]) + i * pstride, q.x)
+		bin.encode_float(int(pv["start"]) + i * pstride + 8, q.y)
+		if not nv.is_empty():
+			var nn := off / r
+			bin.encode_float(int(nv["start"]) + i * nstride, nn.x)
+			bin.encode_float(int(nv["start"]) + i * nstride + 4, 0.0)
+			bin.encode_float(int(nv["start"]) + i * nstride + 8, nn.y)
+		moved += 1
+	return moved
