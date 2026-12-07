@@ -1,6 +1,6 @@
 extends SceneTree
 ## Scratch layer tool. Args after --:
-##   key <in> <out> [clear_below_frac]   magenta -> alpha (global, with despill), fit 620x870
+##   key <in> <out> [clear_below_frac] [yellow|-] [contain]   magenta -> alpha (global, with despill), fit 620x870
 ##   stack <out> <flat> <l1> <l2> ...    composite the layers; out = [flat | stack | diff]
 ##   cut <in> <out> y n                 waterline: clear below row y, soft over n rows
 ##   move <in> <out> dx dy scale         shift/scale an RGBA layer about its centre (pixels at 620x870)
@@ -9,6 +9,15 @@ func fit(im: Image) -> Image:
 	im = im.get_region(Rect2i((im.get_width() - w) / 2, 0, w, h))
 	im.resize(620, 870, Image.INTERPOLATE_LANCZOS)
 	return im
+## Fit inside 620x870 without cropping, transparent where it does not reach.
+func contain(im: Image) -> Image:
+	var k := minf(620.0 / im.get_width(), 870.0 / im.get_height())
+	var w := int(round(im.get_width() * k)); var h := int(round(im.get_height() * k))
+	im.resize(w, h, Image.INTERPOLATE_LANCZOS)
+	var out := Image.create(620, 870, false, Image.FORMAT_RGBA8)
+	out.blit_rect(im, Rect2i(0, 0, w, h), Vector2i((620 - w) / 2, (870 - h) / 2))
+	return out
+
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a[0] == "key":
@@ -33,7 +42,10 @@ func _init() -> void:
 				if a.size() > 4 and a[4] == "yellow":
 					c.r = minf(c.r, c.g + 0.06); c.b = minf(c.b, c.g)
 				im.set_pixel(x, y, c)
-		fit(im).save_png(a[2])
+		if a.size() > 5 and a[5] == "contain":
+			contain(im).save_png(a[2])
+		else:
+			fit(im).save_png(a[2])
 	elif a[0] == "move":
 		var im := Image.load_from_file(a[1]); im.convert(Image.FORMAT_RGBA8)
 		var dx := float(a[3]); var dy := float(a[4]); var s := float(a[5])

@@ -70,3 +70,22 @@ still show its head.
 Borderless: a 3D window is raised 16% of the card (`CardView.BORDERLESS_LIFT`) so
 the frog clears the rules text, and fades to black above where it ends.
 `golem-rising.png`: framed (top) and borderless (bottom) at 0, 50 and -70 degrees.
+
+## Back to the original golem; borderless cleaned up (2026-12-07)
+
+Nick: "i liked the original golemn that was behind all the rocks", for the
+framed and the borderless card both.
+
+- Framed: the original golem (`raw_2`), keyed with `lay.gd key raw_2.png
+  l2o_full.png 1.0 - contain`. `contain` fits it without cropping its sides,
+  which is what had cut its right arm at the frame and needed the fade. Then
+  `lay.gd move l2o_full.png m2o.png -8 45 0.578` puts it exactly where `m2`
+  stood, unfaded. `m2o.png` is `crescendo_2.png`; `stack_o.png` is the check.
+- Borderless: the flat painting itself, not the 3D window, as
+  `game/assets/cardart/crescendo_full.png`
+  (`full_art.gd crescendo.png crescendo_full.png 0.9 0.099`: drawn at 90%, the
+  thin sides mirrored). CardView uses `<id>_full.png` for a borderless card
+  whenever one exists. At 90%, with the borderless lift, the golem's face clears
+  the name and the frog clears the type line.
+- `original-golem.png`: framed (top, 3D) and borderless (bottom) at 0 and +-45
+  degrees.

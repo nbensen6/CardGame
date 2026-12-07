@@ -2298,16 +2298,12 @@ func _turn_window(t: float) -> void:
 ## with no moulding to read the curve off, a tight radius looks like a
 ## rectangle someone forgot to round.
 const BORDERLESS_RADIUS := 16
-## How far a 3D window is raised on a borderless card, as a fraction of the
-## card. Its layers are placed for the framed window, which shows only the
-## middle of the painting, so full height the hero sits under the rules text
-## (Nick, 2026-12-07: "check the borderless i dont think its fixed": the frog
-## was hidden behind it). What comes up from below is the host's dark, under
-## the bottom fade.
+## How far the painting is raised on a borderless card, as a fraction of the
+## card. A painting puts its subject in the middle (the band the framed window
+## shows), which full height lands under the rules text (Nick, 2026-12-07:
+## Crescendo's frog was hidden behind it). What comes up from below is the
+## host's dark, under the bottom fade.
 const BORDERLESS_LIFT := 0.16
-## The borderless cost coin: the framed card now wears its painted frame's
-## small coin, and a 40 px gem beside it read as a different game.
-const BORDERLESS_ORB := 28.0
 ## The hairline edge, per hunter — the LIP colours from tools/blender/frames.py,
 ## which are the highlight on each character's moulding. Using the lip rather
 ## than the body colour is deliberate: the stroke is standing in for the bright
@@ -2323,13 +2319,25 @@ const EDGE := {
 
 
 func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
+	# Nick, 2026-12-07: "clean up borderless cards so they match the quality of
+	# non borderless". So everything printed on it is the framed card's own:
+	# the Lab's coin, its Barlow name and spaced type line, its rules colours.
+	# What differs is only what the frame used to do, done by the painting.
+	var w := custom_minimum_size.x
+	var h := custom_minimum_size.y
+	var k := w / 162.0
+	var who := String(_data.get("character", ""))
+	var id := String(_data.get("id", ""))
+	var spec := frame_mock_spec("L", _data)
+	var at := frame_mock_layout(spec, w, h)
+
 	# The clip box. Everything on this card lives inside it, because the whole
 	# claim of a borderless card is that the ART reaches the corner — and a
 	# TextureRect has no corner radius. A Panel that draws a rounded box and
 	# clips its children to that shape does, and it costs one node.
 	var host := Panel.new()
 	var hsb := StyleBoxFlat.new()
-	hsb.bg_color = Color(0.045, 0.043, 0.050)   # only ever seen behind the art
+	hsb.bg_color = Color(0.02, 0.02, 0.03)   # the colour the art fades into
 	hsb.set_corner_radius_all(BORDERLESS_RADIUS)
 	host.add_theme_stylebox_override("panel", hsb)
 	host.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
@@ -2338,111 +2346,135 @@ func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
 	add_child(host)
 	_face_host = host   # from here _layer() and _build_foil() target the box
 
-	# 1 - ART_LAYER, and on this card it is the whole card. Same index as the
-	# framed face on purpose: backlog #84's 3D window replaces exactly this node
-	# whichever treatment it lands on.
+	# 1 - ART_LAYER. Same index as the framed face on purpose: backlog #84's 3D
+	# window replaces exactly this node whichever treatment it lands on.
+	#
+	# A painting with its own borderless composition (`<id>_full.png`) uses that,
+	# flat: Crescendo's 3D layers are arranged for the framed window, and full
+	# height that is a different, worse picture (Nick: "i liked the original
+	# golemn that was behind all the rocks").
 	var art := TextureRect.new()
-	var win := _window_art(String(_data.get("id", "")))
+	var full := CARD_ART + id + "_full.png"
+	var win: Texture2D = null
+	if id != "" and ResourceLoader.exists(full):
+		tex = load(full)
+	else:
+		win = _window_art(id)
 	art.texture = win if win != null else tex
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.clip_contents = true
-	if win != null:
-		_layer(art, 0, -BORDERLESS_LIFT, 1, 1.0 - BORDERLESS_LIFT)
-	else:
-		_layer(art, 0, 0, 1, 1)
+	# Raised, so the picture's middle - where every painting puts its subject,
+	# and the band the framed window shows - sits above the rules, not under.
+	_layer(art, 0, -BORDERLESS_LIFT, 1, 1.0 - BORDERLESS_LIFT)
 
-	# 2 - the fade. Where the framed card has an opaque olive panel, this has
-	# the painting continuing down into black. Three stops rather than two: a
-	# straight linear ramp has a visible start line partway up the art, and the
-	# soft shoulder is what makes it read as the picture going dark rather than
-	# as a translucent rectangle laid over it.
+	# 2 - the fades. The painting goes dark under the text (soft shoulder, then
+	# committed), fully black before the raised art ends so its edge is never a
+	# line, and a short dark band at the top for the name.
 	_layer(_fade(false, Color(0.02, 0.02, 0.03), 0.97), 0, 0.40, 1, 1)
-	# And a shorter one at the top, for the name. Nothing else needs it.
-	_layer(_fade(true, Color(0.02, 0.02, 0.03), 0.80), 0, 0, 1, 0.19)
-	if win != null:
-		# The raised window ends above the card's foot: take it fully to black
-		# before it does, so its bottom edge is never a line.
-		_layer(_fade(false, Color(0.02, 0.02, 0.03), 1.0), 0, 0.62, 1, 1.0 - BORDERLESS_LIFT)
-		var foot := ColorRect.new()
-		foot.color = Color(0.02, 0.02, 0.03)
-		_layer(foot, 0, 1.0 - BORDERLESS_LIFT - 0.002, 1, 1)
+	_layer(_fade(false, Color(0.02, 0.02, 0.03), 1.0), 0, 0.62, 1, 1.0 - BORDERLESS_LIFT)
+	var foot := ColorRect.new()
+	foot.color = Color(0.02, 0.02, 0.03)
+	_layer(foot, 0, 1.0 - BORDERLESS_LIFT - 0.002, 1, 1)
+	_layer(_fade(true, Color(0.02, 0.02, 0.03), 0.85), 0, 0, 1, 0.20)
 
-	# 4 - the type, small, printed on the art. No steel pill: a plate is
-	# furniture, and this card's argument is that there is none.
+	# Everything printed goes on a layer OUTSIDE the clip box. A clipping
+	# parent draws its children into its own buffer at 1x and scales that up, so
+	# on the big inspected card every letter was soft; nothing printed comes
+	# near the rounded corners, so nothing is lost by not clipping it.
+	var ink := Control.new()
+	ink.name = "Ink"
+	ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ink.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(ink)
+	_face_host = ink
+
+	# 3 - the type line, as the framed card prints it.
 	var kind := String(_data.get("type", ""))
 	if kind != "":
-		var t := _label(kind.to_upper(), 9)
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		t.add_theme_color_override("font_color", _rarity_of(_data)["pip"])
-		t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-		t.add_theme_constant_override("outline_size", 4)
-		_layer(t, 0.0, 0.555, 1.0, 0.555, 0.0, 0.0, 0.0, 14.0)
+		var line := kind.to_upper()
+		if bool(_data.get("timed", false)):
+			line += " · TIMED"
+		var tl := _label(line, int(round(10.5 * k)))
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var spaced := FontVariation.new()
+		spaced.base_font = lab_font("Barlow-SemiBold")
+		spaced.spacing_glyph = int(round(10.5 * k * 0.12))
+		tl.add_theme_font_override("font", spaced)
+		tl.add_theme_font_size_override("font_size", int(round(10.5 * k)))
+		tl.add_theme_color_override("font_color", (spec["type_ink"] as Color).lightened(0.15))
+		tl.add_theme_constant_override("outline_size", 0)
+		tl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+		tl.add_theme_constant_override("shadow_offset_x", 0)
+		tl.add_theme_constant_override("shadow_offset_y", 1)
+		_place(tl, Rect2(6.0, h * 0.635, w - 12.0, 14.0 * k))
 
-	# 5 - the rules, on the fade. Same size and centring as the framed card, so
-	# a borderless copy of a card you own reads at exactly the same speed.
-	_rules = _rich_body(_data, 14, 40)
-	_rules.text = "[center]" + _rules.text + "[/center]"
-	# A shadow, because there is no flat panel underneath any more and cream
-	# text on a dark PAINTING still has to survive whatever the painting does.
-	_rules.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
-	_rules.add_theme_constant_override("shadow_offset_x", 1)
+	# 4 - the rules, as the framed card prints them: same size, same colours.
+	_rules = _rich_body(_data, int(round(12.0 * k)), 30)
+	_rules.text = lab_rules("[center]" + _rules.text + "[/center]")
+	_rules.add_theme_color_override("default_color", LAB_BODY)
+	# A soft shadow only: the bed under it is already near black.
+	_rules.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	_rules.add_theme_constant_override("shadow_offset_x", 0)
 	_rules.add_theme_constant_override("shadow_offset_y", 1)
-	_rules.add_theme_constant_override("shadow_outline_size", 3)
-	_layer(_rules, 0.085, 0.635, 0.915, 0.95)
-	# Same _layer()-stomps-PASS-back-to-IGNORE gap as the framed face's own
-	# rules body (_build_upper, a few functions up) -- a borderless pull goes
-	# through this builder instead, so it needs the identical restore.
+	_place(_rules, Rect2(10.0, h * 0.635 + 14.0 * k, w - 20.0, h * 0.935 - h * 0.635 - 14.0 * k))
 	_rules.mouse_filter = Control.MOUSE_FILTER_PASS
 
-	# 6 - rarity pips, bottom right, same place as the framed card.
-	_layer(_rarity_pips(_data), 0.60, 0.955, 0.92, 0.955, 0.0, -12.0, 0.0, -2.0)
+	# 5 - rarity: the framed card's dot, at the foot.
+	var dot_col: Color = {"uncommon": Color("6fb2ff"), "rare": Color("f2c14e")}.get(
+		String(_data.get("rarity", "common")), Color("8a8f86"))
+	var ds := roundf(6.0 * k)
+	var dot := _mock_plate(Rect2(Vector2(w * 0.5, h - 7.0 * k) - Vector2(ds, ds) * 0.5, Vector2(ds, ds)),
+		dot_col, dot_col, dot_col, dot_col, false, ds * 0.5)
+	dot.material.set_shader_parameter("bevel", 0.0)
 
-	# 7 - the name, printed rather than plated. Cream with a heavy outline is
-	# how every full-art card in every game does this, for the same reason:
-	# it is the only treatment that works over a sky AND over a shadow.
-	var nm := _label(String(_data.get("name", "")), 15)
-	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# 6 - the name: the framed card's Barlow, left, clear of the coin.
+	var cr: Rect2 = at["cost"]
+	var name_x := cr.end.x + 4.0 if shows_cost(_data) else 8.0
+	var nm := _label(String(_data.get("name", "")), int(round(12.5 * k)))
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	nm.add_theme_color_override("font_color", Color(0.98, 0.95, 0.87))
-	nm.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
-	nm.add_theme_constant_override("outline_size", 6)
-	# Left edge clears the cost orb, exactly as the banner does on a framed card.
-	_layer(nm, 0.0, 0.0, 1.0, 0.0, 34.0, 6.0, -8.0, 32.0)
+	_lab_ink(nm, "Barlow-Bold", int(round(12.5 * k)))
+	nm.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90))
+	nm.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_place(nm, Rect2(name_x, cr.position.y + cr.size.y * 0.5 - 10.0 * k, w - name_x - 8.0, 20.0 * k))
 
-	# 8 - the stroke. This is the border's real job, kept: a card with no edge
-	# at all dissolves into a dark background, and a hand of them looks like one
-	# smeared painting. One hairline in the hunter's colour and it is an object
-	# again. Drawn last so it sits over the art at every corner.
+	# 7 - the stroke. This is the border's real job, kept: a card with no edge
+	# at all dissolves into a dark background. One line in the hunter's colour.
 	var edge := Panel.new()
 	var esb := StyleBoxFlat.new()
 	esb.bg_color = Color(0, 0, 0, 0)
 	esb.set_corner_radius_all(BORDERLESS_RADIUS)
 	esb.set_border_width_all(2)
-	esb.border_color = Color(EDGE.get(String(_data.get("character", "")),
-		EDGE["common"]), 0.70)
+	esb.anti_aliasing = true
+	esb.border_color = Color(EDGE.get(who, EDGE["common"]), 0.85)
 	edge.add_theme_stylebox_override("panel", esb)
 	_layer(edge, 0, 0, 1, 1)
 
-	# 9 - the cost. The one plate that survives: it is the number read first and
-	# most often, and printing it flat onto the art costs a real read for a
-	# cosmetic. INSET rather than overhanging the corner, because the clip box
-	# would cut an overhang off.
+	# 8 - the cost: the framed card's coin - a dark ring, the hunter's colour
+	# lit from the top, a bold white number.
 	if shows_cost(_data):
-		var orb := _cost_orb(int(_data.get("cost", 0)),
-			String(_data.get("character", "")))
-		(orb as TextureRect).expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		orb.custom_minimum_size = Vector2.ONE * BORDERLESS_ORB
-		orb.position = Vector2(5, 5)
-		for l in orb.get_children():
-			if l is Label:
-				(l as Label).add_theme_font_size_override("font_size", 14)
-		host.add_child(orb)
-		# After it is in the tree: before, the texture's 48 px is still the cached
-		# minimum and the size snaps back up to it.
-		orb.reset_size()
-		orb.size = Vector2.ONE * BORDERLESS_ORB
+		var tint := seat_tint(who)
+		var ring_w := maxf(2.0 * k, 1.5)
+		var coin_ring := _mock_plate(cr.grow(ring_w), Color("0b0b0e"), Color("0b0b0e"), Color(0, 0, 0, 0),
+			Color(0, 0, 0, 0), false, cr.size.x * 0.5 + ring_w)
+		coin_ring.material.set_shader_parameter("bevel", 0.0)
+		coin_ring.material.set_shader_parameter("outline_w", 0.0)
+		var coin := _mock_plate(cr, tint.lerp(Color.WHITE, 0.15), tint.lerp(Color.BLACK, 0.45),
+			Color(0, 0, 0, 0), Color(0, 0, 0, 0), false, cr.size.x * 0.5)
+		coin.material.set_shader_parameter("bevel", 0.0)
+		coin.material.set_shader_parameter("outline_w", 0.0)
+		var cn := _label(str(int(_data.get("cost", 0))), int(round(cr.size.x * 0.62)))
+		cn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_lab_ink(cn, "Barlow-Bold", int(round(cr.size.x * 0.62)))
+		cn.add_theme_color_override("font_color", Color.WHITE)
+		_place(cn, cr)
+	# Every label onto its MSDF font, as the framed card does (_lab_round):
+	# without it the borderless text was plain bitmaps, soft at any scale.
+	_crispen(ink)
+	_face_host = host   # the foil and anything after it belong in the clip box
 
 
 ## A one-directional fade to `to`, as a texture rather than a shader.
