@@ -204,8 +204,12 @@ const SURFACE_FINISH := {
 	# "cut" drops the smoke curl on the right forearm (Nick, 2026-12-06: "fake
 	# smoke on its right arm thats static"). It is welded to the arm, so
 	# strip_wisps keeps it; the box is in the mesh's own (bind) space.
+	# The second box is the flame hook still standing off the shoulder after
+	# that (Nick, later the same day: "I dont want any static stuff coming out
+	# of the right arm at all"); found with screenshot.gd closeup=beast pickrect.
 	"cinder_jackal_v3": {"painted": true, "strip_wisps": true,
-		"cut": [AABB(Vector3(-1.17, 1.44, -0.37), Vector3(0.32, 0.26, 0.21))],
+		"cut": [AABB(Vector3(-1.17, 1.44, -0.37), Vector3(0.32, 0.26, 0.21)),
+			AABB(Vector3(-1.17, 1.36, -0.26), Vector3(0.22, 0.18, 0.21))],
 		# Both now pulse (beast_smoke's "burst"): a rare snort blown forward and
 		# down out of the muzzle (headfront's +Y is the snout's forward, -Z down),
 		# and the fist venting every few seconds (its bone axes put the model's

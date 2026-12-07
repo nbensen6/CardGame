@@ -2433,6 +2433,7 @@ func _init() -> void:
 	_test_party_hud_uses_the_card_style_icons()
 	_test_lava_drips_and_motes_glow()
 	_test_climb_bar_uses_the_card_style_icons()
+	_test_jackal_right_arm_has_no_static_wisps()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -32593,3 +32594,16 @@ func _test_climb_bar_uses_the_card_style_icons() -> void:
 	var at := src.find("func _update_gauge(")
 	_expect(at >= 0 and src.substr(at, 900).contains("hud_face("),
 		"the climb bar picks its faces with hud_face, like the party panel")
+
+
+## Nick, 2026-12-06: "I dont want any static stuff coming out of the right arm
+## at all". Two cuts on the v3 jackal: the smoke curl on the forearm, then the
+## flame hook standing off the shoulder (found with closeup=beast pickrect).
+func _test_jackal_right_arm_has_no_static_wisps() -> void:
+	var cuts: Array = Combat3D.surface_finish("cinder_jackal_v3").get("cut", [])
+	_expect(cuts.size() == 2, "both pieces on the right arm are cut (got %d)" % cuts.size())
+	var hook := Vector3(-1.06, 1.45, -0.16)   # the shoulder flame's middle, mesh space
+	var hit := false
+	for b in cuts:
+		hit = hit or (b as AABB).has_point(hook)
+	_expect(hit, "the shoulder flame sits inside a cut box")
