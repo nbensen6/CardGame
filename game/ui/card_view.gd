@@ -1500,7 +1500,10 @@ static func _painted_layout(spec: Dictionary, w: float, h: float) -> Dictionary:
 	var ty := Rect2(panel.position.x, panel.position.y + 4.0 * kg, panel.size.x, roundf(float(spec["type_h"]) * kg))
 	var cy := painted_y(p, c.y, w, h)
 	return {"title": painted_rect(p, p["plate"], w, h),
-		"art": painted_rect(p, p["window"], w, h).grow(0.5),
+		# Under the rim all round: the frames' dark inner bevel was opened up
+		# (tools/cardlab/open_bevel.gd, 9 image px) so the art meets the light
+		# moulding (Nick, 2026-12-07: "there is black lines").
+		"art": painted_rect(p, p["window"], w, h).grow(1.5 * w / 162.0),
 		"panel": panel, "type": ty,
 		"text": Rect2(panel.position.x + 1.0, ty.end.y + 2.0 * kg, panel.size.x - 2.0,
 			panel.end.y - ty.end.y - 6.0 * kg),

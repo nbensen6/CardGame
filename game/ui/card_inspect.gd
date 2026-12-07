@@ -465,7 +465,7 @@ func _apply_turn() -> void:
 		return
 	var a := wrapf(_yaw, -PI, PI)
 	var side := sin(a)
-	_card.turn_override = clampf(-side * 1.6, -1.0, 1.0)
+	_card.turn_override = clampf(-side * 2.2, -1.0, 1.0)   # full depth by about 27 degrees
 	_card.tilt_override = Vector2(side, -sin(_pitch))
 
 

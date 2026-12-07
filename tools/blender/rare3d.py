@@ -154,6 +154,13 @@ SCALE = 1
 ## "grey sides" when the card turns). The layers are oversized to cover the
 ## opening at every angle, so nothing shows through where the wall was.
 SHOW_WALL = False
+## Layer depths, back and front, for a layered card. `--near` below zero puts
+## the front layer IN FRONT of the card's surface, so it slides the opposite
+## way to everything behind it - that, more than a bigger shift, is what makes
+## a window pop (Nick, 2026-12-07: "give the 3d effect a little bit more of a
+## deeper feeling? it doesnt really pop yet"). `--shift` overrides SHIFT_LAYERED.
+LAYER_FAR = None
+LAYER_NEAR = None
 FRAMES = 24
 COLS = 6
 
@@ -320,7 +327,7 @@ def plane_at(path, depth, throw, dim):
     little. That is the right way round: the thing you drew carefully is the
     thing that stays.
     """
-    span = AW * (1.0 + 2.0 * throw + 0.04)
+    span = AW * (1.0 + 2.0 * abs(throw) + 0.04)   # a plane in front of the glass slides too
     o = quad(os.path.basename(path), span, span * AH / AW, depth)
     painted(o, path, dim=dim)
     return o
@@ -344,10 +351,12 @@ def build(art, fg):
         # Spread evenly from the back of the box to just inside the glass. The
         # travel is proportional to depth, which is what a shear IS.
         shift = SHIFT_LAYERED
+        far = DEPTH if LAYER_FAR is None else LAYER_FAR
+        near = FG_DEPTH if LAYER_NEAR is None else LAYER_NEAR
         n = len(layers)
         for i, path in enumerate(layers):
             f: float = 1.0 if n == 1 else 1.0 - float(i) / float(n - 1)
-            depth = FG_DEPTH + (DEPTH - FG_DEPTH) * f
+            depth = near + (far - near) * f
             throw = shift * 0.5 * (depth / DEPTH)
             # Far things sit in their own shade. Subtle - this is depth, not a
             # fog effect, and the art already carries its own aerial perspective.
@@ -533,9 +542,15 @@ def main():
     out_dir = os.path.abspath(opt("--out",
                                   os.path.join(repo_root(), "game", "assets",
                                                "cardart3d")))
-    global SCALE, SHOW_WALL
+    global SCALE, SHOW_WALL, SHIFT_LAYERED, LAYER_FAR, LAYER_NEAR
     SCALE = max(1, int(opt("--scale", "1")))
     SHOW_WALL = "--wall" in argv
+    if opt("--shift"):
+        SHIFT_LAYERED = float(opt("--shift"))
+    if opt("--far"):
+        LAYER_FAR = float(opt("--far"))
+    if opt("--near"):
+        LAYER_NEAR = float(opt("--near"))
     os.makedirs(out_dir, exist_ok=True)
 
     if "--all" in argv:

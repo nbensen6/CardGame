@@ -4,7 +4,7 @@
   "rows": 4,
   "cell_w": 620,
   "cell_h": 870,
-  "parallax": 0.3,
+  "parallax": 0.42,
   "layers": 5,
   "source": "crescendo.png"
 }
