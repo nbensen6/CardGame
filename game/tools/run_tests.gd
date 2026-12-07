@@ -2435,6 +2435,7 @@ func _init() -> void:
 	_test_climb_bar_uses_the_card_style_icons()
 	_test_jackal_right_arm_has_no_static_wisps()
 	_test_jackal_feet_planted_and_death_sinks()
+	_test_test_fight_deals_random_pool_cards()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -32677,3 +32678,25 @@ func _test_jackal_feet_planted_and_death_sinks() -> void:
 	_expect(Combat3D.death_sink("nobody") == Vector2.ZERO, "a beast without a sink stays where it falls")
 	var d: Dictionary = Combat3D.BEAST_CLIPS["cinder_jackal_v3"]["death"]
 	_expect(float(d["trim"][1]) < 0.5, "the death stops at the kneel, before the fall onto its back")
+
+
+## Nick, 2026-12-06: "can you make the cards i get when i test the fight random
+## pool for the hunter? so i can test more cards". menu.gd's test fight deals
+## each hunter TEST_DECK_SIZE different cards from its own pool.
+func _test_test_fight_deals_random_pool_cards() -> void:
+	var menu: GDScript = load("res://views/menu.gd")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for ch in ["frog", "goblin_mech"]:
+		var pool := Content.reward_pool(ch, Content.UNLOCKED_ALL)
+		var ids: Array = menu.test_fight_deck(ch, 15, rng)
+		_expect(ids.size() == mini(15, pool.size()), "%s gets a full test deck" % ch)
+		var seen := {}
+		var ok := true
+		for id in ids:
+			ok = ok and pool.has(id) and not seen.has(id)
+			seen[id] = true
+		_expect(ok, "%s's test deck is all different cards from its own pool" % ch)
+	var a: Array = menu.test_fight_deck("frog", 15, rng)
+	var b: Array = menu.test_fight_deck("frog", 15, rng)
+	_expect(a != b, "each roll deals a different deck")

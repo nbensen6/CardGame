@@ -200,6 +200,7 @@ func _straight_into_a_fight(beast_id: String) -> void:
 	if r.phase == Run.Phase.COMBAT:
 		r.combat.boss = Content.build_boss(beast_id)
 		r.combat.adds = Content.build_boss_adds(beast_id)
+		_deal_test_decks(r)
 		r.sync()
 	Session.host._broadcast_state()
 	# Say what you got, not what you asked for. A silent launch cannot tell the
@@ -208,6 +209,48 @@ func _straight_into_a_fight(beast_id: String) -> void:
 		r.combat.boss.name if r.phase == Run.Phase.COMBAT else "(no fight)",
 		r.phase, ", ".join(PackedStringArray(["frog", "goblin_mech"]))])
 	_goto_combat()
+
+
+## How many cards each hunter takes into a test fight.
+const TEST_DECK_SIZE := 15
+
+
+## Nick, 2026-12-06: "can you make the cards i get when i test the fight random
+## pool for the hunter? so i can test more cards". Each hunter's starter deck
+## is swapped for TEST_DECK_SIZE different cards drawn at random from that
+## hunter's whole card pool (every card unlocked), and a fresh opening hand is
+## dealt. A new roll every launch; the deck stays for the rest of that run.
+func _deal_test_decks(r: Run) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for i in r.combat.players.size():
+		var ps: PlayerState = r.combat.players[i]
+		var ids := test_fight_deck(ps.character, TEST_DECK_SIZE, rng)
+		if ids.is_empty():
+			continue
+		var deck: Array = []
+		for id in ids:
+			deck.append(Content.make_card(id))
+		if i < r.decks.size():
+			r.decks[i] = deck.duplicate()
+		ps.draw_pile = deck
+		ps.hand = []
+		ps.discard_pile = []
+		ps.exhaust_pile = []
+		r.combat._draw(ps, Combat.HAND_SIZE)
+		print("DEV test deck %s: %s" % [ps.character, ", ".join(PackedStringArray(ids))])
+
+
+## `size` different card ids from `character`'s pool, in random order. Static
+## so a test can pin it.
+static func test_fight_deck(character: String, size: int, rng: RandomNumberGenerator) -> Array:
+	var pool := Content.reward_pool(character, Content.UNLOCKED_ALL)
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t: Variant = pool[i]
+		pool[i] = pool[j]
+		pool[j] = t
+	return pool.slice(0, mini(size, pool.size()))
 
 
 func _set_ascension(v: int) -> void:
