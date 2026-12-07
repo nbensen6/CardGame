@@ -231,6 +231,9 @@ var _art_icon: TextureRect   # the shared icon, on a card with no painting yet
 
 ## The 3D window, when this card has one (backlog #84). See _window_art().
 var _win: AtlasTexture = null
+## The big inspected card draws its window live from the layers instead of
+## the sheet (LiveWindow), so the depth keeps going all the way round.
+var _live: LiveWindow = null
 var _win_frames := 0
 var _win_cols := 1
 var _win_cell := Vector2i.ZERO
@@ -431,6 +434,7 @@ func setup(data: Dictionary, playable: bool = true, compact: bool = false) -> vo
 	_art_full = null
 	_art_icon = null
 	_win = null         # _window_art() sets it if this card has a 3D window
+	_live = null
 
 	if compact:
 		var pad := MarginContainer.new()
@@ -2200,9 +2204,14 @@ func _has_window(id: String) -> bool:
 
 ## The sheet as an AtlasTexture, with the grid read from its sidecar .json.
 ## Returns null when this card has no window, which is all but a handful.
-func _window_art(id: String) -> AtlasTexture:
+func _window_art(id: String) -> Texture2D:
 	if not _has_window(id):
 		return null
+	if window_hd:
+		_live = LiveWindow.make(id)
+		if _live != null:
+			add_child(_live)
+			return _live.get_texture()
 	var base := CARD_ART_3D + id
 	if window_hd and ResourceLoader.exists(CARD_ART_3D + "hd/" + id + ".png"):
 		base = CARD_ART_3D + "hd/" + id
@@ -2238,6 +2247,16 @@ func _window_grid(path: String) -> Dictionary:
 	if typeof(d) != TYPE_DICTIONARY and FileAccess.file_exists(path):
 		d = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return d if typeof(d) == TYPE_DICTIONARY else {}
+
+
+## Turn the live window: `t` and `v` as LiveWindow.turn takes them, which
+## unlike turn_override may run past +-1 (past the sheet's last view). False
+## when this card has no live window, so the caller can fall back.
+func turn_live(t: float, v: float = 0.0) -> bool:
+	if _live == null or not is_instance_valid(_live):
+		return false
+	_live.turn(t, v)
+	return true
 
 
 ## Point the window at the view for `t` in -1..+1, left to right.

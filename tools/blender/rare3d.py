@@ -483,6 +483,10 @@ def one(art, out_dir, name, fg=None):
         # that will be trusted later and be wrong.
         "parallax": SHIFT_LAYERED if layer_paths(art) else SHIFT,
         "layers": len(layer_paths(art)),
+        # The layer depths, so the game can rebuild the same picture live from
+        # the layers (game/ui/live_window.gd, the inspected card).
+        "far": DEPTH if LAYER_FAR is None else LAYER_FAR,
+        "near": FG_DEPTH if LAYER_NEAR is None else LAYER_NEAR,
         "source": os.path.basename(art),
     }
     with open(os.path.join(out_dir, "%s.json" % name), "w") as fh:

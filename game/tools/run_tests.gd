@@ -2430,6 +2430,7 @@ func _init() -> void:
 	_test_cut_box_drops_only_inside()
 	_test_lab_card_prints_like_the_lab()
 	_test_card_inspect_shows_a_big_card_and_its_keywords()
+	_test_live_window_keeps_turning_past_the_sheet()
 	_test_pile_pills_carry_their_own_cards()
 	_test_workshop_builds_the_tool_you_pick()
 	_test_lab_card_is_round_and_rings_on_hover()
@@ -32622,6 +32623,36 @@ func _test_card_inspect_shows_a_big_card_and_its_keywords() -> void:
 	ci.close()
 	_expect(ci.is_queued_for_deletion(), "closing frees the inspector")
 	host.free()
+
+
+## Nick, 2026-12-07: "give the 3d effect all the way while you are rotating".
+## The inspected card draws its window live from the layers, so it does not
+## stop at the sheet's last view.
+func _test_live_window_keeps_turning_past_the_sheet() -> void:
+	_expect(LiveWindow.make("tongue_snap") == null, "a card with no layers has no live window")
+	var lw := LiveWindow.make("crescendo")
+	_expect(lw != null and lw.get_child_count() == 5, "Crescendo's live window stacks its five layers")
+	if lw == null:
+		return
+	get_root().add_child(lw)
+	var far := lw.get_child(0) as Sprite2D
+	var near := lw.get_child(4) as Sprite2D
+	var mid := Vector2(lw.size) * 0.5
+	lw.turn(1.0)
+	var far1 := far.position.x - mid.x
+	lw.turn(2.0)
+	var far2 := far.position.x - mid.x
+	_expect(far1 > 0.0 and far2 > far1 * 1.9, "past the sheet's last view the forest keeps sliding, got %.1f then %.1f" % [far1, far2])
+	_expect(absf(near.position.x - mid.x) < absf(far2) * 0.5, "the near reeds slide far less than the forest")
+	lw.turn(0.0, 1.0)
+	_expect(far.position.y > mid.y and is_equal_approx(far.position.x, mid.x), "tipping the card slides the layers up and down")
+	lw.free()
+	var cv := CardView.new()
+	cv.window_hd = true
+	get_root().add_child(cv)
+	cv.setup({"name": "Crescendo", "id": "crescendo", "cost": 1, "character": "frog", "type": "attack", "rarity": "rare", "text": ""})
+	_expect(cv.turn_live(1.5), "the inspected Crescendo turns its live window")
+	cv.free()
 
 
 ## Nick, 2026-12-06: "they don't match" (the game card beside Card Lab's).

@@ -466,6 +466,10 @@ func _apply_turn() -> void:
 	var a := wrapf(_yaw, -PI, PI)
 	var side := sin(a)
 	_card.turn_override = clampf(-side * 2.2, -1.0, 1.0)   # full depth by about 27 degrees
+	# The live window has no last view: it keeps going the whole way round, and
+	# tips up and down with the card too (Nick, 2026-12-07: "give the 3d effect
+	# all the way while you are rotating").
+	_card.turn_live(-side * 2.2, sin(_pitch) * 2.2)
 	_card.tilt_override = Vector2(side, -sin(_pitch))
 
 

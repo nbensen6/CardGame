@@ -42,3 +42,17 @@ Credits: 24 (v1, v2) + 24 (v3, v4) + 24 (v5, v6) + 60 (layers) = 132.
 card's surface and slide the opposite way), once at normal size into
 `game/assets/cardart3d/` and once with `--scale 2` into `game/assets/cardart3d/hd/`
 for the inspector. The window's wall is off (no `--wall`).
+
+## Whole golem and the live window (2026-12-07)
+
+- `raw_2b.png`: the golem redrawn whole (Meshy 12 credits, `layer.sh crescendo 2b`),
+  so no edge is faded. `lay.gd key raw_2b.png l2b_full.png`, then
+  `lay.gd move l2b_full.png m2b.png 19 25 0.52` → `game/assets/cardart/crescendo_2.png`.
+  `stack_b.png` is the check against the flat art.
+- The inspected card no longer plays the sheet. `game/ui/live_window.gd` stacks the
+  five layers in a SubViewport with rare3d's own depth/throw/span/dim numbers (read
+  from the sidecar's `parallax`, `far`, `near`) and slides them from the card's real
+  angle: `t = -2.2 sin(yaw)`, `v = 2.2 sin(pitch)`, up to 2.2 (the sheet stops at 1).
+  Past the layers' oversize each one mirrors, which only the far forest ever shows.
+  Hand cards and the Card Lab still use the sheet. `live-turn.png`: 0, 25, 50, 75,
+  -50 degrees and a 22 degree tip.
