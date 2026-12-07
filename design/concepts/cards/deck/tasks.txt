@@ -94,3 +94,5 @@ long_jump 01a24310-df40-73d6-9d91-9187723db5cd
 grapple 01a24bc8-531d-712d-b711-a9e1f2b6c8e1
 crescendo 01a25104-cc3c-76d5-b72e-75e0685d6e0c
 crescendo 01a25104-d9bf-771a-b29f-056bbd15c2fe
+crescendo 01a2510a-4259-712e-8a7e-635ab3a289f4
+crescendo 01a2510a-50e2-7782-8ecd-d5770057d564
