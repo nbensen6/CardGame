@@ -2430,6 +2430,7 @@ func _init() -> void:
 	_test_cut_box_drops_only_inside()
 	_test_lab_card_prints_like_the_lab()
 	_test_card_inspect_shows_a_big_card_and_its_keywords()
+	_test_pile_pills_carry_their_own_cards()
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
 	_test_lava_drips_and_motes_glow()
@@ -32516,6 +32517,37 @@ func _test_cut_box_drops_only_inside() -> void:
 ## of the card on the screen with the explanation". The inspector holds a real
 ## CardView drawn bigger than the hand's, its glass panel names every keyword,
 ## and the big card never takes the pointer (a tap anywhere closes).
+## Nick, 2026-12-06: "make the discard hud show the cards in your discard pile
+## when you click on it and the draw hud show your draw pile". The host sends
+## each pile's cards beside its count, and the draw pile by name, never in the
+## order it will be drawn.
+func _test_pile_pills_carry_their_own_cards() -> void:
+	var s := _make_session()
+	var host: GameHost = s["host"]
+	var c0: GameClient = s["c0"]
+	var ps: PlayerState = host._run.combat.players[0]
+	var draw: Array = c0.private.get("draw_cards", [])
+	_expect(draw.size() == ps.draw_pile.size() and draw.size() == int(c0.private.get("draw", -1)),
+		"the draw pill's cards match its count (%d vs %d)" % [draw.size(), ps.draw_pile.size()])
+	var names: Array = []
+	for d in draw:
+		names.append(String((d as Dictionary).get("name", "")))
+	var sorted := names.duplicate()
+	sorted.sort()
+	_expect(names == sorted, "the draw pile goes out sorted by name, not in draw order: %s" % [names])
+	var want: Array = []
+	for c in ps.draw_pile:
+		want.append((c as Card).name)
+	want.sort()
+	_expect(names == want, "and it is exactly the cards left to draw")
+	ps.discard_pile.append(ps.draw_pile.pop_back())
+	host._broadcast_state()
+	var disc: Array = c0.private.get("discard_cards", [])
+	_expect(disc.size() == ps.discard_pile.size() and disc.size() > 0
+		and String((disc[-1] as Dictionary).get("name", "")) == (ps.discard_pile[-1] as Card).name,
+		"the discard pill's cards are the discard pile, in the order they went in")
+
+
 func _test_card_inspect_shows_a_big_card_and_its_keywords() -> void:
 	var host := Control.new()
 	host.size = Vector2(1280, 720)

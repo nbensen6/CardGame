@@ -832,6 +832,11 @@ func _slot_private(pi: int) -> Dictionary:
 			# invisible to the player until now.
 			"draw": ps.draw_pile.size(), "discard": ps.discard_pile.size(),
 			"exhaust": ps.exhaust_pile.size(),
+			# The cards themselves, for tapping the Draw and Discard pills (Nick,
+			# 2026-12-06). The draw pile goes out sorted by name, never in draw
+			# order: looking at it shows what is left, not what comes next.
+			"draw_cards": _pile_faces(pi, ps.draw_pile, true),
+			"discard_cards": _pile_faces(pi, ps.discard_pile, false),
 		}
 	if _run.phase == Run.Phase.CAMPFIRE:
 		return {"deck": _deck_cards(pi), "done": bool(_run.campfire_done[pi])}
@@ -1022,6 +1027,20 @@ func _keywords_of(c: Card) -> Array:
 
 
 ## The hunter's persistent deck, as card dicts the view can render.
+## One combat pile as card faces (the deck view's own shape). hide_order
+## sorts it by name so the draw pile's order stays secret.
+func _pile_faces(pi: int, pile: Array, hide_order: bool) -> Array:
+	var out: Array = []
+	for i in range(pile.size()):
+		var face := _deck_face(pile[i] as Card, i)
+		face["character"] = _slot_char(pi)
+		out.append(face)
+	if hide_order:
+		out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return String(a.get("name", "")) < String(b.get("name", "")))
+	return out
+
+
 func _deck_cards(pi: int) -> Array:
 	var out: Array = []
 	var deck: Array = _run.decks[pi]

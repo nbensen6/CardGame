@@ -1796,7 +1796,7 @@ func _apply_glass_hud() -> void:
 	_glass.name = "GlassHud"
 	_hud.add_child(_glass)
 	_hud.move_child(_glass, 0)            # under the hand, the buttons and the overlays
-	_glass.piles_pressed.connect(func() -> void: open_deck())
+	_glass.pile_pressed.connect(func(pile: String) -> void: open_pile(pile))
 	_glass.counter_pressed.connect(func(key: String) -> void:
 		_show_keyword(Content.keyword(key)))
 	_glass.power_pressed.connect(func(info: Dictionary) -> void:
@@ -12854,6 +12854,22 @@ func open_deck() -> bool:
 	if deck.is_empty():
 		return false
 	DeckView.open(self, deck)
+	return true
+
+
+## One combat pile, from tapping its pill on the HUD (Nick, 2026-12-06: "make
+## the discard hud show the cards in your discard pile when you click on it and
+## the draw hud show your draw pile"). The draw pile arrives sorted by name, so
+## it shows what is left without giving away the order. An empty pile still
+## opens, saying so, so the tap is never ignored.
+func open_pile(pile: String) -> bool:
+	if get_node_or_null("DeckView") != null:
+		return true
+	var cards: Array = _my_private().get(pile + "_cards", [])
+	var title := ("Draw pile" if pile == "draw" else "Discard pile") + "  —  " 		+ ("empty" if cards.is_empty() else "%d card%s" % [cards.size(), "" if cards.size() == 1 else "s"])
+	if pile == "draw" and not cards.is_empty():
+		title += "  (not in draw order)"
+	DeckView.open(self, cards, title)
 	return true
 
 

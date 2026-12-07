@@ -13,7 +13,9 @@ extends Control
 ## The buttons (End Turn, Switch, Log, Menu) stay the view's own Buttons;
 ## dress_end_turn / dress_glass_button give them this look.
 
-signal piles_pressed
+## The Draw or Discard pill was tapped: "draw" or "discard" (Nick, 2026-12-06:
+## each pill shows its own pile).
+signal pile_pressed(pile: String)
 signal intent_pressed
 ## A power chip on the party panel was tapped: {name, text, stacks}.
 signal power_pressed(info: Dictionary)
@@ -492,14 +494,14 @@ func _build_piles() -> void:
 		pill.name = ["DrawPill", "DiscardPill", "ThirdPill"][k]
 		pill.custom_minimum_size = Vector2(PILE_W, 0)
 		pill.mouse_filter = Control.MOUSE_FILTER_STOP
-		pill.tooltip_text = "Look through your deck"
+		pill.tooltip_text = ["See your draw pile", "See your discard pile", ""][k]
 		pill.gui_input.connect(func(e: InputEvent) -> void:
 			var mb := e as InputEventMouseButton
 			if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 				if k == 2 and _counter_key != "":
 					counter_pressed.emit(_counter_key)
 				else:
-					piles_pressed.emit())
+					pile_pressed.emit("draw" if k == 0 else "discard"))
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 8)
