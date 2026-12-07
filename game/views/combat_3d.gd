@@ -10809,6 +10809,8 @@ func _open_settings() -> void:
 	back.flat = true
 	back.pressed.connect(_close_overlay)
 	col.add_child(back)
+	# The Settings menu wears the new HUD glass (Nick, 2026-12-06).
+	CardInspect.dress_menu(_detail)
 
 
 ## How tall the settings column's scroll box is: the whole column when it fits,
@@ -10939,93 +10941,10 @@ func _confirm_quit() -> void:
 func _show_card_detail(data: Dictionary) -> void:
 	if _detail != null and is_instance_valid(_detail):
 		_detail.queue_free()
-
-	_detail = ColorRect.new()
-	_detail.color = Color(0.04, 0.03, 0.02, 0.72)
-	_detail.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_detail.mouse_filter = Control.MOUSE_FILTER_STOP
-	_overlay_root().add_child(_detail)
-	# Tap anywhere to dismiss — one gesture, no close button to aim at on a phone.
-	_detail.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
-			if _detail != null and is_instance_valid(_detail):
-				_detail.queue_free()
-				_detail = null)
-
-	# A CenterContainer, not a CENTER anchor preset: the panel's height depends on how
-	# many keywords the card touches, and an anchored panel grows off the bottom of
-	# the screen instead of staying centred.
-	var centre := CenterContainer.new()
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_detail.add_child(centre)
-
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(430, 0)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.13, 0.105, 0.08, 0.99)
-	st.set_border_width_all(2)
-	st.border_color = Color(0.62, 0.5, 0.3)
-	st.set_corner_radius_all(6)
-	for side in ["left", "right", "top", "bottom"]:
-		st.set("content_margin_" + side, 18.0)
-	panel.add_theme_stylebox_override("panel", st)
-	centre.add_child(panel)
-
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(col)
-
-	col.add_child(_detail_label("%s   ✦%d" % [String(data.get("name", "")),
-		int(data.get("cost", 0))], 21, Color(1, 0.94, 0.8)))
-
-	var rarity := String(data.get("rarity", ""))
-	if rarity != "":
-		var rc := Color(0.72, 0.68, 0.6)
-		if rarity == "uncommon":
-			rc = Color(0.55, 0.78, 0.92)
-		elif rarity == "rare":
-			rc = Color(1, 0.84, 0.42)
-		col.add_child(_detail_label(rarity.to_upper(), 11, rc))
-
-	col.add_child(_detail_rule())
-	# What it does right now — the same one sentence the card face shows, from the
-	# same formatter, so the two can never disagree.
-	var live := RichTextLabel.new()
-	live.bbcode_enabled = true
-	live.text = CardView.face_text(data, true)  # same colouring as the card face
-	live.fit_content = true
-	live.scroll_active = false
-	live.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	live.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	live.custom_minimum_size = Vector2(394, 0)
-	live.add_theme_font_size_override("normal_font_size", 15)
-	live.add_theme_color_override("default_color", Color(0.94, 0.9, 0.82))
-	col.add_child(live)
-
-	# The authored line explains the card's SHAPE ("3 more damage per Rhythm") —
-	# the part a single live number can't convey. It belongs here, where there is
-	# room, not crammed onto the face beside the numbers it produces. shape_text
-	# drops the clauses the live line above already stated.
-	var authored := CardView.shape_text(data)
-	if authored != "":
-		col.add_child(_detail_label(authored, 12, Color(0.76, 0.72, 0.64), true))
-
-	var kws: Array = data.get("keywords", [])
-	if not kws.is_empty():
-		col.add_child(_detail_rule())
-		for k in kws:
-			var kd: Dictionary = k
-			# Underlined here too. A keyword wears the same face wherever it
-			# appears, or the underline stops meaning "this is a keyword".
-			col.add_child(_underlined(String(kd.get("name", "")), 14, Color(1, 0.86, 0.5)))
-			col.add_child(_detail_label(String(kd.get("text", "")), 12,
-				Color(0.8, 0.76, 0.68), true))
-
-	col.add_child(_detail_rule())
-	col.add_child(_detail_label("tap anywhere to close", 11, Color(0.6, 0.56, 0.5)))
+	# A big copy of the card with its explanation beside it, in the HUD glass
+	# (Nick, 2026-12-06). Tap anywhere to dismiss — one gesture, no close button
+	# to aim at on a phone.
+	_detail = CardInspect.open(_overlay_root(), data)
 
 
 ## A keyword heading. A plain Label cannot underline, so the one place in the UI

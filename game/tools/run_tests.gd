@@ -2429,6 +2429,7 @@ func _init() -> void:
 	_test_titan_reacts_by_blow_and_move()
 	_test_cut_box_drops_only_inside()
 	_test_lab_card_prints_like_the_lab()
+	_test_card_inspect_shows_a_big_card_and_its_keywords()
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
 	_test_lava_drips_and_motes_glow()
@@ -32511,6 +32512,36 @@ func _test_cut_box_drops_only_inside() -> void:
 	mi.free()
 
 
+## Nick, 2026-12-06: "when you right click a card it bring up a bigger version
+## of the card on the screen with the explanation". The inspector holds a real
+## CardView drawn bigger than the hand's, its glass panel names every keyword,
+## and the big card never takes the pointer (a tap anywhere closes).
+func _test_card_inspect_shows_a_big_card_and_its_keywords() -> void:
+	var host := Control.new()
+	host.size = Vector2(1280, 720)
+	get_root().add_child(host)
+	var d: Dictionary = Content.make_card("tongue_snap").to_dict()
+	d["character"] = "frog"
+	var kw: Dictionary = Content.keyword("climb").duplicate()
+	kw["id"] = "climb"
+	d["keywords"] = [kw]
+	var ci := CardInspect.open(host, d)
+	var card := ci.find_child("BigCard", true, false) as Control
+	_expect(card != null and card.get_child(0) is CardView, "the inspector shows the card itself")
+	if card != null:
+		_expect((card.get_child(0) as Control).scale.x > 1.5, "the card is drawn well above hand size")
+	var words: Array = []
+	for n in ci.find_children("*", "Label", true, false):
+		words.append((n as Label).text)
+	_expect(words.has("Climb") and words.has("Tongue Snap"), "the panel names the card and each keyword, got %s" % [words])
+	var catch := ci.find_child("Catch", true, false) as Control
+	_expect(catch != null and catch.get_index() == ci.get_child_count() - 1 \
+		and catch.mouse_filter == Control.MOUSE_FILTER_STOP, "a catcher over everything takes the tap that closes it")
+	ci.close()
+	_expect(ci.is_queued_for_deletion(), "closing frees the inspector")
+	host.free()
+
+
 ## Nick, 2026-12-06: "they don't match" (the game card beside Card Lab's).
 ## The Lab prints every number bold green and keywords gold, and sizes its
 ## frame against a 190 px card.
@@ -32518,8 +32549,11 @@ func _test_lab_card_prints_like_the_lab() -> void:
 	var live := "Deal [color=#%s]1[/color] damage. " % CardView.LIVE_COLOR
 	var kw := CardView.kw_markup("climb", "Climb") + " 2."
 	var out := CardView.lab_rules("[center]" + live + kw + "[/center]")
-	_expect(out.count("[b][color=#%s]" % CardView.LAB_NUMBER) == 2,
-		"Lab card: the live number and the plain number both print bold Lab green, got " + out)
+	_expect(out.count(CardView.lab_number("1")) == 1 and out.count(CardView.lab_number("2")) == 1,
+		"Lab card: the live number and the plain number both print heavy Lab green, got " + out)
+	# Heavy by a same-colour outline, never [b]: emboldened MSDF glyphs have
+	# holes in them (Nick, 2026-12-06).
+	_expect(not out.contains("[b]"), "Lab card: no number or keyword is drawn with the emboldened face, got " + out)
 	_expect(out.contains("[u color=#%s][color=#%s]Climb" % [CardView.LAB_KEYWORD, CardView.LAB_KEYWORD]),
 		"Lab card: a keyword prints gold, underlined in gold, not bold")
 	_expect(out.begins_with("[center]") and out.contains("[url=kw:climb]"),

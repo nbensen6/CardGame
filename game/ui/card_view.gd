@@ -1585,6 +1585,17 @@ func _mock_plate(r: Rect2, top: Color, bottom: Color, lit: Color, outline: Color
 	return cr
 
 
+## One number as the Lab prints it: bright green, made heavier by an outline
+## of the same green, not by [b]. The bold face is the regular one emboldened,
+## and emboldening a glyph then drawing it as MSDF punches holes where its
+## corners fold over themselves (Nick, 2026-12-06: "why does the numbers have
+## holes in them?" - the 1 and the 4). An MSDF outline is drawn from the same
+## distance field, so it thickens without any seams.
+const LAB_NUMBER_WEIGHT := 1
+static func lab_number(digits: String) -> String:
+	return "[color=#%s][outline_size=%d][outline_color=#%s]%s[/outline_color][/outline_size][/color]" 		% [LAB_NUMBER, LAB_NUMBER_WEIGHT, LAB_NUMBER, digits]
+
+
 ## The rules as the Lab prints them: every plain number green and bold, and
 ## keywords gold, underlined in gold, not bold. A number already coloured
 ## (a buffed one, LIVE_COLOR) keeps its own colour; digits inside a tag are
@@ -1596,7 +1607,7 @@ static func lab_rules(t: String) -> String:
 	# The fight prints its numbers live (LIVE_COLOR, a muted green); the Lab
 	# prints every number the same bright, bold green.
 	var live := RegEx.create_from_string("\\[color=#%s\\](\\d+)\\[/color\\]" % LIVE_COLOR)
-	t = live.sub(t, "[b][color=#%s]$1[/color][/b]" % LAB_NUMBER, true)
+	t = live.sub(t, lab_number("$1"), true)
 	var out := ""
 	var depth := 0  # inside how many [color] spans
 	var i := 0
@@ -1619,7 +1630,7 @@ static func lab_rules(t: String) -> String:
 			var j := i
 			while j < t.length() and t[j] >= "0" and t[j] <= "9":
 				j += 1
-			out += "[b][color=#%s]%s[/color][/b]" % [LAB_NUMBER, t.substr(i, j - i)]
+			out += lab_number(t.substr(i, j - i))
 			i = j
 			continue
 		out += ch
