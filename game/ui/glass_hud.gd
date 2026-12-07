@@ -15,6 +15,8 @@ extends Control
 
 signal piles_pressed
 signal intent_pressed
+## A power chip on the party panel was tapped: {name, text, stacks}.
+signal power_pressed(info: Dictionary)
 
 const BASIS := Vector2(1280, 720)
 
@@ -635,7 +637,76 @@ func _party_row(d: Dictionary) -> HBoxContainer:
 		clampf(float(d.get("hp", 0)) / float(maxi(int(d.get("max_hp", 1)), 1)), 0.0, 1.0))
 	bar.add_child(fill)
 	fill_to(fill, bar)
+	var powers: Array = d.get("powers", [])
+	if not powers.is_empty():
+		meta.add_child(_power_chips(powers))
 	return row
+
+
+## Nick, 2026-12-06: "add a display for powers". A played power stays in
+## force all fight, so each hunter's row shows a chip per power: its card art
+## and how many times it was played. Tap one to read it (CLAUDE.md 5: no
+## hover-only information).
+const POWER_CHIP := 24.0
+func _power_chips(powers: Array) -> HBoxContainer:
+	var chips := HBoxContainer.new()
+	chips.name = "Powers"
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chips.add_theme_constant_override("separation", 6)
+	for p in powers:
+		chips.add_child(_power_chip(p as Dictionary))
+	return chips
+
+
+## One power in play: a pill with its card art and name, "xN" when it was
+## played more than once. Tapping it asks the view to explain the power (no
+## hover-only info, CLAUDE.md section 5). The pill sizes itself to its content;
+## a flat button over it takes the tap.
+func _power_chip(p: Dictionary) -> PanelContainer:
+	var pill := PanelContainer.new()
+	pill.name = "Chip_" + String(p.get("id", ""))
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(1, 1, 1, 0.07)
+	st.border_color = Color(1, 1, 1, 0.12)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(int(POWER_CHIP * 0.5))
+	st.anti_aliasing = true
+	st.content_margin_left = 3
+	st.content_margin_right = 9
+	st.content_margin_top = 3
+	st.content_margin_bottom = 3
+	pill.add_theme_stylebox_override("panel", st)
+	pill.custom_minimum_size = Vector2(0, POWER_CHIP)
+	var inner := HBoxContainer.new()
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_theme_constant_override("separation", 5)
+	pill.add_child(inner)
+	var art_path := "res://assets/cardart/%s.png" % String(p.get("id", ""))
+	var art: Texture2D = load(art_path) if ResourceLoader.exists(art_path) else null
+	var side := POWER_CHIP - 6.0
+	var tile := face_tile(art, side, int(side * 0.5), false, 1.6)
+	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	inner.add_child(tile)
+	var stacks := int(p.get("stacks", 1))
+	var t := label(String(p.get("name", "")), 11, Color(TEXT, 0.9))
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	inner.add_child(t)
+	if stacks > 1:
+		var n := label("x%d" % stacks, 11, EMBER_TEXT, 600)
+		n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		inner.add_child(n)
+	var b := Button.new()
+	b.name = "Power_" + String(p.get("id", ""))
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	var none := StyleBoxEmpty.new()
+	for k in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(k, none)
+	pill.add_child(b)
+	var info := p.duplicate()
+	b.pressed.connect(func() -> void: power_pressed.emit(info))
+	return pill
 
 
 func set_energy(out: int, cap: int) -> void:

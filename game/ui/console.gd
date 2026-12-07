@@ -230,6 +230,7 @@ func _cmds() -> Dictionary:
 		"treatment": ["cycle framed / borderless / borderless foil / foil (same as F9)", _cmd_treatment],
 		"turn": ["turn 0.6 | off — pin a 3D window to one view", _cmd_turn],
 		"energy": ["energy 9 — set your energy this turn", _cmd_energy],
+		"power": ["power old_grudge 2 — put a power in play for you, N stacks", _cmd_power],
 		"climb": ["climb 4 — set your Height", _cmd_climb],
 		"hp": ["hp 10 — set your HP; hp beast 15 — set the beast's", _cmd_hp],
 		"beast": ["beast thrasher — swap the thing you are fighting", _cmd_beast],
@@ -410,6 +411,32 @@ func _cmd_energy(a: PackedStringArray) -> String:
 	_combat().players[_slot()].energy = int(String(a[0]).to_int())
 	_push()
 	return "energy %d" % _combat().players[_slot()].energy
+
+
+## Puts a power card in play for the hunter you hold, the way playing it does
+## (Combat.play_card's power branch), N times. For seeing the party panel's
+## power chips without hunting for the card.
+func _cmd_power(a: PackedStringArray) -> String:
+	var why := _need_combat()
+	if why != "":
+		return why
+	if a.is_empty():
+		return "power <card id> [stacks]"
+	var card := Content.make_card(String(a[0]))
+	if card.id == "" or card.type != "power":
+		return "%s is not a power card" % a[0]
+	var n := maxi(1, int(String(a[1]).to_int())) if a.size() > 1 else 1
+	var ps: PlayerState = _combat().players[_slot()]
+	var entry: Dictionary = ps.powers.get(card.id, {"stacks": 0, "value": 0})
+	entry["stacks"] = int(entry.get("stacks", 0)) + n
+	entry["value"] = int(entry.get("value", 0)) + card.power_value * n
+	entry["effect"] = card.power_effect
+	entry["name"] = card.name
+	entry["text"] = card.text
+	entry["hits_all_enemies"] = card.hits_all_enemies
+	ps.powers[card.id] = entry
+	_push()
+	return "%s x%d in play" % [card.name, int(entry["stacks"])]
 
 
 func _cmd_climb(a: PackedStringArray) -> String:

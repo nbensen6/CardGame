@@ -1797,6 +1797,8 @@ func _apply_glass_hud() -> void:
 	_hud.add_child(_glass)
 	_hud.move_child(_glass, 0)            # under the hand, the buttons and the overlays
 	_glass.piles_pressed.connect(func() -> void: open_deck())
+	_glass.power_pressed.connect(func(info: Dictionary) -> void:
+		_show_keyword(power_popup(info)))
 	_glass.intent_pressed.connect(func() -> void:
 		if _intent_kind != "":
 			_show_keyword(Content.keyword(_intent_kind)))
@@ -1868,6 +1870,16 @@ static func hud_face(p: Dictionary) -> Dictionary:
 	if icon != "" and ResourceLoader.exists(icon):
 		return {"path": icon, "zoom": 1.0}
 	return {"path": String(p.get("portrait", "")), "zoom": 1.8}
+
+
+## What a tapped power chip says: its card's text, and how many copies are in
+## force when it was played more than once (each one pays out).
+static func power_popup(info: Dictionary) -> Dictionary:
+	var stacks := int(info.get("stacks", 1))
+	var text := String(info.get("text", ""))
+	if stacks > 1:
+		text += "\n\nPlayed %d times this fight: it pays out %d times." % [stacks, stacks]
+	return {"name": String(info.get("name", "")), "text": text}
 
 
 ## "The Goblin Engineer" -> "Goblin": the party strip's short name.
@@ -12769,7 +12781,8 @@ func _render_party(s: Dictionary, boss_target: int, move: Dictionary, add_attack
 			var hf := hud_face(p)
 			rows.append({"face": _glass_face(String(hf["path"])), "zoom": float(hf["zoom"]),
 				"name": glass_short_name(String(p.get("name", ""))), "hp": int(p.get("hp", 0)),
-				"max_hp": int(p.get("max_hp", 1)), "energy": int(p.get("energy", 0)), "you": i == _me()})
+				"max_hp": int(p.get("max_hp", 1)), "energy": int(p.get("energy", 0)), "you": i == _me(),
+				"powers": p.get("powers", [])})
 		_glass.set_party(rows)
 	var move_type := String(move.get("type", ""))
 	for c in _party.get_children():

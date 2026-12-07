@@ -2436,6 +2436,7 @@ func _init() -> void:
 	_test_jackal_right_arm_has_no_static_wisps()
 	_test_jackal_feet_planted_and_death_sinks()
 	_test_test_fight_deals_random_pool_cards()
+	_test_party_row_shows_power_chips()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
 	_test_stone_staircase_is_one_line_to_the_chest()
 	# Lava round the arena (session, 2026-09-29): the jackal's fight only,
@@ -32700,3 +32701,28 @@ func _test_test_fight_deals_random_pool_cards() -> void:
 	var a: Array = menu.test_fight_deck("frog", 15, rng)
 	var b: Array = menu.test_fight_deck("frog", 15, rng)
 	_expect(a != b, "each roll deals a different deck")
+
+
+## Nick, 2026-12-06: "add a display for powers". A power in play shows as a chip
+## under its hunter in the party panel; tapping it explains it.
+func _test_party_row_shows_power_chips() -> void:
+	var hud := GlassHud.new()
+	var row: HBoxContainer = hud._party_row({"name": "Frog", "hp": 30, "max_hp": 40, "you": true,
+		"powers": [{"id": "old_grudge", "name": "Old Grudge", "text": "x", "stacks": 2}]})
+	var chips := row.find_child("Powers", true, false)
+	_expect(chips != null and chips.get_child_count() == 1, "one chip per power in play")
+	var chip := row.find_child("Power_old_grudge", true, false) as Button
+	_expect(chip != null, "the chip is a tappable button")
+	var said := []
+	hud.power_pressed.connect(func(i: Dictionary) -> void: said.append(i))
+	chip.pressed.emit()
+	_expect(said.size() == 1 and String(said[0]["id"]) == "old_grudge", "tapping a chip asks to explain it")
+	var bare: HBoxContainer = hud._party_row({"name": "Goblin", "hp": 1, "max_hp": 1})
+	_expect(bare.find_child("Powers", true, false) == null, "no powers, no strip")
+	var pop: Dictionary = Combat3D.power_popup({"name": "Old Grudge", "text": "T", "stacks": 3})
+	_expect(String(pop["text"]).contains("3 times"), "the popup counts the stacks")
+	_expect(not String(Combat3D.power_popup({"name": "A", "text": "T", "stacks": 1})["text"]).contains("times"),
+		"one copy says nothing about stacks")
+	row.free()
+	bare.free()
+	hud.free()
