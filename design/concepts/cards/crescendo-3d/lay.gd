@@ -4,6 +4,7 @@ extends SceneTree
 ##   stack <out> <flat> <l1> <l2> ...    composite the layers; out = [flat | stack | diff]
 ##   cut <in> <out> y n                 waterline: clear below row y, soft over n rows
 ##   move <in> <out> dx dy scale         shift/scale an RGBA layer about its centre (pixels at 620x870)
+##   pool <obj> <src> <out> x0 y0 x1 y1 n   a soft patch of src (the water) slid under obj
 func fit(im: Image) -> Image:
 	var h := im.get_height(); var w := int(round(h * 620.0 / 870.0))
 	im = im.get_region(Rect2i((im.get_width() - w) / 2, 0, w, h))
@@ -74,6 +75,29 @@ func _init() -> void:
 				c.a *= clampf(float(y0 - y) / n, 0.0, 1.0)
 				im.set_pixel(x, y, c)
 		im.save_png(a[2])
+	elif a[0] == "pool":
+		# A patch of the far layer's water slid under an object, so the object
+		# sits in water at its own depth instead of floating over the far pond.
+		#   pool <obj> <src> <out> x0 y0 x1 y1 n   (soft over n px on every side)
+		var ob := Image.load_from_file(a[1]); ob.convert(Image.FORMAT_RGBA8)
+		var src := Image.load_from_file(a[2]); src.convert(Image.FORMAT_RGBA8)
+		var x0 := int(a[4]); var y0 := int(a[5]); var x1 := int(a[6]); var y1 := int(a[7])
+		var n := float(a[8])
+		for y in range(maxi(0, y0), mini(870, y1)):
+			for x in range(maxi(0, x0), mini(620, x1)):
+				var e := minf(minf(x - x0, x1 - 1 - x), minf(y - y0, y1 - 1 - y))
+				var w := clampf(e / n, 0.0, 1.0)
+				w = w * w * (3.0 - 2.0 * w)
+				var s := src.get_pixel(x, y)
+				# water only: the pond is blue well above red; rocks, moss and mist are not
+				var sa := s.a * w * clampf((s.b - s.r - 0.12) / 0.15, 0.0, 1.0)
+				var o := ob.get_pixel(x, y)
+				var a2 := o.a + sa * (1.0 - o.a)
+				if a2 <= 0.0:
+					continue
+				var k := sa * (1.0 - o.a)
+				ob.set_pixel(x, y, Color((o.r * o.a + s.r * k) / a2, (o.g * o.a + s.g * k) / a2, (o.b * o.a + s.b * k) / a2, a2))
+		ob.save_png(a[3])
 	elif a[0] == "stack":
 		var flat := Image.load_from_file(a[2]); flat.convert(Image.FORMAT_RGBA8)
 		var acc := Image.load_from_file(a[3]); acc.convert(Image.FORMAT_RGBA8)
