@@ -2557,7 +2557,8 @@ func _inspect_button(data: Dictionary) -> Control:
 ## Timed has no word at all any more — the clock badge says it — so it opts
 ## out with an empty list rather than being left for the default below.
 const KEYWORD_WORD_OVERRIDES := {
-	"height": ["Climb", "climb", "climbs", "Height"],
+	"climb": ["Climb", "climb", "climbs"],
+	"height": ["Height"],
 	"timed": [],
 }
 
@@ -2659,12 +2660,12 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 	# printed card.
 	var ally_climb_n := _num(int(miss.get("ally_grip", 0)), ally_climb, int(base.get("ally_grip", ally_climb)), rich)
 	if climb > 0 and climb == ally_climb:
-		out.append("All players %s %s." % [_kw("climb", "height", kw, rich), climb_n])
+		out.append("All players %s %s." % [_kw("climb", "climb", kw, rich), climb_n])
 	else:
 		if climb > 0:
-			out.append("%s %s." % [_kw("Climb", "height", kw, rich), climb_n])
+			out.append("%s %s." % [_kw("Climb", "climb", kw, rich), climb_n])
 		if ally_climb > 0:
-			out.append("Ally %ss %s." % [_kw("climb", "height", kw, rich), ally_climb_n])
+			out.append("Ally %ss %s." % [_kw("climb", "climb", kw, rich), ally_climb_n])
 	# backlog #86 duty 2 — targets_hold (#24, Route Finder) never grew a branch
 	# here: Combat.preview() never folds a hold-climb into `grip` (that's
 	# resolved separately in play_card()), so face_text() had no live number to
@@ -2672,7 +2673,7 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 	# (no other fx field set, so `out` stayed empty and the authored text won);
 	# melding it with a real attack or Block card silently dropped the climb.
 	if bool(fx.get("targets_hold", false)):
-		out.append("%s straight to the next hold." % _kw("Climb", "height", kw, rich))
+		out.append("%s straight to the next hold." % _kw("Climb", "climb", kw, rich))
 
 	# backlog #86 duty 2 — same shape as Dexterity/Frail/Thorns below: GameHost's
 	# "fx" dict never carried "ally_heal" (card.gd's name for the Lightbearer's
@@ -2685,7 +2686,7 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 	# _test_meld_carries_light_and_deck_effects) — only the FACE never grew a
 	# branch for it.
 	if int(fx.get("ally_heal", 0)) > 0:
-		out.append("%s an ally %d." % [_kw("Heal", "mend", kw, rich), int(fx["ally_heal"])])
+		out.append("%s %d." % [_kw("Heal an ally", "mend", kw, rich), int(fx["ally_heal"])])
 	if int(fx.get("wound", 0)) > 0:
 		out.append("%s %d." % [_kw("Poison", "poison", kw, rich), int(fx["wound"])])
 	# backlog #86 duty 2 — Expose is the one debuff on this list that does NOT
@@ -2898,7 +2899,7 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 			if int(cond_bonus.get("ally_block", 0)) > 0:
 				bits.append("ally gains %d more %s" % [int(cond_bonus["ally_block"]), _kw("Block", "player_block", kw, rich)])
 			if int(cond_bonus.get("grip", 0)) > 0:
-				bits.append("%s %d more" % [_kw("climb", "height", kw, rich), int(cond_bonus["grip"])])
+				bits.append("%s %d more" % [_kw("climb", "climb", kw, rich), int(cond_bonus["grip"])])
 			if not bits.is_empty():
 				out.append("%s, %s." % [lead, ", ".join(bits)])
 

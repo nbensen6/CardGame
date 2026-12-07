@@ -29,6 +29,10 @@
       "name": "Block",
       "text": "Absorbs damage before your health. It clears at the start of your next turn, so it is worth spending, not saving."
     },
+    "climb": {
+      "name": "Climb",
+      "text": "Move this many Height up the beast. Its weak point is at the top, where your hits land in full; below it the hide takes most of the damage. Some of its moves shake you back down."
+    },
     "height": {
       "name": "Height",
       "text": "How far up the beast you have climbed. The weak point sits at the top — see Armoured."
@@ -126,7 +130,7 @@
       "text": "The Lightbearer's own resource. It banks across turns instead of resetting — some cards fill it, others spend it for a bigger effect."
     },
     "mend": {
-      "name": "Mend",
+      "name": "Heal an ally",
       "text": "Heals your ally directly, up to their max health."
     },
     "heal": {

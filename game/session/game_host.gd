@@ -935,6 +935,7 @@ func _keywords_of(c: Card) -> Array:
 	if c.grip > 0 or c.ally_grip > 0 or c.timed_grip > 0 or c.pull_ally > 0 \
 			or c.sac_ally_grip > 0 or c.damage_per_foothold > 0 or c.damage_per_ally_foothold > 0 \
 			or c.targets_hold or c.ally_grip_per_rhythm > 0 or c.grip_per_rhythm > 0:
+		ids.append("climb")
 		ids.append("height")
 		ids.append("armoured")
 	if c.taunt:

@@ -24832,16 +24832,16 @@ func _test_backlog86_markup_marks_only_the_first_occurrence_of_a_repeated_keywor
 	# _markup's inner loop breaks after the first hit for each keyword id --
 	# deliberate, per the comment above it ("this keyword is marked; move to
 	# the next"), but never actually checked against text with the word twice.
-	var out: String = CardView._markup("Climb 2. Climb 3.", [{"id": "height"}], true)
-	var wrapped: String = CardView.kw_markup("height", "Climb")
+	var out: String = CardView._markup("Climb 2. Climb 3.", [{"id": "climb"}], true)
+	var wrapped: String = CardView.kw_markup("climb", "Climb")
 	_expect(out == "%s 2. Climb 3." % wrapped,
 		"only the first 'Climb' in the line becomes a tap target; a second, later use of the same word is left as plain text")
 
 
 func _test_backlog86_markup_marks_each_of_two_different_keywords_once() -> void:
 	var out: String = CardView._markup("Climb 2. Gain 4 Block.",
-		[{"id": "height"}, {"id": "player_block"}], true)
-	var climb: String = CardView.kw_markup("height", "Climb")
+		[{"id": "climb"}, {"id": "player_block"}], true)
+	var climb: String = CardView.kw_markup("climb", "Climb")
 	var block: String = CardView.kw_markup("player_block", "Block")
 	_expect(out == "%s 2. Gain 4 %s." % [climb, block],
 		"two different keywords on one line each get their own tag, and marking the second doesn't disturb the first")
@@ -24862,8 +24862,36 @@ func _test_backlog86_keyword_words_defaults_to_the_keywords_own_printed_name() -
 
 
 func _test_backlog86_keyword_words_keeps_the_height_override() -> void:
-	_expect(CardView._keyword_words("height") == ["Climb", "climb", "climbs", "Height"],
-		"height keeps its override -- cards say 'climb', not keywords.json's own name 'Height' -- rather than falling through to the new default")
+	# Nick, 2026-12-06: "i clicked on climb and it says height". Climb words
+	# open their own Climb entry; Height keeps only its own name.
+	_expect(CardView._keyword_words("climb") == ["Climb", "climb", "climbs"],
+		"climb words (Climb, climb, climbs) mark up as the climb keyword")
+	_expect(CardView._keyword_words("height") == ["Height"],
+		"height only marks the word Height, not the climb verbs")
+	_test_every_linked_card_word_opens_an_entry_named_for_it()
+
+
+## Nick, 2026-12-06: "go through the keywords and make sure they are explained
+## properly when you right click". Every word a card face links opens the entry
+## of the same id, so that entry must be NAMED for the word, or the popup
+## explains something else (Climb opened Height).
+func _test_every_linked_card_word_opens_an_entry_named_for_it() -> void:
+	var src := FileAccess.get_file_as_string("res://ui/card_view.gd")
+	var re := RegEx.create_from_string("_kw\\(\"([^\"]+)\", \"([^\"]+)\"")
+	var seen := 0
+	for m in re.search_all(src):
+		var word := m.get_string(1)
+		var id := m.get_string(2)
+		var entry: Dictionary = Content.keyword(id)
+		_expect(not entry.is_empty(), "card word '%s' links to keyword '%s', which keywords.json has" % [word, id])
+		_expect(String(entry.get("name", "")).to_lower() == word.to_lower(),
+			"card word '%s' opens an entry named '%s' -- the popup must explain the word clicked" % [word, entry.get("name", "")])
+		seen += 1
+	_expect(seen > 20, "the audit found the card face's keyword links (%d)" % seen)
+	for id in CardView.KEYWORD_WORD_OVERRIDES:
+		var kname := String(Content.keyword(id).get("name", "")).to_lower()
+		for w in CardView.KEYWORD_WORD_OVERRIDES[id]:
+			_expect(String(w).to_lower().begins_with(kname), "override word '%s' belongs to keyword '%s'" % [w, kname])
 
 
 func _test_backlog86_keyword_words_keeps_timed_deliberately_absent() -> void:
@@ -32477,13 +32505,13 @@ func _test_cut_box_drops_only_inside() -> void:
 ## frame against a 190 px card.
 func _test_lab_card_prints_like_the_lab() -> void:
 	var live := "Deal [color=#%s]1[/color] damage. " % CardView.LIVE_COLOR
-	var kw := CardView.kw_markup("height", "Climb") + " 2."
+	var kw := CardView.kw_markup("climb", "Climb") + " 2."
 	var out := CardView.lab_rules("[center]" + live + kw + "[/center]")
 	_expect(out.count("[b][color=#%s]" % CardView.LAB_NUMBER) == 2,
 		"Lab card: the live number and the plain number both print bold Lab green, got " + out)
 	_expect(out.contains("[u color=#%s][color=#%s]Climb" % [CardView.LAB_KEYWORD, CardView.LAB_KEYWORD]),
 		"Lab card: a keyword prints gold, underlined in gold, not bold")
-	_expect(out.begins_with("[center]") and out.contains("[url=kw:height]"),
+	_expect(out.begins_with("[center]") and out.contains("[url=kw:climb]"),
 		"Lab card: the digits inside tags are left alone")
 	# A hunter with no painted frame keeps the drawn Lab card.
 	var spec := CardView.frame_mock_spec("L", {"character": "vine_weaver"})
