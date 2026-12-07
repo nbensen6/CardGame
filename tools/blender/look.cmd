@@ -15,6 +15,8 @@ REM cannot tell you it is a murky blob.
 
 setlocal enabledelayedexpansion
 set BLENDER=C:\Program Files\Blender Foundation\Blender 4.1\blender.exe
+REM C: was wiped 2026-11; Blender 4.1.1 is now unpacked on G: (no admin install, 2026-12-06).
+if not exist "%BLENDER%" set "BLENDER=G:\Blender\Blender Foundation\Blender 4.1\blender.exe"
 set HERE=%~dp0
 set ROOT=%~dp0..\..
 set OUT=%ROOT%\design\renders

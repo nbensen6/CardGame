@@ -31,6 +31,8 @@ REM recognized", which took half a dozen runs to pin down in tools\fixer.
 
 setlocal
 set "BLENDER=C:\Program Files\Blender Foundation\Blender 4.1\blender.exe"
+REM C: was wiped 2026-11; Blender 4.1.1 is now unpacked on G: (no admin install, 2026-12-06).
+if not exist "%BLENDER%" set "BLENDER=G:\Blender\Blender Foundation\Blender 4.1\blender.exe"
 set "GODOT=G:\Godot\Godot_v4.7.1-stable_win64_console.exe"
 set "ROOT=%~dp0..\.."
 set "ID=%~1"

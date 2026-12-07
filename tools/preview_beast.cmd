@@ -19,6 +19,7 @@ set "ID=%~1"
 set "ROOT=%~dp0.."
 set "OUT=%ROOT%\design\reference\previews"
 set "BLENDER=C:\Program Files\Blender Foundation\Blender 4.1\blender.exe"
+if not exist "%BLENDER%" set "BLENDER=G:\Blender\Blender Foundation\Blender 4.1\blender.exe"
 
 REM AI-rebuilt beasts ship as <id>_ai.glb (combat_3d.AI_ART); prefer that.
 set "GLB=%ROOT%\game\assets\3d\cast\%ID%_ai.glb"
