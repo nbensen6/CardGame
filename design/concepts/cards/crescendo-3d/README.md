@@ -111,3 +111,23 @@ for all borderless".
   `borderless-3d.png` shows 0, +-45, +-75 degrees and a tip.
 - CardView picks `<id>_full` for a borderless card when it exists: its painting,
   and its own sheet and live layers if it has them.
+
+## The pond is one layer with the stone (2026-12-07)
+
+Nick: "it looks like the stone is floating when looking at the 3d borderless. as
+well as the golem". The cause showed at rest, not only when turning: the stone
+had been raised 105 px clear of the text but the pond had not, so it sat on the
+far bank's rocks; and the bank was on the far layer, behind the golem, so the
+golem's cut base showed in front of it. (A first try, sliding a patch of water
+under each, was reverted: it fixed neither.)
+
+Now `crescendo_full_3` is `pond.png`, built by `pond.gd` (`pond
+crescendo_full_1.png f4.png pond.png 1.15 0 -75 470 600 310 622 100`): the far
+layer's bank and water, raised 75 px (scaled 1.15) so the pond meets the stone,
+with the stone and frog laid on it, faint ripples round the stone and its foot
+sunk into the water. The mist above the bank is flood-filled away from the top,
+so the rocks inside their outlines stay solid (a colour key made their light
+tops see-through). The layers are now: forest, golem, pond + stone + frog,
+notes (`f3`), front plants. The bank sits in front of the golem as in the
+painting, and the stone can't part from its water at any angle.
+`pond-turn.png`: the inspector at 0, +-45, tipped +-25, and 30/20.
