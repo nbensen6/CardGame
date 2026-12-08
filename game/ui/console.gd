@@ -223,6 +223,7 @@ func _cmds() -> Dictionary:
 		"own": ["same as add (kept so older notes still work)", _cmd_own],
 		"hand": ["hand crescendo,leap — REPLACE the hand you are holding", _cmd_hand],
 		"deal": ["deal crescendo — add one card to the hand you are holding", _cmd_add],
+		"play": ["play 2 — play the 2nd card in your hand (timed cards land perfect)", _cmd_play],
 		"find": ["find leap — card ids matching a word", _cmd_find],
 		"rares": ["which rares exist, and which have art", _cmd_rares],
 		"foil": ["foil on|off — force every card foil", _cmd_foil],
@@ -322,6 +323,26 @@ func _cmd_add(a: PackedStringArray) -> String:
 		_combat().players[_slot()].hand.append(c)
 	_push()
 	return "added %d card(s)" % cards.size()
+
+
+## Plays a card from the hand through the host, the way a tap does, so
+## anything that follows from it (the Scry picker, a power chip) shows up.
+## Timed cards skip their window and land PERFECT.
+func _cmd_play(a: PackedStringArray) -> String:
+	var why := _need_combat()
+	if why != "":
+		return why
+	var hand: Array = _combat().players[_slot()].hand
+	var n := int(a[0]) if a.size() > 0 else 1
+	if n < 1 or n > hand.size():
+		return "hand has %d card(s)" % hand.size()
+	var view := get_parent()
+	var client: GameClient = view.get("_client") if view != null else null
+	if client == null:
+		return "no game client here"
+	var nm := (hand[n - 1] as Card).name
+	client.play_card(n - 1, true, int(view.call("_cmd_slot")))
+	return "played %s" % nm
 
 
 ## Card ids from "a,b c" — commas or spaces, either way. Unknown ids are

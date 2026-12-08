@@ -2306,6 +2306,9 @@ var _climb: Dictionary = {}
 # local pick flow, and the chosen hand indices are bundled into ONE play_card.
 # Empty = idle. Without this, those cards simply can't be played.
 var _selecting: Dictionary = {}
+## The open Scry choice (ui/scry_pick.gd), and which hunter it belongs to.
+var _scry_pick: ScryPick = null
+var _scry_slot := -1
 var _coach_id := ""   # the onboarding hint currently on screen
 var _coach_left := 0.0  # seconds before it dismisses itself
 var _log_expanded := false
@@ -2426,6 +2429,7 @@ func _ready() -> void:
 	if _client == null:
 		return
 	_client.state_updated.connect(func(_s: Dictionary, _p: Dictionary) -> void: _refresh())
+	_client.state_updated.connect(func(_s: Dictionary, _p: Dictionary) -> void: _sync_scry())
 	_end_btn.pressed.connect(_end_turn)
 	_switch_btn.pressed.connect(func() -> void: _switch_to(1 - _active_slot))
 	_log_toggle.pressed.connect(func() -> void:
@@ -3186,6 +3190,7 @@ func _switch_to(slot: int) -> void:
 	_focus_camera()
 	Sfx.play("card")
 	_refresh()
+	_sync_scry()
 
 
 ## Put the camera on the hunter you just picked, hard enough to notice.
@@ -12685,6 +12690,26 @@ func _on_card_tapped(card: Dictionary, cv: CardView) -> void:
 		return
 	Sfx.play("card")
 	_client.play_card(index, true, _cmd_slot())
+
+
+## A Scry card revealed the top of the draw pile (Nick, 2026-12-07: "the card
+## read the climb doesnt do anything"): show those cards and send which to bin.
+## Opens whenever the hunter on screen has cards waiting, closes when the host
+## says they are gone (answered, or end of turn kept them all).
+func _sync_scry() -> void:
+	var waiting: Array = _my_private().get("scry", []) if String(_client.shared.get("phase", "")) == "combat" else []
+	var slot := _cmd_slot()
+	if _scry_pick != null and is_instance_valid(_scry_pick) and not _scry_pick.is_queued_for_deletion():
+		if not waiting.is_empty() and slot == _scry_slot:
+			return
+		_scry_pick.queue_free()
+	_scry_pick = null
+	if waiting.is_empty():
+		return
+	_scry_slot = slot
+	_scry_pick = ScryPick.open(_overlay_root(), waiting)
+	_scry_pick.done.connect(func(bin: Array) -> void:
+		_client.resolve_scry(bin, _scry_slot))
 
 
 func _selection_prompt() -> String:

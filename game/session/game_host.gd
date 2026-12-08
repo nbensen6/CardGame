@@ -838,6 +838,11 @@ func _slot_private(pi: int) -> Dictionary:
 			# order: looking at it shows what is left, not what comes next.
 			"draw_cards": _pile_faces(pi, ps.draw_pile, true),
 			"discard_cards": _pile_faces(pi, ps.discard_pile, false),
+			# A Scry's revealed cards, in the order revealed (Nick, 2026-12-07:
+			# "the card read the climb doesnt do anything"): the view shows
+			# them and answers with resolve_scry, whose bin indices are
+			# positions in this list.
+			"scry": _pile_faces(pi, ps.scry_pending, false),
 		}
 	if _run.phase == Run.Phase.CAMPFIRE:
 		return {"deck": _deck_cards(pi), "done": bool(_run.campfire_done[pi])}

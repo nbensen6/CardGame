@@ -2433,6 +2433,7 @@ func _init() -> void:
 	_test_live_window_keeps_turning_past_the_sheet()
 	_test_pile_pills_carry_their_own_cards()
 	_test_workshop_builds_the_tool_you_pick()
+	_test_read_the_climb_asks_which_cards_to_bin()
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
 	_test_lava_drips_and_motes_glow()
@@ -32545,6 +32546,58 @@ func _test_cut_box_drops_only_inside() -> void:
 ## Nick, 2026-12-06: "Workshop choice". A build card offering several tools
 ## builds the one picked; a pick it doesn't offer (or none) builds the first;
 ## the face names what it can build; the Workshop shows one card per tool.
+## Nick, 2026-12-07: "the card read the climb doesnt do anything". The rules
+## revealed the cards, but the snapshot never carried them and no screen asked,
+## so end of turn quietly put them all back. Now the client sees them in draw
+## order, the picker reports which to bin, and the host bins exactly those.
+func _test_read_the_climb_asks_which_cards_to_bin() -> void:
+	var s := _make_session()
+	var host: GameHost = s["host"]
+	var c0: GameClient = s["c0"]
+	var ps: PlayerState = host._run.combat.players[0]
+	var ids := ["a", "b", "c", "d", "e"]
+	ps.draw_pile.clear()
+	for id in ids:
+		ps.draw_pile.append(Card.from_dict({"id": id, "name": id.to_upper(), "type": "skill", "cost": 0}))
+	ps.hand.clear()
+	ps.hand.append(Content.make_card("read_the_climb"))
+	ps.energy = 3
+	host._broadcast_state()
+	_expect((c0.private.get("scry", []) as Array).is_empty(), "no scry waiting before the card is played")
+	c0.play_card(0)
+	var shown: Array = c0.private.get("scry", [])
+	var names: Array = []
+	for d in shown:
+		names.append(String((d as Dictionary).get("name", "")))
+	_expect(names == ["E", "D", "C", "B"],
+		"Read The Climb shows the top 4 in the order you would draw them: %s" % [names])
+	var root := Control.new()
+	get_root().add_child(root)
+	var pick := ScryPick.open(root, shown)
+	_expect(pick.find_children("Scry_*", "", true, false).size() == 4, "the picker shows one card per revealed card")
+	var sent := [null]
+	pick.done.connect(func(bin: Array) -> void:
+		sent[0] = bin
+		c0.resolve_scry(bin))
+	pick.toggle(3)
+	pick.toggle(1)
+	pick.toggle(3)
+	pick.toggle(0)
+	_expect(pick.binned() == [0, 1], "tapping twice keeps a card: %s" % [pick.binned()])
+	pick.finish()
+	_expect(sent[0] == [0, 1] and pick.is_queued_for_deletion(), "Done reports the binned cards and closes")
+	root.free()
+	_expect((c0.private.get("scry", []) as Array).is_empty(), "answering clears the reveal")
+	var disc: Array = []
+	for c in ps.discard_pile:
+		disc.append((c as Card).id)
+	_expect(disc.has("e") and disc.has("d"), "the binned cards went to the discard pile: %s" % [disc])
+	var top: Array = []
+	for c in ps.draw_pile:
+		top.append((c as Card).id)
+	_expect(top == ["a", "b", "c"], "the kept ones are back on top in the order shown (the last entry is drawn next): %s" % [top])
+
+
 func _test_workshop_builds_the_tool_you_pick() -> void:
 	var card := Content.make_card("build_grapple")
 	_expect(card.build_options().size() == 3 and card.build_options()[0] == "grapple",
