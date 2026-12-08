@@ -158,3 +158,13 @@ came with them; in front of the crisp golem they read as background. Now:
   the bank's top (fully at row 480, none by 575; `b6d8d9` is the forest mist
   sampled from `crescendo_full_1`), so the bushes are as crisp as the rocks.
 `w3` is the same layer up 25 px for the framed card.
+
+## The bank cut at Nick's line (2026-12-07)
+
+Nick: "delete anything above the stone line. i outlined the top in black. then
+repair the spot i outlined in blue" (`bank-line-mark.png`). `line_from_mark.gd
+bank-line-mark.png bank_line.txt 1 6 2.176 440` reads the black line into one
+row per layer column; `pond.gd ... line=bank_line.txt` keeps everything below
+it solid and nothing above, so the blue spot (a hole the mist flood had left
+in the left rock's moss) is filled from the painting too. Then
+`dehaze.gd ... b6d8d9 480 575 0.35` as before, and `w3` for the framed card.

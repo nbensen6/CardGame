@@ -66,6 +66,16 @@ func _init():
 		for x in 620:
 			if keep[y * 620 + x] == 0:
 				mist[y * 620 + x] = 1
+	# A drawn line wins over all of that (Nick, 2026-12-07: "delete anything
+	# above the stone line", traced in bank-line-mark.png -> bank_line.txt):
+	# above it nothing, below it everything, solid.
+	for arg in a:
+		if String(arg).begins_with("line="):
+			var rows := FileAccess.get_file_as_string(String(arg).substr(5)).split(" ", false)
+			for x in 620:
+				var top := float(rows[x])
+				for y in 870:
+					mist[y * 620 + x] = 1 if y < top else 0
 	# soften the cut by a pixel: average the solid mask over 3x3
 	for y in 870:
 		for x in 620:
