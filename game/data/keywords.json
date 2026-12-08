@@ -119,7 +119,7 @@
     },
     "buffer": {
       "name": "Buffer",
-      "text": "The next hit that gets past your Block is cancelled outright, then one stack is spent. Stronger than Intangible, so it's used up first if you have both."
+      "text": "The next unblocked damage is prevented."
     },
     "plated_armour": {
       "name": "Plated Armour",
