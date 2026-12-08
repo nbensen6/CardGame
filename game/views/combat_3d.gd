@@ -217,7 +217,12 @@ const SURFACE_FINISH := {
 		"glow_color": Color(1.0, 0.58, 0.16, 0.85)},
 	# A thin dark line, not the beast's warm halo (Nick, 2026-10-04: "the
 	# outlines are really buggy"); picture A inks the Frog in near-black.
-	"frog": {"outline_color": Color(0.06, 0.05, 0.04), "outline_width": 0.005},
+	"frog": {"outline_color": Color(0.06, 0.05, 0.04), "outline_width": 0.005,
+		# Matte and painted like the jackal (style sheet rule 7), not toon
+		# bands. No seams: its yellow belly would read as lava, so lava_gain 0.
+		"painted": true, "paint": {"lift": 0.0, "brightness": 1.0, "roughness": 0.9,
+			"specular_amount": 0.1, "lava_gain": 0.0,
+			"rim_color": Color(1.0, 0.75, 0.55), "rim_gain": 0.25}},
 	# Design C, the crowned titan (2026-12-04): Meshy paints it near-black basalt
 	# with orange seams, so it keeps its painted detail (low tex_soften), and a
 	# warmer, higher floor stops the volumetric fog turning it to a flat shadow.
@@ -7859,6 +7864,8 @@ static func toon_material(mi: MeshInstance3D, tex: Texture2D,
 			if not k.begins_with("glow_"):
 				line.set_shader_parameter(k, motion[k])
 		for k in finish:
+			if k == "painted" or k == "paint":
+				continue
 			if k == "outline_color":
 				line.set_shader_parameter("line_color", finish[k])
 			elif k == "outline_energy":
@@ -7873,6 +7880,19 @@ static func toon_material(mi: MeshInstance3D, tex: Texture2D,
 		if had0 is StandardMaterial3D:
 			mat.set_shader_parameter("tint", (had0 as StandardMaterial3D).albedo_color)
 	mat.next_pass = line
+	if bool(finish.get("painted", false)) and tex != null:
+		# The style sheet's painted finish on a rigged model (the Frog,
+		# 2026-12-08: the toon bands read as smooth plastic beside the
+		# jackal): the texture as painted, matte, lit for real, keeping the
+		# toon outline. "paint" holds beast_painted.gdshader's uniforms.
+		var pm := ShaderMaterial.new()
+		pm.shader = BEAST_PAINTED
+		pm.set_shader_parameter("albedo_tex", tex)
+		var paint: Dictionary = finish.get("paint", {})
+		for k in paint:
+			pm.set_shader_parameter(k, paint[k])
+		pm.next_pass = line
+		return pm
 	return mat
 
 
