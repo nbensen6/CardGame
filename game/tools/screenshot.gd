@@ -1257,6 +1257,8 @@ func _capture() -> void:
 			current_scene.call("_layout_hand")
 			for _i in 3:
 				await process_frame
+			# the lift glides (combat_3d.FAN_GLIDE_SECS): shoot it risen, not halfway
+			await create_timer(float(current_scene.get_script().get_script_constant_map().get("FAN_GLIDE_SECS", 0.2)) + 0.05).timeout
 			print("HOVER card %d lifted" % _hover)
 	# press=F8,F8 presses in turn, so a toggle can be shown going AND coming back.
 	for pk in (_press_key.split(",", false) if _press_key != "" else PackedStringArray()):

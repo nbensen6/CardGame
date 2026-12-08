@@ -12497,7 +12497,7 @@ func _layout_hand() -> void:
 					float(HAND_COIN_NUDGE_Y[i]) if five else 0.0)
 		var rest := Vector2(hand_card_x(i, n, w, step, room) + square_dx + pull + nudge,
 				tuck - HAND_REST_LIFT + absf(off) * FAN_DROP * HAND_REST_SCALE + nudge_y)
-		c.position = rest - Vector2(0.0, lift)
+		var to_pos := rest - Vector2(0.0, lift)
 		# A raised card keeps its resting spot as hover area (CardView.hover_hold):
 		# the resting pose's global transform, tilt, scale and all.
 		if c is CardView:
@@ -12510,18 +12510,53 @@ func _layout_hand() -> void:
 		# snapped to the pixel grid, and at the fan's 0.65 scale that snap
 		# dropped its keyword underline ("Climb" plain on the middle card,
 		# TARGET underlines it; run 16).
-		c.rotation = 0.0 if raised else (off * FAN_TILT if off != 0.0 else FAN_MID_TILT)
+		var to_rot := 0.0 if raised else (off * FAN_TILT if off != 0.0 else FAN_MID_TILT)
 		if c is CardView:
 			(c as CardView).set_frame_flat(off == 0.0 and not raised)
 		# Grow from the BOTTOM CENTRE, so a lifted card rises out of the fan
 		# instead of swelling in all directions and shoving its neighbours.
-		c.scale = Vector2.ONE * (FAN_HOVER_SCALE if raised else HAND_REST_SCALE)
+		var to_scale := Vector2.ONE * (FAN_HOVER_SCALE if raised else HAND_REST_SCALE)
+		_fan_pose(c, to_pos, to_rot, to_scale, raised)
 		# The panel stays on the card always; the TUCK is what hides it at
 		# rest, exactly as in the reference. Toggling visibility instead made a
 		# resting card read as borderless full art (Nick's screenshots).
 		# and comes to the front, or its neighbours overlap the thing you lifted.
 		c.z_index = 10 if raised else i
 
+
+
+## Puts a hand card on its fan pose. A card going up or down glides there over
+## FAN_GLIDE_SECS instead of jumping (Nick, 2026-12-08: "instead of the cards
+## immediately popping up when you hover make them smoothly pop up"); any other
+## re-layout (a card drawn, played, the window resized) still lands at once,
+## unless a glide is under way, which is retargeted. The glide starts from the
+## last pose this set, not the card's current values: CardView's own hover
+## handler has already rescaled it by then.
+const FAN_GLIDE_SECS := 0.14
+func _fan_pose(c: Control, pos: Vector2, rot: float, scl: Vector2, raised: bool) -> void:
+	var was: Variant = c.get_meta("fan_raised", null)
+	var tw: Tween = c.get_meta("fan_tween", null)
+	var gliding := tw != null and tw.is_valid() and tw.is_running()
+	c.set_meta("fan_raised", raised)
+	if gliding:
+		tw.kill()
+	if was == null or (was == raised and not gliding) or not c.is_inside_tree():
+		c.position = pos
+		c.rotation = rot
+		c.scale = scl
+		c.set_meta("fan_pose", [pos, rot, scl])
+		return
+	if not gliding and c.has_meta("fan_pose"):
+		var last: Array = c.get_meta("fan_pose")
+		c.position = last[0]
+		c.rotation = last[1]
+		c.scale = last[2]
+	c.set_meta("fan_pose", [pos, rot, scl])
+	tw = c.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(c, "position", pos, FAN_GLIDE_SECS)
+	tw.tween_property(c, "rotation", rot, FAN_GLIDE_SECS)
+	tw.tween_property(c, "scale", scl, FAN_GLIDE_SECS)
+	c.set_meta("fan_tween", tw)
 
 ## Whether a hand rebuild should run at all this refresh. A `state_updated`
 ## snapshot reaches every peer on EVERY player's action (GameHost._broadcast_state
@@ -13482,6 +13517,10 @@ func _lift() -> void:
 	# a viewport-space event lands somewhere else entirely - the card was going
 	# to the right place on the wrong canvas. Staying in the HUD keeps one
 	# coordinate space, and z_index alone is enough to lift it above the fan.
+	var glide: Tween = _drag.get_meta("fan_tween", null)   # a hover glide would fight the drag
+	if glide != null and glide.is_valid():
+		glide.kill()
+	_drag.remove_meta("fan_raised")
 	_drag.reparent(_drag_layer())
 	_drag.z_index = 200
 	_drag.scale = Vector2.ONE       # cancel the hover lift; the drag is the lift now
