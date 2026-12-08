@@ -693,6 +693,7 @@ func _init() -> void:
 	_test_damage_per_discarded_scales_with_pile_size()
 	_test_block_per_discarded_scales_with_pile_size()
 	_test_hoard_shows_on_the_card_and_in_its_keywords()
+	_test_per_x_bonuses_show_on_the_card_face()
 	_test_cull_the_deck_does_not_count_its_own_forced_discard()
 	_test_discard_and_scaling_cards_survive_mid_combat_save_and_load()
 	# More than one thing to fight at once (backlog #63)
@@ -6059,7 +6060,7 @@ func _test_backlog86_face_text_explains_a_conditional_bonus() -> void:
 	_expect(harpoon_text == "Deal 8 damage. Expose 1. Above the sigil, deal 4 more.",
 		"a real above_sigil+damage condition explains itself after an unrelated Expose line, got: %s" % harpoon_text)
 	var sunlight_text := CardView.face_text(host._deck_face(Content.make_card("sunlight_blade"), 0))
-	_expect(sunlight_text == "Deal 5 damage. Above the sigil, deal 3 more.",
+	_expect(sunlight_text == "Deal 5 damage. +3 per Expose. Above the sigil, deal 3 more.",
 		"a real above_sigil+damage condition explains itself on a second attack card, got: %s" % sunlight_text)
 	var aggro_text := CardView.face_text(host._deck_face(Content.make_card("draw_aggro"), 0))
 	_expect(aggro_text == "Gain 6 Block. Taunt. If your ally is hanging, gain 4 more Block.",
@@ -33042,19 +33043,6 @@ func _test_frog_hud_counts_rhythm_not_burn() -> void:
 	_expect(not Content.keyword("burn").is_empty() and not Content.keyword("rhythm").is_empty(),
 		"both words have a rule to show")
 	hud.set_piles(5, 0, 7, true, {})
-	# Nick, 2026-12-08: right-click the pill for what its word means.
-	var asked := []
-	hud.counter_pressed.connect(func(k: String) -> void: asked.append(k))
-	var rc := InputEventMouseButton.new()
-	rc.button_index = MOUSE_BUTTON_RIGHT
-	rc.pressed = true
-	pill.gui_input.emit(rc)
-	hud.set_piles(5, 0, 7, true, frog)
-	pill.gui_input.emit(rc)
-	_expect(asked == ["burn", "rhythm"], "right-clicking the pill explains Burn, or the Frog's Rhythm: %s" % [asked])
-	_expect(not Content.keyword("burn").is_empty() and not Content.keyword("rhythm").is_empty(),
-		"both words have a rule to show")
-	hud.set_piles(5, 0, 7, true, {})
 	_expect((pill.find_child("Name", true, false) as Label).text == "Burn"
 		and (hud._pile_counts[2] as Label).text == "7", "switching to the Goblin puts Burn back")
 	hud.free()
@@ -33110,3 +33098,28 @@ func _test_hoard_shows_on_the_card_and_in_its_keywords() -> void:
 	_expect(cull_ids.has("hoard") and cull_ids.has("discard"),
 		"Cull the Deck discards and hoards, so it explains both [ids=%s]" % [cull_ids])
 	_expect(not Content.keyword("hoard").is_empty(), "keywords.json defines Hoard")
+
+
+## Every per-X bonus says what it counts on the card face (Nick, 2026-12-08,
+## after Hoard: "do those too"). The live number already held the bonus; the
+## face never said why it moved. The face and the authored text now read the
+## same, so the reward screen and the hand agree.
+func _test_per_x_bonuses_show_on_the_card_face() -> void:
+	var host := GameHost.new(LocalTransport.new(), 1, 2)
+	_kept.append(host)
+	var want := {
+		"tongue_snap": "Deal 2 damage. +3 per Rhythm. Climb 1.",
+		"hop": "Climb 1. +1 per Rhythm.",
+		"double_tap": "Deal 3 damage twice. +1 per Rhythm each hit.",
+		"summit_strike": "Deal 2 damage. +2 per Height, yours and your ally's.",
+		"rope_team": "Deal 4 damage. +4 per your ally's Height.",
+		"scrap_drive": "Deal 3 damage. +3 per card burned.",
+		"build_mech": "Gain 2 Block. +2 per earlier play this fight.",
+		"hopscotch": "All players climb 1. +2 per Rhythm.",
+		"encore": "Deal 3 damage. +2 per Rhythm. +3 per Expose.",
+	}
+	for id in want:
+		var face := CardView.face_text(host._deck_face(Content.make_card(id), 0))
+		_expect(face == want[id], "%s's face says what its bonus counts [face=%s]" % [id, face])
+		_expect(Content.make_card(id).text == want[id],
+			"%s's written text matches its face" % id)

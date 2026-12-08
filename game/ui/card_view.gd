@@ -2795,6 +2795,39 @@ static func build_line(create: String) -> String:
 	return "Build one: %s or %s." % [", ".join(names.slice(0, names.size() - 1)), names[-1]]
 
 
+## The per-X clauses for one stat, in the card's own keywords: "+3 per
+## Rhythm", "+2 per Height, yours and your ally's", "+3 per card burned". Hoard
+## (per discarded) has its own keyword and line, so it is not here.
+static func _per_bits(fx: Dictionary, what: String, kw: Array, rich: bool) -> PackedStringArray:
+	var bits: Array = []   # an Array: the lambda below shares it (a Packed one is copied)
+	var add := func(n: int, tail: String) -> void:
+		if n > 0:
+			bits.append("+%d per %s" % [n, tail])
+	match what:
+		"damage":
+			add.call(int(fx.get("damage_per_rhythm", 0)), _kw("Rhythm", "rhythm", kw, rich))
+			add.call(int(fx.get("damage_per_wound", 0)), _kw("Poison", "poison", kw, rich))
+			add.call(int(fx.get("damage_per_vulnerable", 0)), _kw("Expose", "expose", kw, rich))
+			var own := int(fx.get("damage_per_foothold", 0))
+			var mate := int(fx.get("damage_per_ally_foothold", 0))
+			var height := _kw("Height", "height", kw, rich)
+			if own > 0 and own == mate:
+				add.call(own, "%s, yours and your ally's" % height)
+			else:
+				add.call(own, height)
+				add.call(mate, "your ally's %s" % height)
+			add.call(int(fx.get("damage_per_exhausted", 0)), "card burned")
+			add.call(int(fx.get("damage_per_light", 0)), _kw("Light", "light", kw, rich))
+		"block":
+			add.call(int(fx.get("block_per_play", 0)), "earlier play this fight")
+			add.call(int(fx.get("block_per_exhausted", 0)), "card burned")
+		"climb":
+			add.call(int(fx.get("grip_per_rhythm", 0)), _kw("Rhythm", "rhythm", kw, rich))
+		"ally_climb":
+			add.call(int(fx.get("ally_grip_per_rhythm", 0)), _kw("Rhythm", "rhythm", kw, rich))
+	return PackedStringArray(bits)
+
+
 static func face_text(data: Dictionary, rich: bool = false) -> String:
 	var pv: Dictionary = data.get("preview", {})
 	if pv.is_empty():
@@ -2842,6 +2875,12 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 		out.append("Deal %s damage%s%s." % [_num(int(miss.get("damage_after_mods", miss.get("damage", 0))), dmg,
 			int(base.get("damage", dmg)), rich), times, cleave])
 
+	# What the damage counts (Nick, 2026-12-08, after Hoard: "do those too"):
+	# the live number already holds it, the clause says why it moves.
+	var each := " each hit" if int(fx.get("hits", 1)) > 1 else ""
+	for b in _per_bits(fx, "damage", kw, rich):
+		out.append(b + each + ".")
+
 	# Hoard (Nick, 2026-12-08: "why don't i see this bonus on the card"): the
 	# per-discard bonus is in the live number already, but nothing said why.
 	var both_hoard := int(fx.get("damage_per_discarded", 0)) > 0 and int(fx.get("block_per_discarded", 0)) > 0
@@ -2869,6 +2908,8 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 			out.append("Ally gains %s %s." % [_num(int(miss.get("ally_block_after_mods", miss.get("ally_block", 0))), ally_blk,
 				int(base.get("ally_block", ally_blk)), rich), _kw("Block", "player_block", kw, rich)])
 
+	for b in _per_bits(fx, "block", kw, rich):
+		out.append(b + ".")
 	if int(fx.get("block_per_discarded", 0)) > 0:
 		out.append("%s %d%s." % [_kw("Hoard", "hoard", kw, rich), int(fx["block_per_discarded"]), " Block" if both_hoard else ""])
 
@@ -2884,11 +2925,17 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 	var ally_climb_n := _num(int(miss.get("ally_grip", 0)), ally_climb, int(base.get("ally_grip", ally_climb)), rich)
 	if climb > 0 and climb == ally_climb:
 		out.append("All players %s %s." % [_kw("climb", "climb", kw, rich), climb_n])
+		for b in _per_bits(fx, "climb", kw, rich):
+			out.append(b + ".")
 	else:
 		if climb > 0:
 			out.append("%s %s." % [_kw("Climb", "climb", kw, rich), climb_n])
+			for b in _per_bits(fx, "climb", kw, rich):
+				out.append(b + ".")
 		if ally_climb > 0:
 			out.append("Ally %ss %s." % [_kw("climb", "climb", kw, rich), ally_climb_n])
+			for b in _per_bits(fx, "ally_climb", kw, rich):
+				out.append("Ally: " + b + ".")
 	# backlog #86 duty 2 — targets_hold (#24, Route Finder) never grew a branch
 	# here: Combat.preview() never folds a hold-climb into `grip` (that's
 	# resolved separately in play_card()), so face_text() had no live number to

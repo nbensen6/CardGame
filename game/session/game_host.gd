@@ -1173,6 +1173,13 @@ static func _card_fx(c: Card) -> Dictionary:
 		"hits": c.hits, "light_gain": c.light_gain, "ally_energy": c.ally_energy,
 		"discard": c.discard, "light_cost": c.light_cost,
 		"damage_per_discarded": c.damage_per_discarded, "block_per_discarded": c.block_per_discarded,
+		# every per-X bonus, so the face can say what the live number counts
+		"damage_per_rhythm": c.damage_per_rhythm, "damage_per_wound": c.damage_per_wound,
+		"damage_per_vulnerable": c.damage_per_vulnerable, "damage_per_foothold": c.damage_per_foothold,
+		"damage_per_ally_foothold": c.damage_per_ally_foothold, "damage_per_exhausted": c.damage_per_exhausted,
+		"damage_per_light": c.damage_per_light, "block_per_play": c.block_per_play,
+		"block_per_exhausted": c.block_per_exhausted, "grip_per_rhythm": c.grip_per_rhythm,
+		"ally_grip_per_rhythm": c.ally_grip_per_rhythm,
 		"power_effect": c.power_effect, "power_value": c.power_value,
 		"ally_heal": c.ally_heal, "scry": c.scry,
 		"intangible": c.intangible, "buffer": c.buffer, "plated_armour": c.plated_armour,
