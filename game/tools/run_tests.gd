@@ -695,6 +695,7 @@ func _init() -> void:
 	_test_hoard_shows_on_the_card_and_in_its_keywords()
 	_test_per_x_bonuses_show_on_the_card_face()
 	_test_rhythm_is_the_frogs_bonus_to_every_card()
+	_test_beast_banner_shows_exposed()
 	_test_cull_the_deck_does_not_count_its_own_forced_discard()
 	_test_discard_and_scaling_cards_survive_mid_combat_save_and_load()
 	# More than one thing to fight at once (backlog #63)
@@ -33159,3 +33160,18 @@ func _test_rhythm_is_the_frogs_bonus_to_every_card() -> void:
 		if c.damage_per_rhythm > 0 or c.grip_per_rhythm > 0 or c.ally_grip_per_rhythm > 0:
 			cards_named_rhythm.append(id)
 	_expect(cards_named_rhythm.is_empty(), "no card scales by Rhythm itself any more %s" % [cards_named_rhythm])
+
+
+## The beast banner says when it is Exposed (Nick, 2026-12-08: "can we add an
+## indicator somewhere if the enemy is exposed"), and says nothing when not.
+func _test_beast_banner_shows_exposed() -> void:
+	var chips: Array = Combat3D.glass_boss_chips({"vulnerable": 2, "max_hp": 50, "hp": 50})
+	_expect(not chips.is_empty() and String((chips[0] as Dictionary).get("text", "")) == "Exposed 2"
+			and String((chips[0] as Dictionary).get("icon", "")) == "expose",
+		"an Exposed beast's banner leads with an Exposed 2 chip [chips=%s]" % [chips])
+	var none: Array = Combat3D.glass_boss_chips({"vulnerable": 0, "max_hp": 50, "hp": 50})
+	var has := false
+	for c in none:
+		has = has or String((c as Dictionary).get("icon", "")) == "expose"
+	_expect(not has, "a beast with no Expose shows no Exposed chip")
+	_expect(ResourceLoader.exists("res://assets/ui/hud/expose.svg"), "the Exposed chip's icon exists")

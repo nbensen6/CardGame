@@ -1970,6 +1970,10 @@ static func glass_short_name(full: String) -> String:
 ## climb when it has a sigil.
 static func glass_boss_chips(boss: Dictionary) -> Array:
 	var chips: Array = []
+	# Exposed first: it is the one that changes what your next hit does (Nick,
+	# 2026-12-08: "can we add an indicator somewhere if the enemy is exposed").
+	if int(boss.get("vulnerable", 0)) > 0:
+		chips.append({"icon": "expose", "text": "Exposed %d" % int(boss["vulnerable"])})
 	var pct := float(boss.get("hurt_pct", 0.0))
 	if pct > 0.0:
 		# Boss.gd: hurt once hp <= max_hp * hurt_pct.
