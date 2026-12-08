@@ -13,7 +13,8 @@
       "desc": "Nimble — climbs fast and tags the weak point, but hits soft.",
       "passive": {
         "type": "climb_bonus",
-        "value": 1
+        "value": 1,
+        "rhythm": true
       },
       "starter_deck": [
         "leap",

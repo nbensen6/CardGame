@@ -694,6 +694,7 @@ func _init() -> void:
 	_test_block_per_discarded_scales_with_pile_size()
 	_test_hoard_shows_on_the_card_and_in_its_keywords()
 	_test_per_x_bonuses_show_on_the_card_face()
+	_test_rhythm_is_the_frogs_bonus_to_every_card()
 	_test_cull_the_deck_does_not_count_its_own_forced_discard()
 	_test_discard_and_scaling_cards_survive_mid_combat_save_and_load()
 	# More than one thing to fight at once (backlog #63)
@@ -5553,7 +5554,7 @@ func _test_card_rule_upgrade_changes_what_it_does_not_just_a_number() -> void:
 ## payoff (grip_per_rhythm) or did nothing but cheapen a card whose real
 ## effect (pull_ally, sac_ally_grip) never scaled.
 func _test_card_upgrade_bumps_grip_per_rhythm_pull_and_sac_ally_grip() -> void:
-	var leap := Content.make_card("grand_leap")            # grip_per_rhythm 2
+	var leap := Card.from_dict({"id": "leap_test", "cost": 1, "grip": 3, "grip_per_rhythm": 2})   # no shipped card scales by Rhythm any more
 	var up_leap := leap.upgraded_copy()
 	var arm := Content.make_card("grappling_arm")          # pull_ally 3, cost 1, nothing else
 	var up_arm := arm.upgraded_copy()
@@ -6708,14 +6709,15 @@ func _test_per_class_reward_pools() -> void:
 func _test_rhythm_card_grants_combo() -> void:
 	var combat := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
 	var ps: PlayerState = combat.players[0]
+	ps.rhythm_bonus = true                      # the Frog's passive (Nick, 2026-12-08)
 	ps.hand = [Content.make_card("cadence"), Content.make_card("flurry_hop")]
 	ps.energy = 3
 	combat.play_card(0, 0)                      # +2 Rhythm outright
 	var built: bool = ps.rhythm == 2
 	var before: int = combat.boss.hp
-	combat.play_card(0, 0)                      # 2 + 2*2 Rhythm = 6 damage, climbs 1 + 2
-	_expect(built and before - combat.boss.hp == 6 and ps.foothold == 3,
-		"Cadence grants Rhythm outright, and Rhythm cards scale off it")
+	combat.play_card(0, 0)                      # Rhythm 2 adds 2 to each number: 2+2 damage, climbs 1+2
+	_expect(built and before - combat.boss.hp == 4 and ps.foothold == 3,
+		"Cadence grants Rhythm outright, and Rhythm adds 1 per stack to the next card's damage and climb [dealt=%d foothold=%d]" % [before - combat.boss.hp, ps.foothold])
 
 
 func _test_ascension_makes_the_run_harder() -> void:
@@ -7843,8 +7845,8 @@ func _test_backlog86_archetype_tags_recognise_grip_per_rhythm_only_cards() -> vo
 	# kept passing even with grip_per_rhythm missing from the OR-list -- kept
 	# here to prove the fix doesn't regress the already-masked card.
 	var hop_tags: Array = Content.card_tags("hop")
-	_expect(hop_tags.has("climb") and hop_tags.has("rhythm"),
-		"Hop (flat grip AND grip_per_rhythm) is still tagged climb and rhythm [tags=%s]" % [hop_tags])
+	_expect(hop_tags.has("climb") and not hop_tags.has("rhythm"),
+		"Hop (flat grip, no Rhythm on the card since 2026-12-08) is tagged climb, not rhythm [tags=%s]" % [hop_tags])
 
 
 ## backlog #86 duty 2: the same "missing from its own OR-list" shape as the
@@ -8715,19 +8717,19 @@ func _test_backlog86_reward_weight_caps_stacked_tag_lean_at_the_rarity_gap() -> 
 ## ally card already in the deck would, pre-fix, see Hopscotch weighted past
 ## the rarity gap the game's own comment says can never happen.
 func _test_backlog86_hopscotchs_three_shared_tags_stay_within_the_rarity_gap() -> void:
-	var tags := Content.card_tags("hopscotch")
+	var tags := Content.card_tags("bounce")   # Hopscotch lost its Rhythm scaling (2026-12-08); Bounce has all three
 	_expect(tags.has("climb") and tags.has("rhythm") and tags.has("ally") and tags.size() == 3,
-		"hopscotch derives climb, rhythm and ally, and nothing else, from its fields (got %s)" % [tags])
+		"bounce derives climb, rhythm and ally, and nothing else, from its fields (got %s)" % [tags])
 
 	var deck_tag_counts: Dictionary = {"climb": 1, "rhythm": 1, "ally": 1}
-	var rarity := Content.card_rarity("hopscotch")
-	var capped := Run.RARITY_WEIGHT["uncommon"] + (Run.RARITY_WEIGHT["common"] - Run.RARITY_WEIGHT["rare"])
-	var naive := Run.RARITY_WEIGHT["uncommon"] + Run.TAG_LEAN_BONUS * 3
-	_expect(rarity == "uncommon" and naive > capped,
-		"sanity check: hopscotch is uncommon and its naive triple-tag weight (%d) must exceed the capped one (%d)"
+	var rarity := Content.card_rarity("bounce")
+	var capped := int(Run.RARITY_WEIGHT[rarity]) + (Run.RARITY_WEIGHT["common"] - Run.RARITY_WEIGHT["rare"])
+	var naive := int(Run.RARITY_WEIGHT[rarity]) + Run.TAG_LEAN_BONUS * 3
+	_expect(naive > capped,
+		"sanity check: bounce's naive triple-tag weight (%d) must exceed the capped one (%d)"
 			% [naive, capped])
 	_expect(Run.reward_weight(rarity, tags, deck_tag_counts) == capped,
-		"a deck already building climb, rhythm and ally leans on hopscotch by the rarity gap (%d), not the uncapped sum (%d)"
+		"a deck already building climb, rhythm and ally leans on bounce by the rarity gap (%d), not the uncapped sum (%d)"
 			% [capped, naive])
 
 
@@ -9992,15 +9994,26 @@ func _test_summit_strike_scales_with_both() -> void:
 func _test_rhythm_builds_and_scales() -> void:
 	var combat := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
 	var ps: PlayerState = combat.players[0]
+	ps.rhythm_bonus = true   # the Frog's passive: only a Rhythm hunter builds it
 	ps.hand = [_flick(), _tongue_snap()]
 	ps.energy = 3
 	var r0: int = ps.rhythm
 	combat.play_card(0, 0, true)  # flick lands (timed) -> Rhythm +1
 	var r1: int = ps.rhythm
 	var before: int = combat.boss.hp
-	combat.play_card(0, 0, true)  # Tongue Snap: 2 + 3*Rhythm(1) + 3 timed = 8
-	_expect(r0 == 0 and r1 == 1 and before - combat.boss.hp == 8,
-		"a timed card builds Rhythm; a Rhythm card scales with it (2 +3/Rhythm +3 nailed)")
+	combat.play_card(0, 0, true)  # Tongue Snap: 2 + Rhythm(1) + 3 timed = 6
+	_expect(r0 == 0 and r1 == 1 and before - combat.boss.hp == 6,
+		"a timed card builds Rhythm, and Rhythm adds 1 to the next card's damage (2 +1 Rhythm +3 nailed) [dealt=%d]" % (before - combat.boss.hp))
+	# Rhythm is the Frog's: a hunter without the passive lands timed cards and builds none.
+	var c2 := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	var p2: PlayerState = c2.players[0]
+	p2.hand = [_flick(), _tongue_snap()]
+	p2.energy = 3
+	c2.play_card(0, 0, true)
+	var hp2: int = c2.boss.hp
+	c2.play_card(0, 0, true)
+	_expect(p2.rhythm == 0 and hp2 - c2.boss.hp == 5,
+		"a hunter without the Frog's passive builds no Rhythm and gets no bonus (2 + 3 nailed) [rhythm=%d dealt=%d]" % [p2.rhythm, hp2 - c2.boss.hp])
 
 
 ## backlog #86 duty 3 — _test_rhythm_builds_and_scales above only proves the
@@ -19262,7 +19275,7 @@ func _satchel() -> Card:
 func _flick() -> Card:
 	return Card.from_dict({"id": "flick", "name": "Tongue Flick", "type": "attack", "cost": 0, "damage": 2, "timed": true, "timed_damage": 3, "target": "enemy"})
 func _tongue_snap() -> Card:
-	return Card.from_dict({"id": "tongue_snap", "name": "Tongue Snap", "type": "attack", "cost": 1, "damage": 2, "damage_per_rhythm": 3, "grip": 1, "timed": true, "timed_damage": 3, "target": "enemy"})
+	return Card.from_dict({"id": "tongue_snap", "name": "Tongue Snap", "type": "attack", "cost": 1, "damage": 2, "grip": 1, "timed": true, "timed_damage": 3, "target": "enemy"})
 func _toxic_lash() -> Card:
 	return Card.from_dict({"id": "toxic_lash", "name": "Toxic Lash", "type": "attack", "cost": 1, "damage": 2, "damage_per_wound": 2, "wound": 1, "timed": true, "timed_damage": 3, "target": "enemy"})
 func _summit_strike() -> Card:
@@ -33108,18 +33121,41 @@ func _test_per_x_bonuses_show_on_the_card_face() -> void:
 	var host := GameHost.new(LocalTransport.new(), 1, 2)
 	_kept.append(host)
 	var want := {
-		"tongue_snap": "Deal 2 damage. +3 per Rhythm. Climb 1.",
-		"hop": "Climb 1. +1 per Rhythm.",
-		"double_tap": "Deal 3 damage twice. +1 per Rhythm each hit.",
+		"sap": "Deal 2 damage twice. +1 per Poison each hit.",
 		"summit_strike": "Deal 2 damage. +2 per Height, yours and your ally's.",
 		"rope_team": "Deal 4 damage. +4 per your ally's Height.",
 		"scrap_drive": "Deal 3 damage. +3 per card burned.",
 		"build_mech": "Gain 2 Block. +2 per earlier play this fight.",
-		"hopscotch": "All players climb 1. +2 per Rhythm.",
-		"encore": "Deal 3 damage. +2 per Rhythm. +3 per Expose.",
+		"encore": "Deal 3 damage. +3 per Expose.",
 	}
 	for id in want:
 		var face := CardView.face_text(host._deck_face(Content.make_card(id), 0))
 		_expect(face == want[id], "%s's face says what its bonus counts [face=%s]" % [id, face])
 		_expect(Content.make_card(id).text == want[id],
 			"%s's written text matches its face" % id)
+
+
+## Rhythm is the Frog's, not a card's (Nick, 2026-12-08: "remove rhythm from
+## cards. it should be something specific to the frog that is an added bonus
+## to other cards"). Each Rhythm adds 1 to the Block, damage and climb a card
+## already gives, and nothing to a stat it lacks; only the Frog's passive
+## turns it on.
+func _test_rhythm_is_the_frogs_bonus_to_every_card() -> void:
+	_expect(bool(Content.character_passive("frog").get("rhythm", false))
+			and not bool(Content.character_passive("goblin_mech").get("rhythm", false)),
+		"the Frog's passive carries Rhythm and the Goblin's does not")
+	var combat := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	var ps: PlayerState = combat.players[0]
+	ps.rhythm_bonus = true
+	ps.rhythm = 2
+	ps.hand = [Card.from_dict({"id": "wall_test", "type": "skill", "cost": 0, "block": 3, "target": "self"})]
+	var hp: int = combat.boss.hp
+	combat.play_card(0, 0)
+	_expect(ps.combatant.block == 5 and combat.boss.hp == hp,
+		"Rhythm 2 adds 2 to a Block card's Block and no damage to it [block=%d]" % ps.combatant.block)
+	var cards_named_rhythm := []
+	for id in Content.all_card_ids():
+		var c := Content.make_card(String(id))
+		if c.damage_per_rhythm > 0 or c.grip_per_rhythm > 0 or c.ally_grip_per_rhythm > 0:
+			cards_named_rhythm.append(id)
+	_expect(cards_named_rhythm.is_empty(), "no card scales by Rhythm itself any more %s" % [cards_named_rhythm])

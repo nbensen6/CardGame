@@ -38,6 +38,7 @@ var climb_bonus: int = 0       # extra Height per climb card (Frog)
 var char_attack_bonus: int = 0 # extra attack damage (Goblin Mech)
 var ally_climb: int = 0        # when this hunter climbs, the ally also gains this Height (Mountain Climbers)
 var poison_lift: int = 0       # when this hunter applies Wound, the ally climbs this much (Vine-Weaver)
+var rhythm_bonus: bool = false # builds Rhythm from landed timed cards; each Rhythm adds 1 to its cards (Frog)
 
 ## Everything a mid-fight save needs to put this hunter back exactly where they
 ## were: the piles (as Card dicts, same trick decks use), and every scalar
@@ -56,7 +57,7 @@ func to_dict() -> Dictionary:
 		"play_counts": play_counts, "sigil_rounds": sigil_rounds, "light": light,
 		"cards_played_this_turn": cards_played_this_turn,
 		"powers": powers, "scry_pending": _cards_to_dicts(scry_pending), "scry_floor": scry_floor,
-		"character": character, "climb_bonus": climb_bonus,
+		"character": character, "climb_bonus": climb_bonus, "rhythm_bonus": rhythm_bonus,
 		"char_attack_bonus": char_attack_bonus, "ally_climb": ally_climb,
 		"poison_lift": poison_lift,
 		"frail": combatant.frail, "artifact": combatant.artifact, "thorns": combatant.thorns, "dexterity": combatant.dexterity,
@@ -88,6 +89,7 @@ static func from_dict(d: Dictionary) -> PlayerState:
 	ps.scry_pending = _cards_from_dicts(d.get("scry_pending", []))
 	ps.scry_floor = int(d.get("scry_floor", -1))
 	ps.character = String(d.get("character", ""))
+	ps.rhythm_bonus = bool(d.get("rhythm_bonus", false))
 	ps.climb_bonus = int(d.get("climb_bonus", 0))
 	ps.char_attack_bonus = int(d.get("char_attack_bonus", 0))
 	ps.ally_climb = int(d.get("ally_climb", 0))

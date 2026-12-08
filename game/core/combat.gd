@@ -162,6 +162,7 @@ func _init(decks: Array, combatants: Array, p_boss: Boss, seed_value: int = 0,
 ## Set a hunter's character signature passive (constant for the run).
 func _apply_passive(ps: PlayerState, passive: Dictionary) -> void:
 	ps.character = String(passive.get("character", ""))
+	ps.rhythm_bonus = bool(passive.get("rhythm", false))   # Nick, 2026-12-08: Rhythm is the Frog's own
 	var value := int(passive.get("value", 0))
 	match String(passive.get("type", "")):
 		"climb_bonus": ps.climb_bonus = value
@@ -684,6 +685,19 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 		blk += int(card.condition_bonus.get("block", 0))
 		ally_blk += int(card.condition_bonus.get("ally_block", 0))
 		climb += int(card.condition_bonus.get("grip", 0))
+
+	# Rhythm (Nick, 2026-12-08: "it should be something specific to the frog
+	# that is an added bonus to other cards"): each Rhythm a Rhythm hunter has
+	# built adds 1 to the damage (each hit), Block and climb this card already
+	# gives. It rides a number the card has; it never adds a stat the card lacks.
+	var rhythm_add := ps.rhythm if ps.rhythm_bonus else 0
+	if rhythm_add > 0:
+		if dmg > 0:
+			dmg += rhythm_add
+		if blk > 0:
+			blk += rhythm_add
+		if climb > 0:
+			climb += rhythm_add
 
 	# backlog #86 duty 2: play_card() gates every ally-only grant on has_ally(pi)
 	# (e.g. the ally_climbed/ally_blk branches below its own comments), because
@@ -2601,7 +2615,8 @@ func _handle_timed_rhythm(ctx: Dictionary) -> void:
 	if not card.timed or not bool(ctx.get("landed", true)):
 		return  # only a LANDED timed card builds Rhythm; a miss plays plain
 	var ps: PlayerState = ctx["player"]
-	ps.rhythm += 1
+	if ps.rhythm_bonus:
+		ps.rhythm += 1
 
 func _log(msg: String) -> void:
 	log.append(msg)
