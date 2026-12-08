@@ -692,6 +692,7 @@ func _init() -> void:
 	_test_discard_resolves_before_draw_so_quick_purge_cant_toss_its_own_refill()
 	_test_damage_per_discarded_scales_with_pile_size()
 	_test_block_per_discarded_scales_with_pile_size()
+	_test_hoard_shows_on_the_card_and_in_its_keywords()
 	_test_cull_the_deck_does_not_count_its_own_forced_discard()
 	_test_discard_and_scaling_cards_survive_mid_combat_save_and_load()
 	# More than one thing to fight at once (backlog #63)
@@ -33049,3 +33050,29 @@ func _test_jackal_forearm_has_nothing_sticking_out() -> void:
 	_expect(in_band > 100, "the forearm's outer side is where the test looks (%d verts)" % in_band)
 	_expect(worst <= 0.001, "nothing on the jackal's right forearm stands out past it (worst %.3f)" % worst)
 	j.free()
+
+
+## Hoard (Nick, 2026-12-08: "why don't i see this bonus on the card? Can we
+## make a keyword for this"). The live face is built from the card's fields,
+## and the per-discard bonus had no line there, so Refuse Wall read "Gain 2
+## Block." and the bonus was invisible. Its face now names Hoard, and the
+## inspector explains Hoard rather than Discard.
+func _test_hoard_shows_on_the_card_and_in_its_keywords() -> void:
+	var host := GameHost.new(LocalTransport.new(), 1, 2)
+	_kept.append(host)
+	var wall := Content.make_card("refuse_wall")
+	var face: Dictionary = host._deck_face(wall, 0)
+	var txt := CardView.face_text(face)
+	_expect(txt.contains("Gain 2 Block.") and txt.contains("Hoard 1."),
+		"Refuse Wall's face names its Block and its Hoard [face=%s]" % txt)
+	var ids := []
+	for k in host._keywords_of(wall):
+		ids.append(String((k as Dictionary).get("id", "")))
+	_expect(ids.has("hoard") and not ids.has("discard"),
+		"Refuse Wall explains Hoard, not Discard, which it never does [ids=%s]" % [ids])
+	var cull_ids := []
+	for k in host._keywords_of(Content.make_card("cull_the_deck")):
+		cull_ids.append(String((k as Dictionary).get("id", "")))
+	_expect(cull_ids.has("hoard") and cull_ids.has("discard"),
+		"Cull the Deck discards and hoards, so it explains both [ids=%s]" % [cull_ids])
+	_expect(not Content.keyword("hoard").is_empty(), "keywords.json defines Hoard")

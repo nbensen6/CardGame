@@ -1004,8 +1004,10 @@ func _keywords_of(c: Card) -> Array:
 		ids.append("power")
 	if c.scry > 0:
 		ids.append("scry")
-	if c.discard > 0 or c.damage_per_discarded > 0 or c.block_per_discarded > 0:
+	if c.discard > 0:
 		ids.append("discard")
+	if c.damage_per_discarded > 0 or c.block_per_discarded > 0:
+		ids.append("hoard")   # Nick, 2026-12-08: the bonus gets its own word
 	if c.hits_all_enemies:
 		ids.append("cleave")
 	if c.topdeck != "" or c.shuffle_in != "" or c.tutor != "":
@@ -1170,6 +1172,7 @@ static func _card_fx(c: Card) -> Dictionary:
 		"pull_ally": c.pull_ally, "sac_ally_grip": c.sac_ally_grip,
 		"hits": c.hits, "light_gain": c.light_gain, "ally_energy": c.ally_energy,
 		"discard": c.discard, "light_cost": c.light_cost,
+		"damage_per_discarded": c.damage_per_discarded, "block_per_discarded": c.block_per_discarded,
 		"power_effect": c.power_effect, "power_value": c.power_value,
 		"ally_heal": c.ally_heal, "scry": c.scry,
 		"intangible": c.intangible, "buffer": c.buffer, "plated_armour": c.plated_armour,

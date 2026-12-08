@@ -149,6 +149,10 @@
       "name": "Discard",
       "text": "Sends cards straight to your discard pile without playing them. Some cards get stronger for every card sitting in your discard pile — including the ones your hand loses at the end of every turn, not just ones you discarded on purpose."
     },
+    "hoard": {
+      "name": "Hoard",
+      "text": "Hoard N: the card gets N more for every card in your discard pile when you play it. The number on the card already counts the pile you have now."
+    },
     "cleave": {
       "name": "Cleave",
       "text": "Deals its damage to the Titan AND every one of its adds still standing, instead of a single target."

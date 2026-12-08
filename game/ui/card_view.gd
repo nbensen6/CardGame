@@ -2842,6 +2842,12 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 		out.append("Deal %s damage%s%s." % [_num(int(miss.get("damage_after_mods", miss.get("damage", 0))), dmg,
 			int(base.get("damage", dmg)), rich), times, cleave])
 
+	# Hoard (Nick, 2026-12-08: "why don't i see this bonus on the card"): the
+	# per-discard bonus is in the live number already, but nothing said why.
+	var both_hoard := int(fx.get("damage_per_discarded", 0)) > 0 and int(fx.get("block_per_discarded", 0)) > 0
+	if int(fx.get("damage_per_discarded", 0)) > 0:
+		out.append("%s %d%s." % [_kw("Hoard", "hoard", kw, rich), int(fx["damage_per_discarded"]), " damage" if both_hoard else ""])
+
 	# Both-hunters effects merge into one line. "Gain 2 Block. Ally gains 2 Block."
 	# is the same fact typed twice; "All players gain 2 Block" is the card.
 	# backlog #86 duty 2: read "*_after_mods" (Dexterity/Frail already folded
@@ -2862,6 +2868,9 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 		if ally_blk > 0:
 			out.append("Ally gains %s %s." % [_num(int(miss.get("ally_block_after_mods", miss.get("ally_block", 0))), ally_blk,
 				int(base.get("ally_block", ally_blk)), rich), _kw("Block", "player_block", kw, rich)])
+
+	if int(fx.get("block_per_discarded", 0)) > 0:
+		out.append("%s %d%s." % [_kw("Hoard", "hoard", kw, rich), int(fx["block_per_discarded"]), " Block" if both_hoard else ""])
 
 	var climb := int(pv.get("grip", 0))
 	var ally_climb := int(pv.get("ally_grip", 0))
