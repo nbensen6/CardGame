@@ -32944,6 +32944,19 @@ func _test_party_row_shows_power_chips() -> void:
 	hud.power_pressed.connect(func(i: Dictionary) -> void: said.append(i))
 	chip.pressed.emit()
 	_expect(said.size() == 1 and String(said[0]["id"]) == "old_grudge", "tapping a chip asks to explain it")
+	# Nick, 2026-12-07: right-click a power for the whole card.
+	var big := []
+	hud.power_inspected.connect(func(i: Dictionary) -> void: big.append(i))
+	var rc := InputEventMouseButton.new()
+	rc.button_index = MOUSE_BUTTON_RIGHT
+	rc.pressed = true
+	chip.gui_input.emit(rc)
+	_expect(big.size() == 1 and String(big[0]["id"]) == "old_grudge" and said.size() == 1,
+		"right-clicking a chip asks for the big card, not the popup")
+	var owned: Array = Combat3D.powers_with_owner([{"id": "old_grudge", "stacks": 2}], "frog")
+	var face: Dictionary = Combat3D.power_card(owned[0])
+	_expect(String(face.get("name", "")) == "Old Grudge" and String(face.get("character", "")) == "frog",
+		"the big card is the power that was played, in its hunter's frame")
 	var bare: HBoxContainer = hud._party_row({"name": "Goblin", "hp": 1, "max_hp": 1})
 	_expect(bare.find_child("Powers", true, false) == null, "no powers, no strip")
 	var pop: Dictionary = Combat3D.power_popup({"name": "Old Grudge", "text": "T", "stacks": 3})

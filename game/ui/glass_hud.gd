@@ -19,6 +19,8 @@ signal pile_pressed(pile: String)
 signal intent_pressed
 ## A power chip on the party panel was tapped: {name, text, stacks}.
 signal power_pressed(info: Dictionary)
+## Right-click on a power chip: show the whole card (Nick, 2026-12-07).
+signal power_inspected(info: Dictionary)
 ## The third pile pill, when it counts a keyword (set_piles' counter), was tapped.
 signal counter_pressed(key: String)
 
@@ -730,6 +732,15 @@ func _power_chip(p: Dictionary) -> Control:
 	chip.add_child(b)
 	var info := p.duplicate()
 	b.pressed.connect(func() -> void: power_pressed.emit(info))
+	# Right-click opens the big card, the same as right-clicking a card in
+	# hand (Nick, 2026-12-07: "if i have a power i can right click it to get
+	# a display of information on that power"). A tap still explains it, so
+	# touch loses nothing (CLAUDE.md 5).
+	b.gui_input.connect(func(e: InputEvent) -> void:
+		var mb := e as InputEventMouseButton
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
+			b.accept_event()
+			power_inspected.emit(info))
 	return chip
 
 

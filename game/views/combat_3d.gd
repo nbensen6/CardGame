@@ -1821,6 +1821,7 @@ func _apply_glass_hud() -> void:
 		_show_keyword(Content.keyword(key)))
 	_glass.power_pressed.connect(func(info: Dictionary) -> void:
 		_show_keyword(power_popup(info)))
+	_glass.power_inspected.connect(_inspect_power)
 	_glass.intent_pressed.connect(func() -> void:
 		if _intent_kind != "":
 			_show_keyword(Content.keyword(_intent_kind)))
@@ -1904,6 +1905,48 @@ static func hud_counter(p: Dictionary) -> Dictionary:
 		return {}
 	return {"key": key, "name": String(Content.keyword(key).get("name", key.capitalize())),
 		"value": int(p.get(key, 0))}
+
+
+## Each power tagged with the hunter who played it, so the big card opened
+## from its chip wears that hunter's frame.
+static func powers_with_owner(powers: Array, character: String) -> Array:
+	var out: Array = []
+	for p in powers:
+		var d := (p as Dictionary).duplicate()
+		d["character"] = character
+		out.append(d)
+	return out
+
+
+## The face CardInspect shows for a power chip: the card that was played.
+static func power_card(info: Dictionary) -> Dictionary:
+	var d: Dictionary = Content.make_card(String(info.get("id", ""))).to_dict()
+	d["character"] = String(info.get("character", ""))
+	d["index"] = 0
+	d["playable"] = true
+	return d
+
+
+## Right-click on a power chip (Nick, 2026-12-07): the big card, as right-
+## clicking a card in hand shows it, with a line saying it is in play and how
+## many times it pays out.
+func _inspect_power(info: Dictionary) -> void:
+	_show_card_detail(power_card(info))
+	if _detail == null or not is_instance_valid(_detail):
+		return
+	var stacks := int(info.get("stacks", 1))
+	var note := "In play all fight" + ("" if stacks <= 1
+		else "  ·  played %d times, it pays out %d times" % [stacks, stacks])
+	var plate := GlassHud.glass(GlassHud.GLASS_RADIUS, 18, 8)
+	plate.name = "PowerNote"
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := GlassHud.label(note, 16, GlassHud.EMBER_TEXT, 600)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	plate.add_child(l)
+	_detail.add_child(plate)
+	plate.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	plate.position.y = 24
 
 
 static func power_popup(info: Dictionary) -> Dictionary:
@@ -12937,7 +12980,7 @@ func _render_party(s: Dictionary, boss_target: int, move: Dictionary, add_attack
 			rows.append({"face": _glass_face(String(hf["path"])), "zoom": float(hf["zoom"]),
 				"name": glass_short_name(String(p.get("name", ""))), "hp": int(p.get("hp", 0)),
 				"max_hp": int(p.get("max_hp", 1)), "energy": int(p.get("energy", 0)), "you": i == _me(),
-				"powers": p.get("powers", [])})
+				"powers": powers_with_owner(p.get("powers", []), String(p.get("character", "")))})
 		_glass.set_party(rows)
 	var move_type := String(move.get("type", ""))
 	for c in _party.get_children():
