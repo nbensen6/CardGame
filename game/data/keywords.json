@@ -15,7 +15,7 @@
     },
     "rhythm": {
       "name": "Rhythm",
-      "text": "The Frog's combo. Every timed card the Frog lands builds 1 Rhythm, and cards that say \"Rhythm N\" build N. Each Rhythm adds 1 to the damage (each hit), Block and climb of every card the Frog plays. It resets at the end of the Frog's turn."
+      "text": "Each Rhythm adds 1 to the damage, Block and climb of your cards. Gain 1 for each timed card you land. Lasts until end of turn."
     },
     "strength": {
       "name": "Strength",
