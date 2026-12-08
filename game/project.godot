@@ -14,7 +14,6 @@ config/name="Co-Op Deckbuilder (prototype)"
 config/description="Cooperative roguelike deckbuilder — two players vs a boss."
 run/main_scene="res://views/menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
-run/max_fps=60
 config/icon="res://icon.svg"
 
 [autoload]
@@ -28,6 +27,7 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/vsync/vsync_mode=1
 window/handheld/orientation="landscape"
 
 [editor_plugins]
