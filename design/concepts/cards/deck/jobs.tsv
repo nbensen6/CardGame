@@ -75,3 +75,9 @@ cull_the_deck	none	Old torn playing cards scattering into the wind over a campfi
 landfill	none	A big tidy heap of discarded junk and old gear, moss growing over it, forming a sheltered barrier.
 sweeping_strike	none	One wide glowing horizontal sweep of light slicing across a giant beast and several small creatures beside it, all flinching.
 grapple	goblin	The goblin fires a brass grappling hook from a hand launcher straight up a sheer grey cliff face; the three-pronged hook bites into a rock ledge high above, the rope pulled taut, the goblin braced on a narrow ledge below, leaning back. Misty valley far below. No beast.
+bomb	goblin	The Goblin hurls a round black bomb with a sparking lit fuse across a misty forest clearing, mid-throw, the bomb arcing through the air, one arm still raised, a determined grin.
+turret	goblin	A small stubby blue cannon turret on a tripod fires two quick shots with bright muzzle flashes across a misty ravine, the Goblin crouched beside it pointing at the target, goggles pulled down.
+winch	goblin	The Goblin cranks the handle of a sturdy rope winch bolted to a cliff top, hauling the taut rope up out of a deep misty gorge, leaning back with effort.
+bulwark	goblin	The Goblin braces behind a tall riveted metal barrier planted in the ground in a windy mountain pass, flying rocks bouncing off the front of the wall, the Goblin safe behind it.
+drone	both	A small blue propeller drone hovers above the frog and projects a soft glowing pale-blue shield dome around it, the Goblin nearby steering it with a little remote control, misty pond at dawn.
+build_tool	goblin	The Goblin stands at a cluttered workbench in a canvas tent, holding up a big wrench and grinning, with three half-built gadgets in front of it: a round bomb, a little propeller drone and a small cannon turret, cogs, blueprints and bolts scattered around.
