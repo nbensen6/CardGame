@@ -34,7 +34,7 @@ func _init():
 			var c := mv.get_pixel(n.x, n.y)
 			var lum := 0.3 * c.r + 0.59 * c.g + 0.11 * c.b
 			var sat := maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b))
-			if lum > ML and sat < MS and c.b - c.r < 0.22:
+			if lum > ML and sat < MS and c.b - c.r < 0.22 and c.b - c.r > -0.01:
 				mist[n.y * 620 + n.x] = 1
 				q.append(n)
 	# soften the cut by a pixel: average the solid mask over 3x3

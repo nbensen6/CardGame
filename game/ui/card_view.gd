@@ -1467,6 +1467,35 @@ const PAINTED_FRAMES := {
 }
 
 
+## A painted frame's cost socket alone: the ring and its dark well, cut out as
+## a circle SOCKET_OUTER times the well's radius, for a borderless card's coin.
+## Cut once per frame image.
+const SOCKET_OUTER := 1.36
+static var _sockets := {}
+static func painted_socket(p: Dictionary) -> Texture2D:
+	var path := String(p["tex"])
+	if _sockets.has(path):
+		return _sockets[path]
+	var img := (load(path) as Texture2D).get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var c: Vector3 = p["cost"]
+	var r := c.z * SOCKET_OUTER
+	var cut := img.get_region(Rect2i(int(round(c.x - r)), int(round(c.y - r)), int(round(2.0 * r)), int(round(2.0 * r))))
+	var mid := Vector2(cut.get_width(), cut.get_height()) * 0.5
+	for y in cut.get_height():
+		for x in cut.get_width():
+			var d := (Vector2(x + 0.5, y + 0.5) - mid).length()
+			var px := cut.get_pixel(x, y)
+			px.a *= clampf((r - d) / 2.0, 0.0, 1.0)
+			cut.set_pixel(x, y, px)
+	cut.generate_mipmaps()
+	var t := ImageTexture.create_from_image(cut)
+	_sockets[path] = t
+	return t
+
+
 ## The painted frame's scale (card units per image px) for a card w wide.
 static func painted_scale(p: Dictionary, w: float) -> float:
 	return w / (p["size"] as Vector2).x
@@ -1651,6 +1680,12 @@ static func lab_rules(t: String) -> String:
 		i += 1
 	return out
 
+
+## The cost number's face. Barlow-Bold's 3 is drawn from overlapping outlines,
+## and MSDF (every card label, _crispen) leaves a dark speck where they cross,
+## at any msdf size (Nick, 2026-12-07: "the 3 having something on it"). The
+## semi-condensed Bold draws every digit clean and looks the same in a coin.
+const COST_FACE := "BarlowSemiCondensed-Bold"
 
 ## A Barlow face from the glass HUD's set, loaded once.
 static var _lab_fonts := {}
@@ -1903,7 +1938,7 @@ func _build_mock_frame(spec: Dictionary) -> void:
 		var cn := _label(str(int(_data.get("cost", 0))), int(round(cr.size.x * 0.62)))
 		cn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_lab_ink(cn, "Barlow-Bold", int(round(cr.size.x * 0.62)))
+		_lab_ink(cn, COST_FACE, int(round(cr.size.x * 0.62)))
 		cn.add_theme_color_override("font_color", Color.WHITE)
 		_place(cn, cr)
 	elif shows_cost(_data):
@@ -2454,9 +2489,27 @@ func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
 	edge.add_theme_stylebox_override("panel", esb)
 	_layer(edge, 0, 0, 1, 1)
 
-	# 8 - the cost: the framed card's coin - a dark ring, the hunter's colour
-	# lit from the top, a bold white number.
-	if shows_cost(_data):
+	# 8 - the cost: the framed card's own socket, cut from its painted frame
+	# (Nick, 2026-12-07: "make the number and circle match on borderless like
+	# it looks on bordered cards"); the drawn Lab coin for a hunter without one.
+	if shows_cost(_data) and spec.has("painted"):
+		var pf: Dictionary = spec["painted"]
+		var pc: Vector3 = pf["cost"]
+		var ps := cr.size.x / (2.0 * pc.z)
+		var sock := TextureRect.new()
+		sock.texture = painted_socket(pf)
+		sock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sock.stretch_mode = TextureRect.STRETCH_SCALE
+		sock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sr := pc.z * SOCKET_OUTER * ps
+		_place(sock, Rect2(cr.get_center() - Vector2(sr, sr), Vector2(sr, sr) * 2.0))
+		var pn := _label(str(int(_data.get("cost", 0))), int(round(cr.size.x * 0.62)))
+		pn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_lab_ink(pn, COST_FACE, int(round(cr.size.x * 0.62)))
+		pn.add_theme_color_override("font_color", Color.WHITE)
+		_place(pn, cr)
+	elif shows_cost(_data):
 		var tint := seat_tint(who)
 		var ring_w := maxf(2.0 * k, 1.5)
 		var coin_ring := _mock_plate(cr.grow(ring_w), Color("0b0b0e"), Color("0b0b0e"), Color(0, 0, 0, 0),
@@ -2470,7 +2523,7 @@ func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
 		var cn := _label(str(int(_data.get("cost", 0))), int(round(cr.size.x * 0.62)))
 		cn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_lab_ink(cn, "Barlow-Bold", int(round(cr.size.x * 0.62)))
+		_lab_ink(cn, COST_FACE, int(round(cr.size.x * 0.62)))
 		cn.add_theme_color_override("font_color", Color.WHITE)
 		_place(cn, cr)
 	# Every label onto its MSDF font, as the framed card does (_lab_round):

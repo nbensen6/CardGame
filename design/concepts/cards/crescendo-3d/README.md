@@ -131,3 +131,17 @@ tops see-through). The layers are now: forest, golem, pond + stone + frog,
 notes (`f3`), front plants. The bank sits in front of the golem as in the
 painting, and the stone can't part from its water at any angle.
 `pond-turn.png`: the inspector at 0, +-45, tipped +-25, and 30/20.
+
+## Solid grass on the bank; the framed card gets the same scene (2026-12-07)
+
+- Nick: "the grass on the stones in crescendo still has some transparency in
+  that layer". The mist flood leaked into the pale grass on the rocks. Mist is
+  teal (blue at least red), the grass is yellow-green (red above blue), so the
+  flood now stops where red beats blue. Only the cut edge at the top of the bank
+  is partly transparent now.
+- Nick: "i would like the bordered crescendo match the art of the borderless".
+  The framed layers are the borderless ones, fitted to the window's middle band
+  (rows ~238-632): `w2` = the golem at 0.62 about its base (380, 590), `w4` = the
+  notes at 0.62 about the frog's mouth (327, 505), and every layer up 25 px
+  (`w1`, `w3`, `w5`). They are `crescendo_1..5`, rendered at shift 0.42 as before.
+  `framed-pond-turn.png`: the framed card at 0, +-45, tipped +-25, and 30/20.
