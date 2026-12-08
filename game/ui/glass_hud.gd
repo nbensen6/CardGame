@@ -503,7 +503,13 @@ func _build_piles() -> void:
 				if k == 2 and _counter_key != "":
 					counter_pressed.emit(_counter_key)
 				else:
-					pile_pressed.emit("draw" if k == 0 else "discard"))
+					pile_pressed.emit("draw" if k == 0 else "discard")
+			# Right-click the third pill for what its word means: Rhythm for
+			# the Frog, Burn for the Goblin (Nick, 2026-12-08: "when you right
+			# click the effect per character it gives a description").
+			elif mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and k == 2:
+				pill.accept_event()
+				counter_pressed.emit(third_pill_keyword()))
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 8)
@@ -821,6 +827,11 @@ func set_piles(draw: int, discard: int, burn: int, shown: bool = true,
 	var n := [draw, discard, burn]
 	for k in range(3):
 		(_pile_counts[k] as Label).text = str(n[k])
+
+
+## The keyword the third pill counts: the character's own counter, or Burn.
+func third_pill_keyword() -> String:
+	return _counter_key if _counter_key != "" else "burn"
 
 
 ## The climb: `top` is the sigil's Height (0 hides the gauge); `hunters` is
