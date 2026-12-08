@@ -2324,6 +2324,10 @@ var _gauge: Control = null
 var _gauge_data := {}
 ## The move type currently telegraphed, so right-clicking the tag can explain it.
 var _intent_kind := ""
+var _intent_move: Dictionary = {}      # the whole move on show (claw reach, etc.)
+var _fire_targets: Array = []          # slots this beast turn throws fire at
+var _fire_launched := false
+var _hurt_veil: ColorRect = null       # red screen edge when a hunter is hit
 ## The keybind action waiting for a key press, or "" when nothing is rebinding.
 var _rebinding := ""
 var _rebind_btns := {}          # action id → the button showing its key
@@ -3756,6 +3760,7 @@ func _set_intent(boss: Dictionary, s: Dictionary) -> void:
 		return
 	var kind := String(boss.get("intent", {}).get("type", ""))
 	_intent_kind = kind
+	_intent_move = boss.get("intent", {})
 	var hostile: bool = intent_is_hostile(kind)
 	_intent.add_theme_color_override("default_color",
 		Color(0.98, 0.55, 0.44) if hostile else Color(0.72, 0.84, 0.62))
@@ -10625,6 +10630,7 @@ func _react(s: Dictionary) -> void:
 				_damage_popup(hunter_dmg[i],
 					hunter_popup_at(hnode.position, _hunter_popup_glyph()), false, true)
 				_hunter_play(i, "hit")
+				_hunter_hurt(i)
 			match String(foot_actions[i]):
 				"reach": Sfx.play("reach_sigil")
 				"climb": Sfx.play("climb")
@@ -11275,6 +11281,10 @@ func _begin_enemy_turn() -> void:
 			_lunge_gap = d if _lunge_gap == 0.0 else minf(_lunge_gap, d)
 			if i == _beast_target:
 				_lunge_x = n.global_position.x * BEAST_REACH
+	# Before the snapshot's footholds replace them: who the move can reach is
+	# decided by where the hunters stood when it was made.
+	_fire_targets = fire_targets(_intent_kind, _intent_move, _beast_target, _prev_foot)
+	_fire_launched = false
 	_enemy_stage = "windup"
 	_end_btn.disabled = true
 	_set_hand_shown(false)
@@ -11293,6 +11303,12 @@ func _step_enemy_turn(delta: float) -> void:
 	if _enemy_stage == "windup" and _enemy_t >= float(_enemy_beats["hold"]):
 		_enemy_stage = "attack"
 		_beast_play(_enemy_clip)
+	if _enemy_stage == "attack" and not _fire_launched \
+			and _enemy_t >= float(_enemy_beats["bite"]) - FIRE_FLIGHT:
+		_fire_launched = true
+		var flight := maxf(float(_enemy_beats["bite"]) - _enemy_t, 0.15)
+		for slot in _fire_targets:
+			_throw_fire(int(slot), flight)
 	if _enemy_stage == "attack" and _enemy_t >= float(_enemy_beats["bite"]):
 		_enemy_stage = "landed"
 		_refresh()                               # damage, popups, hops, next intent
@@ -11300,6 +11316,258 @@ func _step_enemy_turn(delta: float) -> void:
 		_enemy_stage = ""
 		_set_hand_shown(true)
 		_refresh()
+
+
+## Fireballs (Nick, 2026-12-08: "the jackal should look like its actually
+## attacking the hunters rather than just swinging in the air potential
+## fireballs"). The beast stands far behind the pillars, so its blow throws
+## fire: launched from the fist FIRE_FLIGHT before the bite, it arcs onto each
+## hunter the move can catch and bursts there on the bite frame, the moment
+## the damage lands.
+const FIRE_FLIGHT := 0.32
+const FIRE_ARC := 0.06       # apex over the straight line, x the distance flown
+const FIRE_SIZE := 0.03      # core radius, x the beast's height
+
+## Which hunters a move can catch, read from where they stand: the targeted
+## one for a single blow, both for a sweep or a wrench, by Height for the
+## flank lash, the stamp and the claw. Empty for a move that hits nobody.
+static func fire_targets(kind: String, move: Dictionary, target: int, footholds: Array) -> Array:
+	var out: Array = []
+	for i in range(footholds.size()):
+		var foot := int(footholds[i])
+		var caught := false
+		match kind:
+			"attack", "leech":
+				caught = i == target
+			"attack_all", "rift":
+				caught = true
+			"claw_sweep":
+				caught = Boss.claw_catches(move, foot)
+			"swipe_high":
+				caught = foot > 0
+			"swipe_low":
+				caught = foot <= 0
+		if caught:
+			out.append(i)
+	return out
+
+
+## A point on the fireball's arc: a quadratic curve from `a` to `b` that
+## rises FIRE_ARC of the distance above the midpoint.
+static func fire_arc(a: Vector3, b: Vector3, k: float) -> Vector3:
+	var apex := (a + b) * 0.5 + Vector3.UP * a.distance_to(b) * FIRE_ARC
+	var u := 1.0 - k
+	return a * u * u + apex * 2.0 * u * k + b * k * k
+
+
+## The beast's fist nearest `toward`, in world space; its chest when the
+## model has no hands.
+func _beast_fist(toward: Vector3) -> Vector3:
+	var fallback := _beast_box.get_center() + Vector3.UP * _beast_box.size.y * 0.2
+	if _beast == null:
+		return fallback
+	var sk: Skeleton3D = null
+	for n in _beast.find_children("*", "Skeleton3D", true, false):
+		sk = n
+		break
+	if sk == null:
+		return fallback
+	var best := fallback
+	var best_d := INF
+	for bone in ["RightHand", "LeftHand"]:
+		var bi := sk.find_bone(bone)
+		if bi < 0:
+			continue
+		var p := sk.global_transform * sk.get_bone_global_pose(bi).origin
+		var d := p.distance_to(toward)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best
+
+
+## A soft round additive dot, for fire and sparks.
+static func _fire_dot() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Mixed, not added: added over the bright lava every flame read as white.
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	m.disable_fog = true
+	var dot := GradientTexture2D.new()
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(1.0, 0.5)
+	var fall := Gradient.new()
+	fall.set_color(0, Color(1, 1, 1, 1))
+	fall.set_color(1, Color(1, 1, 1, 0))
+	dot.gradient = fall
+	m.albedo_texture = dot
+	return m
+
+
+static func _fire_ramp() -> Gradient:
+	var g := Gradient.new()
+	g.set_color(0, Color(1.0, 0.75, 0.25, 1.0))
+	g.add_point(0.35, Color(1.0, 0.35, 0.03, 0.9))
+	g.set_color(1, Color(1.0, 0.25, 0.02, 0.0))
+	return g
+
+
+func _hunter_mid(slot: int) -> Vector3:
+	var hn := (_hunters[slot] as Dictionary).get("node") as Node3D
+	return hn.global_position + Vector3.UP * maxf(_beast_box.size.y, 2.0) * 0.035
+
+
+## One fireball from the fist to hunter `slot`, landing in `flight` seconds.
+func _throw_fire(slot: int, flight: float) -> void:
+	if slot < 0 or slot >= _hunters.size() or _beast == null:
+		return
+	var hn := (_hunters[slot] as Dictionary).get("node") as Node3D
+	if hn == null or not is_instance_valid(hn):
+		return
+	var reach := maxf(_beast_box.size.y, 2.0)
+	var to := _hunter_mid(slot)
+	var from := _beast_fist(to)
+	var r := reach * FIRE_SIZE
+	var ball := Node3D.new()
+	ball.name = "Fireball"
+	add_child(ball)
+	ball.global_position = from
+	var core := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = r
+	sm.height = r * 2.0
+	var cm := StandardMaterial3D.new()
+	cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cm.albedo_color = Color(1.0, 0.78, 0.3)
+	cm.disable_fog = true
+	sm.material = cm
+	core.mesh = sm
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ball.add_child(core)
+	var glow := MeshInstance3D.new()
+	var gq := QuadMesh.new()
+	gq.size = Vector2.ONE * r * 4.5
+	var gm := _fire_dot()
+	gm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	gm.vertex_color_use_as_albedo = false
+	gm.albedo_color = Color(1.0, 0.32, 0.02, 0.85)
+	gq.material = gm
+	glow.mesh = gq
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ball.add_child(glow)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.55, 0.2)
+	light.light_energy = 3.0
+	light.omni_range = reach * 0.35
+	ball.add_child(light)
+	var trail := _mote_particles(r * 2.6, 1.0, false)
+	(trail.mesh.surface_get_material(0) as ShaderMaterial).render_priority = 1
+	trail.amount = 90
+	trail.lifetime = 0.45
+	trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	trail.emission_sphere_radius = r * 0.6
+	trail.gravity = Vector3(0, reach * 0.04, 0)
+	trail.initial_velocity_min = 0.0
+	trail.initial_velocity_max = reach * 0.02
+	ball.add_child(trail)
+	var tw := create_tween()
+	tw.tween_method(func(k: float) -> void:
+		if is_instance_valid(ball):
+			ball.global_position = fire_arc(from, to, k), 0.0, 1.0, flight)
+	tw.tween_callback(func() -> void:
+		_fire_burst(to, reach)
+		core.visible = false
+		glow.visible = false
+		light.visible = false
+		trail.emitting = false)
+	tw.tween_interval(trail.lifetime + 0.1)
+	tw.tween_callback(ball.queue_free)
+
+
+## The fireball landing: a burst of sparks and a flash of light on the hunter.
+func _fire_burst(at: Vector3, reach: float) -> void:
+	var fx := Node3D.new()
+	fx.name = "FireBurst"
+	add_child(fx)
+	fx.global_position = at
+	var sparks := _mote_particles(reach * 0.03, 1.0, true)
+	(sparks.mesh.surface_get_material(0) as ShaderMaterial).render_priority = 1
+	(sparks.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("curl", 0.0)
+	sparks.one_shot = true
+	sparks.explosiveness = 1.0
+	sparks.amount = 40
+	sparks.lifetime = 0.55
+	sparks.direction = Vector3.UP
+	sparks.spread = 180.0
+	sparks.initial_velocity_min = reach * 0.08
+	sparks.initial_velocity_max = reach * 0.2
+	sparks.gravity = Vector3(0, -reach * 0.25, 0)
+	sparks.damping_min = reach * 0.05
+	sparks.damping_max = reach * 0.1
+	fx.add_child(sparks)
+	sparks.emitting = true
+	# A solid flare that pops out and shrinks away. Solid on purpose: a
+	# see-through flash drew as a dark disc over the lava.
+	var puff := MeshInstance3D.new()
+	var ps := SphereMesh.new()
+	ps.radius = reach * FIRE_SIZE
+	ps.height = ps.radius * 2.0
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.albedo_color = Color(1.0, 0.62, 0.18)
+	pm.disable_fog = true
+	ps.material = pm
+	puff.mesh = ps
+	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fx.add_child(puff)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.5, 0.18)
+	light.light_energy = 6.0
+	light.omni_range = reach * 0.4
+	fx.add_child(light)
+	var pop := create_tween()
+	pop.tween_property(puff, "scale", Vector3.ONE * 1.4, 0.06).from(Vector3.ONE * 0.5) \
+		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	pop.tween_property(puff, "scale", Vector3.ZERO, 0.16) \
+		.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	var tw := create_tween()
+	tw.tween_property(light, "light_energy", 0.0, 0.4)
+	tw.tween_interval(0.4)
+	tw.tween_callback(fx.queue_free)
+
+
+## A hunter took damage (Nick, 2026-12-08: "add some indication of the player
+## taking damage"): the camera jolts and the screen's edge flashes red,
+## strongest when it is the hunter you are playing.
+const HURT_VEIL_PEAK := 0.8
+func _hunter_hurt(slot: int) -> void:
+	_shake = maxf(_shake, 0.7 if slot == _me() else 0.4)
+	if _hurt_veil == null or not is_instance_valid(_hurt_veil):
+		_hurt_veil = ColorRect.new()
+		_hurt_veil.name = "HurtVeil"
+		_hurt_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sh := Shader.new()
+		sh.code = """shader_type canvas_item;
+uniform float strength = 0.0;
+void fragment() {
+	vec2 d = (UV - 0.5) * vec2(1.0, 0.85);
+	float edge = smoothstep(0.28, 0.75, length(d));
+	COLOR = vec4(0.75, 0.02, 0.02, edge * strength);
+}"""
+		var mat := ShaderMaterial.new()
+		mat.shader = sh
+		_hurt_veil.material = mat
+		_overlay_root().add_child(_hurt_veil)
+		_hurt_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)   # once parented, or it sizes to nothing
+	var peak := HURT_VEIL_PEAK if slot == _me() else HURT_VEIL_PEAK * 0.5
+	var vm := _hurt_veil.material as ShaderMaterial
+	var tw := create_tween()
+	tw.tween_method(func(v: float) -> void: vm.set_shader_parameter("strength", v), peak, 0.0, 0.6) \
+		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 
 
 ## Remember which of the beast's materials carry the crack glow, with their

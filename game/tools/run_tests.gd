@@ -2439,6 +2439,7 @@ func _init() -> void:
 	_test_pile_pills_carry_their_own_cards()
 	_test_workshop_builds_the_tool_you_pick()
 	_test_read_the_climb_asks_which_cards_to_bin()
+	_test_beast_throws_fire_at_who_it_can_hit()
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
 	_test_lava_drips_and_motes_glow()
@@ -32608,6 +32609,24 @@ func _test_cut_box_drops_only_inside() -> void:
 ## Nick, 2026-12-06: "Workshop choice". A build card offering several tools
 ## builds the one picked; a pick it doesn't offer (or none) builds the first;
 ## the face names what it can build; the Workshop shows one card per tool.
+## Nick, 2026-12-08: the jackal throws fire at the hunters its move can
+## catch, rather than swinging at the air, and the fire lands where they are.
+func _test_beast_throws_fire_at_who_it_can_hit() -> void:
+	var feet := [0, 5]
+	_expect(Combat3D.fire_targets("attack", {}, 1, feet) == [1], "a single blow throws at its target")
+	_expect(Combat3D.fire_targets("attack_all", {}, 0, feet) == [0, 1], "a sweep throws at both")
+	_expect(Combat3D.fire_targets("claw_sweep", {"min_height": 4}, 0, feet) == [1],
+		"the claw throws only at a hunter climbed into its reach")
+	_expect(Combat3D.fire_targets("swipe_low", {}, 0, feet) == [0], "the stamp throws at the one on the ground")
+	_expect(Combat3D.fire_targets("block", {}, 0, feet).is_empty()
+		and Combat3D.fire_targets("enrage", {}, 0, feet).is_empty(), "guarding or roaring throws nothing")
+	var a := Vector3(0, 10, -20)
+	var b := Vector3(2, 0, 0)
+	_expect(Combat3D.fire_arc(a, b, 0.0).is_equal_approx(a) and Combat3D.fire_arc(a, b, 1.0).is_equal_approx(b),
+		"the fireball leaves the fist and lands on the hunter")
+	_expect(Combat3D.fire_arc(a, b, 0.5).y > (a.y + b.y) * 0.5, "and it arcs, rather than flying flat")
+
+
 ## Nick, 2026-12-07: "the card read the climb doesnt do anything". The rules
 ## revealed the cards, but the snapshot never carried them and no screen asked,
 ## so end of turn quietly put them all back. Now the client sees them in draw
