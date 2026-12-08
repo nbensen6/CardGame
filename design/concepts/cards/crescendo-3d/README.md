@@ -145,3 +145,16 @@ painting, and the stone can't part from its water at any angle.
   notes at 0.62 about the frog's mouth (327, 505), and every layer up 25 px
   (`w1`, `w3`, `w5`). They are `crescendo_1..5`, rendered at shift 0.42 as before.
   `framed-pond-turn.png`: the framed card at 0, +-45, tipped +-25, and 30/20.
+
+## The bank in front of the golem reads as near (2026-12-07)
+
+Nick: "the art still has some background issues with the grass in the layer
+right before the golem". The pond layer's bushes were lifted from the far
+painting, so they were painted pale and foggy, and stray far leaves and ferns
+came with them; in front of the crisp golem they read as background. Now:
+- `pond.gd` also floods away teal far bushes and pale washed leaves, then keeps
+  only what is joined to the water, which drops the loose specks.
+- `dehaze.gd pond.png pond.png b6d8d9 480 575 0.35` takes the fog back out of
+  the bank's top (fully at row 480, none by 575; `b6d8d9` is the forest mist
+  sampled from `crescendo_full_1`), so the bushes are as crisp as the rocks.
+`w3` is the same layer up 25 px for the framed card.

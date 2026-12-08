@@ -34,9 +34,38 @@ func _init():
 			var c := mv.get_pixel(n.x, n.y)
 			var lum := 0.3 * c.r + 0.59 * c.g + 0.11 * c.b
 			var sat := maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b))
-			if lum > ML and sat < MS and c.b - c.r < 0.22 and c.b - c.r > -0.01:
+			var br := c.b - c.r
+			# far stuff: grey mist; teal (blue at least red, not the pond's
+			# bright blue) far bushes and ferns; pale washed-out leaves. The
+			# bank's own grass is yellow-green (red well above blue) and saturated.
+			var grey := lum > ML and sat < MS and br < 0.22 and br > -0.01
+			var teal := br > -0.02 and br < 0.2 and c.g > c.r
+			var pale := lum > 0.66 and sat < 0.3
+			if grey or teal or pale:
 				mist[n.y * 620 + n.x] = 1
 				q.append(n)
+	# Keep only what is joined to the water: lone specks and far leaves the
+	# flood went round are not the bank.
+	var keep := PackedByteArray(); keep.resize(620 * 870)
+	var q2 := []
+	for x in 620:
+		var i0 := (int(yf) - 1) * 620 + x
+		if mist[i0] == 0:
+			keep[i0] = 1
+			q2.append(Vector2i(x, int(yf) - 1))
+	while not q2.is_empty():
+		var p: Vector2i = q2.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = p + d
+			if n.x < 0 or n.x >= 620 or n.y < int(yt) or n.y >= int(yf): continue
+			var i := n.y * 620 + n.x
+			if keep[i] == 1 or mist[i] == 1: continue
+			keep[i] = 1
+			q2.append(n)
+	for y in range(int(yt), int(yf)):
+		for x in 620:
+			if keep[y * 620 + x] == 0:
+				mist[y * 620 + x] = 1
 	# soften the cut by a pixel: average the solid mask over 3x3
 	for y in 870:
 		for x in 620:
