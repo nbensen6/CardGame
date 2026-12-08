@@ -12534,8 +12534,8 @@ func _layout_hand() -> void:
 ## handler has already rescaled it by then.
 const FAN_GLIDE_SECS := 0.14
 func _fan_pose(c: Control, pos: Vector2, rot: float, scl: Vector2, raised: bool) -> void:
-	var was: Variant = c.get_meta("fan_raised", null)
-	var tw: Tween = c.get_meta("fan_tween", null)
+	var was: Variant = c.get_meta("fan_raised") if c.has_meta("fan_raised") else null   # get_meta(k, null) still errors when k is missing
+	var tw: Tween = c.get_meta("fan_tween") if c.has_meta("fan_tween") else null
 	var gliding := tw != null and tw.is_valid() and tw.is_running()
 	c.set_meta("fan_raised", raised)
 	if gliding:
@@ -13517,7 +13517,7 @@ func _lift() -> void:
 	# a viewport-space event lands somewhere else entirely - the card was going
 	# to the right place on the wrong canvas. Staying in the HUD keeps one
 	# coordinate space, and z_index alone is enough to lift it above the fan.
-	var glide: Tween = _drag.get_meta("fan_tween", null)   # a hover glide would fight the drag
+	var glide: Tween = _drag.get_meta("fan_tween") if _drag.has_meta("fan_tween") else null   # a hover glide would fight the drag
 	if glide != null and glide.is_valid():
 		glide.kill()
 	_drag.remove_meta("fan_raised")
