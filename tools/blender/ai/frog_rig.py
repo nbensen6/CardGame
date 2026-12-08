@@ -16,7 +16,11 @@ pieces that heat weighting cannot solve. Clips:
   (Nick 2026-12-07: "occasionaly it eats a fly that comes along or it just
   moves around a bit"; the game plays these between the breaths)
 
-    blender --background --python tools/blender/ai/frog_rig.py -- IN.glb OUT.glb
+    blender --background --python tools/blender/ai/frog_rig.py -- IN.glb OUT.glb [OUT.blend]
+
+OUT.blend (optional) also saves the rigged frog for hand editing; that file is
+now the frog's source (tools/blender/frog.cmd opens it, export_frog.cmd ships it),
+so re-running this script would throw Nick's edits away.
 
 The model faces glTF +Z (Blender -Y) and is grounded and centred here.
 """
@@ -25,6 +29,7 @@ from mathutils import Vector, Quaternion
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 src, dst = argv[0], argv[1]
+blend = argv[2] if len(argv) > 2 else ""
 FPS = 30
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -228,3 +233,8 @@ bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', use_selection=True,
                           export_skins=True, export_force_sampling=True)
 print("FROG RIG", {n: len(g.name) for n, g in groups.items()} and len(BONES), "bones; W=%.3f H=%.3f" % (W, H))
 print("WROTE", dst)
+if blend:
+    bpy.context.scene.frame_end = 90
+    bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=blend)
+    print("WROTE", blend)
