@@ -117,6 +117,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key.keycode == KEY_QUOTELEFT or key.keycode == KEY_F1:
 		_toggle()
 		get_viewport().set_input_as_handled()
+	elif key.keycode == KEY_F5:
+		get_viewport().set_input_as_handled()
+		_say(restart_game())
 
 
 func _toggle() -> void:
@@ -237,6 +240,8 @@ func _cmds() -> Dictionary:
 		"own": ["same as add (kept so older notes still work)", _cmd_own],
 		"hand": ["hand crescendo,leap — REPLACE the hand you are holding", _cmd_hand],
 		"deal": ["deal crescendo — add one card to the hand you are holding", _cmd_add],
+		"restart": ["restart the game with the latest changes, back into this fight (same as F5)",
+			func(_a: PackedStringArray) -> String: return restart_game()],
 		"play": ["play 2 — play the 2nd card in your hand (timed cards land perfect)", _cmd_play],
 		"find": ["find leap — card ids matching a word", _cmd_find],
 		"rares": ["which rares exist, and which have art", _cmd_rares],
@@ -339,6 +344,31 @@ func _cmd_add(a: PackedStringArray) -> String:
 	_combat().deal_offers(_combat().players[_slot()])
 	_push()
 	return "added %d card(s)" % cards.size()
+
+
+## Nick, 2026-12-08: "is there a way to refresh the game for the changes
+## instead of me closing and reopening it?" A running game cannot take new
+## code, so this does the closing and reopening for him: it starts
+## tools/test_fight.cmd (which keeps the window on his main screen, with
+## sound) on the beast in front of him, then quits.
+func restart_game() -> String:
+	var beast := ""
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("fight="):
+			beast = String(a).substr(6)
+	var view := get_parent()
+	var client: GameClient = view.get("_client") if view != null else null
+	if beast == "" and client != null:
+		beast = String((client.shared.get("boss", {}) as Dictionary).get("id", ""))
+	if beast == "":
+		beast = "cinder_jackal"
+	var cmd := ProjectSettings.globalize_path("res://").path_join("../tools/test_fight.cmd").simplify_path()
+	if not FileAccess.file_exists(cmd):
+		return "no %s to restart with" % cmd
+	if OS.create_process("cmd.exe", ["/c", cmd.replace("/", "\\"), beast]) <= 0:
+		return "could not start %s" % cmd
+	get_tree().quit()
+	return "restarting into %s" % beast
 
 
 ## Plays a card from the hand through the host, the way a tap does, so
