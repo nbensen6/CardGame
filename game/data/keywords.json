@@ -3,119 +3,119 @@
   "keywords": {
     "timed": {
       "name": "Timed",
-      "text": "Play it on the sweeping bar. A dead-centre hit pays the bonus in full, catching the edge of the same bright zone pays half, and missing it entirely leaves the card with no effect at all."
+      "text": "Play it on the sweeping bar. Center: full bonus. Edge: half. Miss: no effect."
     },
     "poison": {
       "name": "Poison",
-      "text": "The beast bleeds this much at the start of each of its turns. It does not wear off."
+      "text": "The beast takes this much damage at the start of each of its turns. Never wears off."
     },
     "expose": {
       "name": "Expose",
-      "text": "Each stack makes one incoming hit deal 4 more. Stacks are spent as they are used — and they bank while you are below the weak point."
+      "text": "Each stack adds 4 damage to one hit. Kept while you are below the weak point."
     },
     "rhythm": {
       "name": "Rhythm",
-      "text": "Each Rhythm adds 1 to the damage, block and climb of your cards. Gain 1 for each timed card you land. Lasts until end of turn."
+      "text": "+1 damage, block and climb per Rhythm. Landed timed cards add 1. Lasts the turn."
     },
     "strength": {
       "name": "Strength",
-      "text": "Adds to every attack you play for the rest of the fight."
+      "text": "Adds to the damage of every attack for the rest of the fight."
     },
     "dexterity": {
       "name": "Dexterity",
-      "text": "Adds to every source of Block you gain for the rest of the fight. Reduced by Frail like any other Block."
+      "text": "Adds to every block you gain for the rest of the fight."
     },
     "player_block": {
       "name": "Block",
-      "text": "Absorbs damage before your health. It clears at the start of your next turn, so it is worth spending, not saving."
+      "text": "Stops damage before it reaches your health. Clears at the start of your next turn."
     },
     "climb": {
       "name": "Climb",
-      "text": "Move this many Height up the beast. Its weak point is at the top, where your hits land in full; below it the hide takes most of the damage. Some of its moves shake you back down."
+      "text": "Move this many Height up the beast. Hits at the weak point on top do full damage."
     },
     "height": {
       "name": "Height",
-      "text": "How far up the beast you have climbed. The weak point sits at the top — see Armoured."
+      "text": "How far up the beast you are. The weak point is at the top."
     },
     "armoured": {
       "name": "Armoured",
-      "text": "Below the weak point the hide takes only a quarter of your damage, and Expose stacks bank instead of being spent. Climb to the sigil before you commit a big hit."
+      "text": "Below the weak point you deal only a quarter damage."
     },
     "grip": {
       "name": "Grip",
-      "text": "A live timer that drains whenever you are between holds. Reach a ledge or the sigil before it empties or you fall to the base."
+      "text": "A timer that drains between holds. Reach a ledge before it empties or you fall."
     },
     "taunt": {
       "name": "Taunt",
-      "text": "The beast targets you this round instead of your ally."
+      "text": "The beast attacks you this round instead of your ally."
     },
     "burn": {
       "name": "Burn",
-      "text": "The card is removed for the rest of this fight. Some Goblin cards get stronger for every card burned."
+      "text": "Removed for the rest of this fight."
     },
     "enchant": {
       "name": "Enchanted",
-      "text": "A named effect attached to this one card. What it does is printed on the card itself."
+      "text": "An extra effect on this one card. The card says what it does."
     },
     "energy": {
       "name": "Energy",
-      "text": "What you spend to play cards. Both hunters get a fresh 3 each round and unspent Energy does not carry over — a card that hands some to your ally lets them spend it right now, on your turn."
+      "text": "Spent to play cards. You get 3 each round. Unspent energy is lost."
     },
     "build": {
       "name": "Build",
-      "text": "Adds a new card straight into your hand — not your draw or discard pile — so you can play it this turn if you have the energy for it."
+      "text": "Puts a new card straight into your hand."
     },
     "prime": {
       "name": "Primed",
-      "text": "Arms a delayed effect that fires the instant your next turn begins, before you draw."
+      "text": "Takes effect at the start of your next turn, before you draw."
     },
     "cheapen": {
       "name": "Cheapen",
-      "text": "Permanently cuts the chosen card's cost for the rest of this fight — it comes back cheaper every time you draw it again."
+      "text": "Lowers the chosen card's cost for the rest of the fight."
     },
     "meld": {
       "name": "Meld",
-      "text": "Fuses two cards from your hand into one new card carrying everything both did, for one less energy than their costs added together."
+      "text": "Fuses two cards in your hand into one. It costs 1 less than both together."
     },
     "multistrike": {
       "name": "Multistrike",
-      "text": "The damage lands more than once, as separate hits — each one can spend an Expose stack or land at a reached weak point on its own."
+      "text": "Hits more than once. Each hit counts on its own."
     },
     "status": {
       "name": "Status",
-      "text": "A dead card. It does nothing for you and cannot be sharpened — only removed, at a campfire or shop."
+      "text": "Does nothing. Remove it at a campfire or shop."
     },
     "retain": {
       "name": "Retain",
-      "text": "Stays in your hand at the end of the turn instead of being discarded."
+      "text": "Stays in your hand at the end of your turn."
     },
     "innate": {
       "name": "Innate",
-      "text": "Guaranteed to be in your opening hand at the start of every fight."
+      "text": "Always in your opening hand."
     },
     "ethereal": {
       "name": "Ethereal",
-      "text": "Burns away — exhausted for the rest of the fight — if it is still in your hand when your turn ends."
+      "text": "Burned if it is still in your hand at the end of your turn."
     },
     "x_cost": {
       "name": "X",
-      "text": "Spends ALL your remaining energy when played. Its damage or Block scales with how much you spent."
+      "text": "Spends all your energy. Stronger for each energy spent."
     },
     "frail": {
       "name": "Frail",
-      "text": "Block gained while this is stacked is reduced by a quarter. Artifact can ward it off before it lands."
+      "text": "Block you gain is cut by a quarter."
     },
     "thorns": {
       "name": "Thorns",
-      "text": "A direct attack landed on the carrier reflects this much damage back at whoever threw it."
+      "text": "Anything that attacks it takes this much damage back."
     },
     "artifact": {
       "name": "Artifact",
-      "text": "One stack blocks one debuff — Expose, Poison, or Frail — before it lands, then is spent."
+      "text": "Each stack blocks one debuff."
     },
     "intangible": {
       "name": "Intangible",
-      "text": "Any hit that gets past your Block is capped at 1 damage, then one stack is spent. Block still works exactly as normal — this only limits what gets through."
+      "text": "Each stack cuts one unblocked hit to 1 damage."
     },
     "buffer": {
       "name": "Buffer",
@@ -123,98 +123,98 @@
     },
     "plated_armour": {
       "name": "Plated Armour",
-      "text": "Block that survives the round instead of resetting to 0 — it only decays by 1 when a hit still gets HP through despite it."
+      "text": "Block that stays between rounds. Loses 1 when a hit gets through."
     },
     "light": {
       "name": "Light",
-      "text": "The Lightbearer's own resource. It banks across turns instead of resetting — some cards fill it, others spend it for a bigger effect."
+      "text": "The Lightbearer's resource. Kept between turns. Some cards spend it."
     },
     "mend": {
       "name": "Heal an ally",
-      "text": "Heals your ally directly, up to their max health."
+      "text": "Heals your ally, up to their max health."
     },
     "heal": {
       "name": "Heal",
-      "text": "Heals you directly, up to your max health."
+      "text": "Heals you, up to your max health."
     },
     "power": {
       "name": "Power",
-      "text": "Never discarded once played — it stays in play for the rest of the fight, and its effect fires again at the end of every one of your turns, including this one. Playing a second copy stacks it."
+      "text": "Stays in play all fight. Triggers at the end of each of your turns. Copies stack."
     },
     "scry": {
       "name": "Scry",
-      "text": "Look at the top cards of your draw pile and bin any of them — your ally sees the reveal too. Whatever you keep stays on top, in the same order."
+      "text": "Look at the top cards of your draw pile. Discard any. The rest stay on top."
     },
     "discard": {
       "name": "Discard",
-      "text": "Sends cards straight to your discard pile without playing them. Some cards get stronger for every card sitting in your discard pile — including the ones your hand loses at the end of every turn, not just ones you discarded on purpose."
+      "text": "Puts cards in your discard pile without playing them."
     },
     "hoard": {
       "name": "Hoard",
-      "text": "Hoard N: the card gets N more for every card in your discard pile when you play it. The number on the card already counts the pile you have now."
+      "text": "Hoard N: N more for each card in your discard pile."
     },
     "cleave": {
       "name": "Cleave",
-      "text": "Deals its damage to the Titan AND every one of its adds still standing, instead of a single target."
+      "text": "Hits the beast and each of its adds."
     },
     "reach": {
       "name": "Reach",
-      "text": "Touches your OWN draw pile directly instead of just drawing from it — puts a card on top, shuffles one in at random, or pulls a named card straight into your hand."
+      "text": "Puts a card on top of your draw pile, shuffles one in, or pulls one to your hand."
     },
     "condition": {
       "name": "Conditional",
-      "text": "Pays an extra bonus, on top of its printed effect, only when its stated condition holds when the card resolves — being your 3rd card or later this turn, your ally hanging off the ground, or you standing at or above the sigil. The printed numbers are always yours regardless; the condition only ever adds."
+      "text": "Gives an extra bonus only when its condition is met."
     },
 
     "_comment_moves": "Below: the beast's telegraphed moves. Same vocabulary rules as the cards — the intent tag NAMES the move and prints its number, and the explanation lives here, one right-click away. Ids match the move `type` in bosses.json. Added 2026-08-16: the tag had started explaining itself inline ('Sweep 8 — hits you both'), which is the card-text problem all over again.",
 
     "attack": {
       "name": "Attack",
-      "text": "A single hunter, the one the beast is turned toward. Your Block comes off it first."
+      "text": "Hits the hunter the beast is facing. Block absorbs it first."
     },
     "attack_all": {
       "name": "Sweep",
-      "text": "Hits BOTH hunters for the full amount, and shakes each of you down to the hold below. Block on one of you does nothing for the other."
+      "text": "Hits both hunters and knocks each down one hold."
     },
     "swipe_high": {
       "name": "Lash the flank",
-      "text": "Only catches hunters off the ground. Standing at the base is the safe place to be this round."
+      "text": "Hits only hunters off the ground."
     },
     "claw_sweep": {
       "name": "Claw Sweep",
-      "text": "Only reaches hunters climbed to the Height on the badge or higher, and throws each one back down below it. Anyone lower is out of reach."
+      "text": "Hits hunters at or above the Height shown and knocks them below it."
     },
     "swipe_low": {
       "name": "Stamp",
-      "text": "Only catches hunters still on the ground. Anyone already climbing is above it."
+      "text": "Hits only hunters on the ground."
     },
     "leech": {
       "name": "Drain",
-      "text": "Hits the hunter it is turned toward, and the beast heals for what it takes."
+      "text": "Hits the hunter it faces. The beast heals by the damage dealt."
     },
     "rift": {
       "name": "Wrench apart",
-      "text": "Hits both hunters, and gets worse the further apart you are — 2 more damage for every Height between you. Climb together and it is just the base number."
+      "text": "Hits both hunters. +2 damage for each Height between you."
     },
     "block": {
       "name": "Defend",
-      "text": "The beast guards. Damage comes off its Block before its health, and the Block is gone by its next turn."
+      "text": "The beast gains block. It is gone by its next turn."
     },
     "enrage": {
       "name": "Enrage",
-      "text": "Permanently raises every attack it makes for the rest of the fight. A soft timer: the longer the fight runs, the harder it hits."
+      "text": "The beast's attacks get stronger for the rest of the fight."
     },
     "regen": {
       "name": "Recover",
-      "text": "The beast heals. Damage you have already dealt is not lost, but the clock just moved against you."
+      "text": "The beast heals."
     },
     "shift_sigil": {
       "name": "Shift its sigil",
-      "text": "The weak point moves to a new Height, and any damage banked into the old one is lost. Whatever you climbed may now be the wrong place."
+      "text": "The weak point moves to a new Height."
     },
     "curse": {
       "name": "Curse",
-      "text": "A status card lands in the targeted hunter's discard pile — a dead card that costs them a draw once it comes up."
+      "text": "Puts a useless card in the hunter's discard pile."
     }
   }
 }

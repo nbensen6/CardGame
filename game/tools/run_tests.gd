@@ -12491,9 +12491,9 @@ func _test_player_block_keyword_is_not_shadowed_by_the_boss_move() -> void:
 	var boss_kw := Content.keyword("block")
 	_expect(not player_kw.is_empty() and not boss_kw.is_empty(),
 		"both the player's Block keyword and the beast's Defend move keyword exist")
-	_expect(String(player_kw.get("text", "")).find("beast guards") == -1,
+	_expect(String(player_kw.get("name", "")) == "Block" and player_kw.get("text") != boss_kw.get("text"),
 		"the player's Block keyword is not the beast's Defend text")
-	_expect(String(boss_kw.get("text", "")).find("beast guards") != -1,
+	_expect(String(boss_kw.get("name", "")) == "Defend" and String(boss_kw.get("text", "")).contains("beast"),
 		"the beast move keyword 'block' is still Defend, untouched (bosses.json move types match it verbatim)")
 	var host := GameHost.new(LocalTransport.new(), 1, 2)
 	_kept.append(host)
