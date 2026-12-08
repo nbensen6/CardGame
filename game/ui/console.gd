@@ -95,6 +95,11 @@ func _ready() -> void:
 	_line.placeholder_text = "help"
 	_line.add_theme_font_size_override("font_size", 14)
 	_line.text_submitted.connect(_submit)
+	# Enter runs the line and leaves you typing (Nick, 2026-12-07: "make it so
+	# i dont have to reclick to type"). A LineEdit stops editing on submit by
+	# default; _submit() also takes focus back from anything the command
+	# rebuilt (a dealt hand, an opened screen).
+	_line.keep_editing_on_text_submit = true
 	# The LineEdit swallows the key that OPENED the console otherwise, and a
 	# console that types a backtick into itself every time is a small papercut
 	# you hit on literally every use.
@@ -193,6 +198,15 @@ func _submit(text_in: String) -> void:
 	_at = _history.size()
 	_say("[color=#6f7684]> " + text + "[/color]")
 	_say(run(text))
+	_refocus.call_deferred()
+
+
+## Back to typing after a command, unless the command closed the console
+## (`deck` gets out of the way of the screen it opens).
+func _refocus() -> void:
+	if _panel.visible and is_instance_valid(_line):
+		_line.grab_focus()
+		_line.edit()
 
 
 ## Pure half of the append-and-cap rule above: appending a submitted line and
