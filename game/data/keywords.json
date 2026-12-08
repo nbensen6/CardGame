@@ -15,7 +15,7 @@
     },
     "rhythm": {
       "name": "Rhythm",
-      "text": "Goes up by 1 every time you land a timed card this turn. Resets at the end of your turn, so Rhythm cards want to be chained in one go."
+      "text": "The Frog's combo. Cards that say \"+N per Rhythm\" get N more for each Rhythm you have: at Rhythm 3, Flurry Hop deals 2 + 2 + 2 + 2 = 8. Build it with cards that say \"Rhythm N\", and every timed card you land adds 1 more. Playing cards does not use it up, but it resets at the end of your turn, so build it first, then play your per-Rhythm cards."
     },
     "strength": {
       "name": "Strength",
