@@ -33042,6 +33042,19 @@ func _test_frog_hud_counts_rhythm_not_burn() -> void:
 	_expect(not Content.keyword("burn").is_empty() and not Content.keyword("rhythm").is_empty(),
 		"both words have a rule to show")
 	hud.set_piles(5, 0, 7, true, {})
+	# Nick, 2026-12-08: right-click the pill for what its word means.
+	var asked := []
+	hud.counter_pressed.connect(func(k: String) -> void: asked.append(k))
+	var rc := InputEventMouseButton.new()
+	rc.button_index = MOUSE_BUTTON_RIGHT
+	rc.pressed = true
+	pill.gui_input.emit(rc)
+	hud.set_piles(5, 0, 7, true, frog)
+	pill.gui_input.emit(rc)
+	_expect(asked == ["burn", "rhythm"], "right-clicking the pill explains Burn, or the Frog's Rhythm: %s" % [asked])
+	_expect(not Content.keyword("burn").is_empty() and not Content.keyword("rhythm").is_empty(),
+		"both words have a rule to show")
+	hud.set_piles(5, 0, 7, true, {})
 	_expect((pill.find_child("Name", true, false) as Label).text == "Burn"
 		and (hud._pile_counts[2] as Label).text == "7", "switching to the Goblin puts Burn back")
 	hud.free()
