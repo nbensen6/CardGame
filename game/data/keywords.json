@@ -11,7 +11,7 @@
     },
     "expose": {
       "name": "Expose",
-      "text": "Each stack adds 4 damage to one hit. Kept while you are below the weak point."
+      "text": "Each stack adds 4 damage to one hit at the weak point. Lower hits don't use it up."
     },
     "rhythm": {
       "name": "Rhythm",
