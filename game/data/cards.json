@@ -167,7 +167,7 @@
     "oil_can": {"name": "Oil Can", "rarity": "common", "type": "skill", "icon": "strength", "cost": 0, "strength": 2, "target": "self", "text": "Strength 2."},
     "scrap_heap": {"name": "Scrap Heap", "rarity": "common", "type": "skill", "icon": "burn", "cost": 0, "exhaust_pick": true, "block": 6, "target": "self", "text": "Gain 6 Block. Burn a card."},
     "build_drone": {"retired": true, "name": "Build Drone", "rarity": "uncommon", "type": "skill", "icon": "gadget", "cost": 1, "create": "drone,winch,bulwark", "text": "Build one: Shield Drone, Winch or Bulwark."},
-    "drone": {"name": "Shield Drone", "rarity": "uncommon", "type": "skill", "icon": "lift", "cost": 0, "ally_block": 6, "ally_grip": 1, "target": "ally", "text": "Ally gains 6 Block. Ally climbs 1."},
+    "drone": {"name": "Shield Drone", "rarity": "uncommon", "type": "skill", "icon": "lift", "cost": 0, "ally_block": 3, "ally_grip": 1, "target": "ally", "text": "Ally gains 3 Block. Ally climbs 1."},
     "rivet_gun": {"name": "Rivet Gun", "rarity": "common", "type": "attack", "icon": "volley", "cost": 1, "damage": 2, "hits": 3, "vulnerable": 1, "target": "enemy", "text": "Deal 2 damage 3 times. Expose 1."},
     "scrap_shield": {"name": "Scrap Shield", "rarity": "uncommon", "type": "skill", "icon": "burn", "cost": 1, "block": 3, "block_per_exhausted": 2, "ally_block": 3, "target": "ally", "text": "All players gain 3 Block and an additional 2 per card burned."},
     "flamethrower": {"name": "Flamethrower", "rarity": "uncommon", "type": "attack", "icon": "fire", "cost": 2, "damage": 5, "wound": 3, "target": "enemy", "text": "Deal 5 damage. Poison 3."},
