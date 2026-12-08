@@ -611,8 +611,11 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 	var scale := 0.0
 	if hit:
 		scale = 1.0 if quality >= TIMING_PERFECT else (Feel.TIMING_GOOD_SCALE if quality >= TIMING_GOOD else 0.0)
-	var exhausted := ps.exhaust_pile.size()
-	var discarded := ps.discard_pile.size()  # backlog #62 — read BEFORE this play's own
+	# play_card() files the card in its pile BEFORE this runs, so the card being
+	# played is not counted: Refuse Wall with an empty discard pile gave 3 Block,
+	# not 2 (Nick, 2026-12-08: "is the card counting itself?").
+	var exhausted := ps.exhaust_pile.size() - (1 if ps.exhaust_pile.has(card) else 0)
+	var discarded := ps.discard_pile.size() - (1 if ps.discard_pile.has(card) else 0)  # backlog #62 — read BEFORE this play's own
 	# effects (including its own `discard`, resolved later in play_card) touch the pile,
 	# same "counts only earlier plays" idiom damage_per_exhausted already uses.
 	var prior := int(ps.play_counts.get(card.id, 0))

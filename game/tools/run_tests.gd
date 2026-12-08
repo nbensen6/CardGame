@@ -11438,8 +11438,8 @@ func _test_spent_enchanted_block_per_exhausted_counts_its_own_burn() -> void:
 	var idx := _first_playable(combat, 0)
 	ps.hand[idx] = ps.hand[idx].enchanted_copy("spent")
 	combat.play_card(0, idx)
-	_expect(ps.combatant.block == 7 and ps.exhaust_pile.size() == 1,
-		"a Spent-enchanted Pressure Valve counts its own burn: 4 + 3*1 = 7, unlike Detonator's exhaust_pick")
+	_expect(ps.combatant.block == 4 and ps.exhaust_pile.size() == 1,
+		"a Spent-enchanted Pressure Valve does not count its own burn: 4 + 3*0 = 4 (a card never counts itself, Nick 2026-12-08)")
 
 
 ## backlog #86 duty 2: preview()'s `ally_blk` used to read only `card.ally_block`,
@@ -11515,7 +11515,7 @@ func _test_backlog86_melded_ally_block_scales_by_discard_too() -> void:
 	ps.discard_pile.append(_slash())
 	ps.discard_pile.append(_slash())    # two cards already in the discard pile
 	combat.play_card(0, 0)              # play the fused card
-	_expect(ps.combatant.block == 9 and mate.combatant.block == 12,
+	_expect(ps.combatant.block == 7 and mate.combatant.block == 10,   # 3 + 2*2, 6 + 2*2: the fused card does not count itself
 		"a melded ally_block card scales the ally's share by block_per_discarded too, not just the flat ally_block")
 
 
@@ -16380,8 +16380,8 @@ func _test_damage_per_discarded_scales_with_pile_size() -> void:
 	ps.hand = [_trash_strike()]
 	var boss_hp := combat.boss.hp
 	combat.play_card(0, 0)
-	_expect(boss_hp - combat.boss.hp == 5,
-		"Trash Strike counts the pile including itself once played: 2 base + 1*3 = 5")
+	_expect(boss_hp - combat.boss.hp == 4,
+		"Trash Strike counts the pile but not itself: 2 base + 1*2 = 4")
 
 
 func _test_block_per_discarded_scales_with_pile_size() -> void:
@@ -16390,8 +16390,16 @@ func _test_block_per_discarded_scales_with_pile_size() -> void:
 	ps.discard_pile = [_slash()]  # 1 already sitting in the pile
 	ps.hand = [_refuse_wall()]
 	combat.play_card(0, 0)
-	_expect(ps.combatant.block == 4,
-		"Refuse Wall counts the pile including itself once played: 2 base + 1*2 = 4")
+	_expect(ps.combatant.block == 3,
+		"Refuse Wall counts the pile but not itself: 2 base + 1*1 = 3 [block=%d]" % ps.combatant.block)
+	# Nick, 2026-12-08: "i played it with none in my discard and got 3 block".
+	var c2 := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	var p2: PlayerState = c2.players[0]
+	p2.discard_pile = []
+	p2.hand = [_refuse_wall()]
+	c2.play_card(0, 0)
+	_expect(p2.combatant.block == 2,
+		"Refuse Wall with an empty discard pile gains exactly its 2 Block [block=%d]" % p2.combatant.block)
 
 
 ## Cull the Deck both scales off the discard pile AND forces one more card out
@@ -16405,8 +16413,8 @@ func _test_cull_the_deck_does_not_count_its_own_forced_discard() -> void:
 	ps.hand = [_cull_the_deck(), _slash()]
 	var before: int = combat.boss.hp
 	combat.play_card(0, 0)
-	_expect(before - combat.boss.hp == 4,
-		"Cull the Deck's own bonus counts itself in the pile (3 base + 1*1) but not the card its own discard forces out")
+	_expect(before - combat.boss.hp == 3,
+		"Cull the Deck counts neither itself nor the card its own discard forces out (3 base + 1*0) [dealt=%d]" % (before - combat.boss.hp))
 	_expect(ps.discard_pile.size() == 2,
 		"both Cull the Deck and the card it forced out end up in the discard pile")
 
@@ -33020,6 +33028,19 @@ func _test_frog_hud_counts_rhythm_not_burn() -> void:
 	hud.set_piles(5, 0, 7, true, frog)
 	_expect((pill.find_child("Name", true, false) as Label).text == "Rhythm", "the pill reads Rhythm")
 	_expect((hud._pile_counts[2] as Label).text == "3", "and shows Rhythm, not the Burn pile")
+	hud.set_piles(5, 0, 7, true, {})
+	# Nick, 2026-12-08: right-click the pill for what its word means.
+	var asked := []
+	hud.counter_pressed.connect(func(k: String) -> void: asked.append(k))
+	var rc := InputEventMouseButton.new()
+	rc.button_index = MOUSE_BUTTON_RIGHT
+	rc.pressed = true
+	pill.gui_input.emit(rc)
+	hud.set_piles(5, 0, 7, true, frog)
+	pill.gui_input.emit(rc)
+	_expect(asked == ["burn", "rhythm"], "right-clicking the pill explains Burn, or the Frog's Rhythm: %s" % [asked])
+	_expect(not Content.keyword("burn").is_empty() and not Content.keyword("rhythm").is_empty(),
+		"both words have a rule to show")
 	hud.set_piles(5, 0, 7, true, {})
 	_expect((pill.find_child("Name", true, false) as Label).text == "Burn"
 		and (hud._pile_counts[2] as Label).text == "7", "switching to the Goblin puts Burn back")
