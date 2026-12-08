@@ -523,6 +523,7 @@ func _initialize() -> void:
 				print("HAND unknown card id '%s'" % cid)
 				continue
 			ch.players[who].hand.append(made)
+		ch.deal_offers(ch.players[who])   # Build Tool's three tools
 		ch.players[who].energy = 9   # so nothing is greyed out as unaffordable
 		print("HAND %s" % ", ".join(ids))
 		Session.host._broadcast_state()

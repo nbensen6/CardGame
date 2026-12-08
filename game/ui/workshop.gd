@@ -20,10 +20,13 @@ var _row: BoxContainer
 var _cards: Array[Control] = []
 var _head: Label
 var _built := false
+var _burn := false   # Build Tool (Nick, 2026-12-07): the tool it builds has Burn
 
 
-static func open(host: Node, tools: PackedStringArray, character: String, card_name: String) -> Workshop:
+static func open(host: Node, tools: PackedStringArray, character: String, card_name: String,
+		burn: bool = false) -> Workshop:
 	var w := Workshop.new()
+	w._burn = burn
 	w._tools = tools
 	w._character = character
 	w._title = card_name
@@ -96,6 +99,10 @@ func _tool(id: String) -> Control:
 	d["character"] = _character
 	d["index"] = 0
 	d["playable"] = true
+	if _burn:   # say so on the face: what you build is what you get
+		d["burn"] = true
+		d["text"] = (String(d.get("text", "")) + " Burn.").strip_edges()
+		d["keywords"] = [{"id": "burn"}]
 	var cv := CardView.new()
 	holder.add_child(cv)
 	cv.setup(d, true, false)

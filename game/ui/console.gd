@@ -322,6 +322,7 @@ func _cmd_hand(a: PackedStringArray) -> String:
 	if cards.is_empty():
 		return "no card matched"
 	_combat().players[_slot()].hand = cards
+	_combat().deal_offers(_combat().players[_slot()])
 	_push()
 	return "dealt %d card(s) to hunter %d" % [cards.size(), _slot()]
 
@@ -335,6 +336,7 @@ func _cmd_add(a: PackedStringArray) -> String:
 		return "no card matched"
 	for c in cards:
 		_combat().players[_slot()].hand.append(c)
+	_combat().deal_offers(_combat().players[_slot()])
 	_push()
 	return "added %d card(s)" % cards.size()
 

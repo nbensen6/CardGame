@@ -758,6 +758,7 @@ func _dev_hand() -> void:
 		if dealt.is_empty():
 			continue
 		ps.hand = dealt
+		_run.combat.deal_offers(ps)
 
 
 func _build_private(pi: int) -> Dictionary:
@@ -951,13 +952,13 @@ func _keywords_of(c: Card) -> Array:
 		ids.append("armoured")
 	if c.taunt:
 		ids.append("taunt")
-	if c.exhaust_pick or c.damage_per_exhausted > 0 or c.block_per_exhausted > 0:
+	if c.exhaust_pick or c.damage_per_exhausted > 0 or c.block_per_exhausted > 0 or c.burn or c.create_burn:
 		ids.append("burn")
 	if c.enchant != "":
 		ids.append("enchant")
 	if c.ally_energy > 0:
 		ids.append("energy")
-	if c.create != "":
+	if c.create != "" or c.create_pool != "" or c.create_offer > 0:
 		ids.append("build")
 	if c.prepare != "":
 		ids.append("prime")
@@ -1162,6 +1163,8 @@ static func _card_fx(c: Card) -> Dictionary:
 		"dexterity": c.dexterity, "frail": c.frail, "thorns": c.thorns,
 		"draw": c.draw, "taunt": c.taunt, "rhythm": c.rhythm,
 		"create": c.create, "prepare": c.prepare, "meld": c.meld,
+		"burn": c.burn, "create_burn": c.create_burn,
+		"create_pool": c.create_pool, "create_offer": c.create_offer,
 		"exhaust_pick": c.exhaust_pick, "cheapen_pick": c.cheapen_pick,
 		"cheapen_amount": c.cheapen_amount,
 		"pull_ally": c.pull_ally, "sac_ally_grip": c.sac_ally_grip,

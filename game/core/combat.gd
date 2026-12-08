@@ -155,6 +155,8 @@ func _init(decks: Array, combatants: Array, p_boss: Boss, seed_value: int = 0,
 			_apply_passive(ps, player_passives[i])
 		ps.draw_pile = (decks[i] as Array).duplicate()
 		_shuffle(ps.draw_pile)
+		for dc in ps.draw_pile:
+			_deal_offer(dc)
 		players.append(ps)
 
 ## Set a hunter's character signature passive (constant for the run).
@@ -407,6 +409,12 @@ func _meld_cards(a: Card, b: Card) -> Card:
 		"cheapen_amount": maxi(a.cheapen_amount, b.cheapen_amount),
 		"prepare": a.prepare if a.prepare != "" else b.prepare,
 		"create": a.create if a.create != "" else b.create,
+		# Build Tool (Nick, 2026-12-07): its pool, offer and Burn travel with
+		# whichever side's create won above; Burn ORs like retain/ethereal.
+		"create_pool": a.create_pool if (a.create != "" or a.create_pool != "") else b.create_pool,
+		"create_offer": a.create_offer if (a.create != "" or a.create_pool != "") else b.create_offer,
+		"create_burn": a.create_burn if (a.create != "" or a.create_pool != "") else b.create_burn,
+		"burn": a.burn or b.burn,
 		"timed": a.timed or b.timed,
 		"timed_hits": maxi(a.timed_hits, b.timed_hits),
 		"timed_grip": a.timed_grip + b.timed_grip,
@@ -987,7 +995,7 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 	# lines down (backlog #86 duty 2).
 	if card.timed and not timing_hit and enchant_effect == "auto_nail":
 		timing_quality = TIMING_PERFECT
-	if enchant_effect == "self_exhaust":  # "Spent" (backlog #50) — leaves the fight instead
+	if enchant_effect == "self_exhaust" or card.burn:  # "Spent" (backlog #50), or Burn (a built tool from Build Tool) — leaves the fight instead
 		ps.exhaust_pile.append(card)
 	elif card.type == "power":  # backlog #57 — never discarded; stays in play, stacking
 		# {stacks, value, effect, name}: `value` sums the PLAYED card's own
@@ -1179,15 +1187,22 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 		lifted.foothold = mini(lifted.foothold + ally_climbed, FOOTHOLD_MAX)
 		_log("%s plays %s — lifts %s (+%d Height, now %d)." % [who, card.name, lifted.combatant.name, ally_climbed, lifted.foothold])
 		_lift_roped_ally(ally_index(pi), lifted_before)  # the lifted ally might themselves be roped (#86 duty 2)
-	if card.create != "":
+	if card.create != "" or card.create_pool != "":
 		# The Workshop (Nick, 2026-12-06): a card offering several tools builds
 		# the one the player picked. A pick it doesn't offer, or none (a peer
 		# without the screen, a test), takes the first.
+		if card.create == "":
+			_deal_offer(card)   # made mid-fight, never dealt
 		var options := card.build_options()
 		var pick := build if options.has(build) else (options[0] if not options.is_empty() else card.create)
 		var built := Content.make_card(pick)
+		if card.create_burn:
+			# Build Tool (Nick, 2026-12-07): the tool is a one-off.
+			built.burn = true
+			built.text = (built.text + " Burn.").strip_edges()
 		ps.hand.append(built)
 		_log("%s plays %s — builds %s." % [who, card.name, built.name])
+		_deal_offer(card)   # a fresh three for the next time it is drawn
 	if card.exhaust_pick:  # Burn Coal / Catapult — sacrifice a chosen card
 		if sac_card != null:
 			ps.hand.erase(sac_card)
@@ -1381,6 +1396,7 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 			# promise (see resolve_scry()'s own comment on why the floor exists).
 			if ps.scry_floor >= 0 and found < ps.scry_floor:
 				ps.scry_floor -= 1
+			_deal_offer_if_new(pulled)
 			ps.hand.append(pulled)
 			_log("%s plays %s — pulls %s from the draw pile." % [who, card.name, pulled.name])
 		else:
@@ -2180,7 +2196,9 @@ func _draw(ps: PlayerState, n: int) -> void:
 			ps.discard_pile.clear()
 			_shuffle(ps.draw_pile)
 			reshuffled = true
-		ps.hand.append(ps.draw_pile.pop_back())
+		var drawn: Card = ps.draw_pile.pop_back()
+		_deal_offer_if_new(drawn)
+		ps.hand.append(drawn)
 	# backlog #86 duty 2: same fix as _peek_top()'s own reshuffle-mid-batch
 	# case just below — a reshuffle here REPLACES ps.draw_pile outright, so a
 	# scry_floor recorded before this draw (an open Scry batch, ps.scry_floor
@@ -2308,6 +2326,7 @@ func _draw_innate(ps: PlayerState, cap: int) -> int:
 	var pulled := 0
 	for c in ps.draw_pile:
 		if c.innate and pulled < cap:
+			_deal_offer_if_new(c)
 			ps.hand.append(c)
 			pulled += 1
 		else:
@@ -2321,6 +2340,29 @@ func _shuffle(arr: Array) -> void:
 		var tmp = arr[i]
 		arr[i] = arr[j]
 		arr[j] = tmp
+
+## Build Tool (Nick, 2026-12-07: "a random selection of all the build cards"):
+## deal its Workshop offer, create_offer different tools from create_pool,
+## through `_rng` so a seeded fight deals the same ones. Sets `create`, which
+## everything downstream (the Workshop, play_card's pick check, saves) reads.
+## Deal a card its offer if it has none yet: one made mid-fight (a tutor, a
+## shuffle-in, a dev hand) never went through the deal at the start.
+func _deal_offer_if_new(card: Card) -> void:
+	if card != null and card.create == "":
+		_deal_offer(card)
+
+## Every card in a hunter's hand that has no offer yet gets one. For code
+## outside Combat that puts cards straight into a hand.
+func deal_offers(ps: PlayerState) -> void:
+	for c in ps.hand:
+		_deal_offer_if_new(c)
+
+func _deal_offer(card: Card) -> void:
+	if card == null or card.create_pool == "" or card.create_offer <= 0:
+		return
+	var pool := Array(Card.split_build(card.create_pool))
+	_shuffle(pool)
+	card.create = ",".join(PackedStringArray(pool.slice(0, mini(card.create_offer, pool.size()))))
 
 func _check_end() -> bool:
 	if boss.is_dead():

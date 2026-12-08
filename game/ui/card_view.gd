@@ -1459,11 +1459,11 @@ const PAINTED_FRAMES := {
 	"frog": {"tex": "res://assets/cardart/frame/frog.png", "size": Vector2(1152, 1536),
 		"margins": [200, 200, 60, 160], "plate": Rect2(190, 30, 915, 150),
 		"window": Rect2(44, 210, 1063, 675), "panel": Rect2(60, 925, 1032, 540),
-		"cost": Vector3(122, 117, 53), "gem": Vector3(1078, 1448, 20)},
+		"cost": Vector3(120.5, 113.4, 53), "gem": Vector3(1078, 1448, 20)},
 	"goblin_mech": {"tex": "res://assets/cardart/frame/goblin_mech.png", "size": Vector2(1152, 1536),
 		"margins": [200, 200, 60, 160], "plate": Rect2(180, 35, 930, 135),
 		"window": Rect2(36, 195, 1079, 690), "panel": Rect2(55, 915, 1040, 560),
-		"cost": Vector3(110, 107, 52), "gem": Vector3(1069, 1448, 30)},
+		"cost": Vector3(109.3, 106.0, 52), "gem": Vector3(1069, 1448, 30)},
 }
 
 
@@ -1705,6 +1705,38 @@ func _lab_ink(l: Label, face: String, size: int) -> void:
 	l.add_theme_constant_override("shadow_offset_y", 1)
 
 
+## The cost digit, its ink centred on the coin's centre. A Label centred in
+## the coin rect rounds its text offset to whole card units, a quarter of the
+## digit at the size a card is read (Nick, 2026-12-07: "the 2 in drumroll is
+## not in the center of its circle"). So the box is the text's own, placed at
+## float positions, and lifted so the figure (cap-high, on the baseline), not
+## the line box with its descender, sits on the centre. Glyphs also snap to
+## whole units of the label's own space, so it is drawn DIGIT_K times larger
+## and scaled back down: the snap shrinks to a quarter unit.
+const DIGIT_CAP := 0.80   # lifts the line box so the figure, not the box, centres (measured on renders)
+const DIGIT_K := 4
+func _place_digit(l: Label, r: Rect2) -> void:
+	var f := lab_font(COST_FACE)
+	var fs := l.get_theme_font_size("font_size")
+	var w := f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var c := r.get_center()
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	l.add_theme_font_size_override("font_size", fs * DIGIT_K)
+	l.add_theme_constant_override("shadow_offset_y", DIGIT_K)
+	var k := float(DIGIT_K)
+	var at := Vector2(c.x - w * 0.5, c.y - f.get_ascent(fs) + DIGIT_CAP * fs * 0.5)
+	# Controls snap to whole units of their parent, so the box goes on the
+	# unit below and the rest is a margin inside, in the label's finer units.
+	var whole := at.floor()
+	var pad := StyleBoxEmpty.new()
+	pad.content_margin_left = (at.x - whole.x) * k
+	pad.content_margin_top = (at.y - whole.y) * k
+	l.add_theme_stylebox_override("normal", pad)
+	_place(l, Rect2(whole, Vector2(w + 3.0, f.get_height(fs) + 3.0) * k))
+	l.scale = Vector2.ONE / k
+
+
 func _build_mock_frame(spec: Dictionary) -> void:
 	var w := custom_minimum_size.x
 	var h := custom_minimum_size.y
@@ -1940,7 +1972,7 @@ func _build_mock_frame(spec: Dictionary) -> void:
 		cn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_lab_ink(cn, COST_FACE, int(round(cr.size.x * 0.62)))
 		cn.add_theme_color_override("font_color", Color.WHITE)
-		_place(cn, cr)
+		_place_digit(cn, cr)
 	elif shows_cost(_data):
 		var style := String(spec["cost"])
 		var fill_t: Color = hues[1]
@@ -2496,19 +2528,22 @@ func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
 		var pf: Dictionary = spec["painted"]
 		var pc: Vector3 = pf["cost"]
 		var ps := cr.size.x / (2.0 * pc.z)
-		var sock := TextureRect.new()
-		sock.texture = painted_socket(pf)
-		sock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		sock.stretch_mode = TextureRect.STRETCH_SCALE
-		sock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# A Sprite2D under an anchor on the whole unit: a Control snaps to whole
+		# units of the card, which put the well up to half a unit off the digit.
 		var sr := pc.z * SOCKET_OUTER * ps
-		_place(sock, Rect2(cr.get_center() - Vector2(sr, sr), Vector2(sr, sr) * 2.0))
+		var whole := cr.get_center().floor()
+		var anchor := _place(Control.new(), Rect2(whole, Vector2.ZERO))
+		var sock := Sprite2D.new()
+		sock.texture = painted_socket(pf)
+		sock.position = cr.get_center() - whole
+		sock.scale = Vector2.ONE * (2.0 * sr / sock.texture.get_width())
+		anchor.add_child(sock)
 		var pn := _label(str(int(_data.get("cost", 0))), int(round(cr.size.x * 0.62)))
 		pn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		pn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_lab_ink(pn, COST_FACE, int(round(cr.size.x * 0.62)))
 		pn.add_theme_color_override("font_color", Color.WHITE)
-		_place(pn, cr)
+		_place_digit(pn, cr)
 	elif shows_cost(_data):
 		var tint := seat_tint(who)
 		var ring_w := maxf(2.0 * k, 1.5)
@@ -2525,7 +2560,7 @@ func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
 		cn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_lab_ink(cn, COST_FACE, int(round(cr.size.x * 0.62)))
 		cn.add_theme_color_override("font_color", Color.WHITE)
-		_place(cn, cr)
+		_place_digit(cn, cr)
 	# Every label onto its MSDF font, as the framed card does (_lab_round):
 	# without it the borderless text was plain bitmaps, soft at any scale.
 	_crispen(ink)
@@ -3029,6 +3064,10 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 		out.append("%s %d." % [_kw("Scry", "scry", kw, rich), int(fx["scry"])])
 	if String(fx.get("create", "")) != "":
 		out.append(build_line(String(fx["create"])))
+		if bool(fx.get("create_burn", false)):   # Build Tool (Nick, 2026-12-07)
+			out.append("It has %s." % _kw("Burn", "burn", kw, rich))
+	if bool(fx.get("burn", false)):
+		out.append("%s." % _kw("Burn", "burn", kw, rich))
 	if String(fx.get("prepare", "")) != "":
 		out.append("Primed for next turn.")
 	# backlog #86 duty 2 — Reach (#68: topdeck/shuffle_in/tutor) had the same

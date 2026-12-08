@@ -79,6 +79,13 @@ static func card_rarity(id: String) -> String:
 	var cards: Dictionary = _read_json(CARDS_PATH).get("cards", {})
 	return String((cards.get(id, {}) as Dictionary).get("rarity", "common"))
 
+## Whether a card is retired: kept in cards.json (tests and old saves still
+## build it) but in no deck or pool. The six one-tool build cards were retired
+## for Build Tool (Nick, 2026-12-07).
+static func card_retired(id: String) -> bool:
+	var cards: Dictionary = _read_json(CARDS_PATH).get("cards", {})
+	return bool((cards.get(id, {}) as Dictionary).get("retired", false))
+
 ## A card's DERIVED archetype tags (Card.archetype_tags(), backlog #72) by id,
 ## for a reward roll weighing many candidates without building a full Card for
 ## each one — same shape and reason as card_rarity() above.

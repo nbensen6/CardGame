@@ -49,6 +49,11 @@ var ally_grip_per_rhythm: int  # bonus ALLY Height per Rhythm (Hopscotch: "All p
 var create: String     # card id this card builds and adds to your hand (Goblin Mech);
                        # several ids, comma-separated, open the Workshop: you pick one
                        # (Nick, 2026-12-06) -- see build_options()
+var create_pool: String # Build Tool (Nick, 2026-12-07): every tool it can build; Combat deals
+                       # `create` from it, create_offer at a time, each fight and after each play
+var create_offer: int  # how many tools from create_pool the Workshop offers
+var create_burn: bool  # the tool it builds comes with Burn
+var burn: bool         # Burn: played, it goes to the burn pile for the rest of the fight
 var pull_ally: int     # grapple the ally UP to your Height, if the gap is within this
 var block_per_play: int # extra Block for each earlier time you've played this card this fight
 var damage_per_exhausted: int # bonus damage per card burned to the exhaust pile this fight (Goblin)
@@ -172,6 +177,10 @@ static func from_dict(d: Dictionary) -> Card:
 	c.ally_grip = int(d.get("ally_grip", 0))
 	c.ally_grip_per_rhythm = int(d.get("ally_grip_per_rhythm", 0))
 	c.create = String(d.get("create", ""))
+	c.create_pool = String(d.get("create_pool", ""))
+	c.create_offer = int(d.get("create_offer", 0))
+	c.create_burn = bool(d.get("create_burn", false))
+	c.burn = bool(d.get("burn", false))
 	c.pull_ally = int(d.get("pull_ally", 0))
 	c.block_per_play = int(d.get("block_per_play", 0))
 	c.damage_per_exhausted = int(d.get("damage_per_exhausted", 0))
@@ -241,7 +250,8 @@ func to_dict() -> Dictionary:
 		"ally_grip_per_rhythm": ally_grip_per_rhythm, "pull_ally": pull_ally,
 		"sac_ally_grip": sac_ally_grip, "exhaust_pick": exhaust_pick,
 		"cheapen_pick": cheapen_pick, "cheapen_amount": cheapen_amount, "meld": meld,
-		"prepare": prepare, "create": create,
+		"prepare": prepare, "create": create, "create_pool": create_pool,
+		"create_offer": create_offer, "create_burn": create_burn, "burn": burn,
 		"timed": timed, "timed_hits": timed_hits, "timed_grip": timed_grip,
 		"timed_damage": timed_damage, "timed_block": timed_block,
 		"timed_ally_block": timed_ally_block,
@@ -475,7 +485,7 @@ func archetype_tags() -> Array:
 			or sac_ally_grip > 0 or ally_heal > 0 or ally_grip_per_rhythm > 0 \
 			or damage_per_ally_foothold > 0 or timed_ally_block > 0:
 		tags.append("ally")
-	if exhaust_pick or damage_per_exhausted > 0 or block_per_exhausted > 0:
+	if exhaust_pick or damage_per_exhausted > 0 or block_per_exhausted > 0 or burn or create_burn:
 		tags.append("burn")
 	if light_gain > 0 or light_cost > 0 or damage_per_light > 0:
 		tags.append("light")
@@ -538,7 +548,7 @@ func archetype_tags() -> Array:
 	# with an empty tag array: a hunter who'd drafted any of them got no
 	# reward-lean (backlog #72) toward drawing another, unlike every other
 	# mechanical family in the game.
-	if create != "":
+	if create != "" or create_pool != "":
 		tags.append("build")
 	# backlog #86 duty 2: the same "no tag for this mechanical family at all"
 	# gap the reach/scry/draw/build fixes above closed — hits_all_enemies

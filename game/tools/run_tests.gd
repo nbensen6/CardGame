@@ -413,6 +413,7 @@ func _init() -> void:
 	_test_build_mech_scales()
 	_test_backlog86_build_mech_never_blocks_the_ally()
 	_test_backlog86_build_grapple_puts_a_real_grapple_in_hand()
+	_test_build_tool_offers_three_and_the_tool_burns()
 	_test_backlog86_grand_contraption_damages_and_builds_the_same_play()
 	_test_burn_coal_exhaust_and_cheapen()
 	_test_backlog86_burn_coal_cheapen_stacks_across_repeated_plays()
@@ -6681,7 +6682,7 @@ func _test_per_class_reward_pools() -> void:
 	var shared: Array = Content.reward_pool()
 	# each class can draft toward its own archetype, and can't draft the other's
 	var frog_own: bool = frog.has("cadence") and frog.has("flurry_hop") and not frog.has("satchel_charge")
-	var gob_own: bool = gob.has("build_bomb") and gob.has("satchel_charge") and not gob.has("cadence")
+	var gob_own: bool = gob.has("build_tool") and gob.has("satchel_charge") and not gob.has("cadence")
 	var neutrals: bool = frog.has("brace") and gob.has("brace")
 	# and a run actually rolls from the acting hunter's pool
 	var decks := [Content.character_deck("frog"), Content.character_deck("goblin_mech")]
@@ -9731,6 +9732,43 @@ func _test_backlog86_build_grapple_puts_a_real_grapple_in_hand() -> void:
 		"a card built by `create` is immediately playable the same turn it's built")
 
 
+## Build Tool (Nick, 2026-12-07): "when you play it there will be a random
+## selection of all the build cards ... it then gives you that tool with burn
+## on it". It is dealt three different tools from its pool, builds the one
+## picked with Burn, the built tool burns when played, and Build Tool is dealt
+## a fresh three for the next time.
+func _test_build_tool_offers_three_and_the_tool_burns() -> void:
+	var bt := Content.make_card("build_tool")
+	var combat := _new_combat([[bt], _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	var ps: PlayerState = combat.players[0]
+	var pool := Card.split_build(bt.create_pool)
+	var offer := bt.build_options()
+	var distinct := {}
+	for t in offer:
+		distinct[t] = true
+	var in_pool := true
+	for t in offer:
+		in_pool = in_pool and pool.has(t)
+	_expect(offer.size() == 3 and distinct.size() == 3 and in_pool,
+		"Build Tool is dealt three different tools from its pool [offer=%s]" % [offer])
+	ps.hand = [bt]
+	var pick := offer[1]
+	combat.play_card(0, 0, true, -1, -1, -1, Combat.TIMING_PERFECT, -1, pick)
+	var built: Card = ps.hand[0] if ps.hand.size() == 1 else null
+	_expect(built != null and built.id == pick and built.burn,
+		"Build Tool builds the picked tool, with Burn [built=%s]" % [built.id if built else "none"])
+	var dealt_again := bt.build_options()
+	_expect(dealt_again.size() == 3,
+		"Build Tool is dealt a fresh three after it is played [offer=%s]" % [dealt_again])
+	if built != null:
+		ps.energy = 9
+		var burned_before := ps.exhaust_pile.size()
+		combat.play_card(0, 0)
+		_expect(ps.exhaust_pile.size() == burned_before + 1 and ps.exhaust_pile.has(built)
+				and not ps.discard_pile.has(built),
+			"a tool with Burn goes to the burn pile when played, not the discard")
+
+
 ## The other half: Grand Contraption is BOTH a real attack (damage,
 ## damage_per_exhausted) AND a `create` card in the same play. Both effects
 ## must land from one play_card() call — the exact shape (two effects sharing
@@ -11599,7 +11637,7 @@ func _test_backlog86_every_card_is_reachable_from_somewhere() -> void:
 			reachable[card2.tutor] = true
 	var orphaned: Array = []
 	for id in Content.all_card_ids():
-		if not reachable.has(String(id)):
+		if not reachable.has(String(id)) and not Content.card_retired(String(id)):
 			orphaned.append(id)
 	_expect(orphaned.is_empty(),
 		"every card in cards.json is reachable from a starter deck, a reward pool, another card's create/topdeck/shuffle_in/tutor, or is a status card (orphaned: %s)"
