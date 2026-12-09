@@ -596,6 +596,8 @@ func _build_shared() -> Dictionary:
 			"limiter": b.limiter,
 			# Where the beast turns to its hurt pattern; the HP bar notches it.
 			"hurt_pct": b.hurt_pct,
+			# Each hit of the last multi-hit card, so the board shows them one by one.
+			"hits": _run.combat.hit_log.duplicate(), "hit_seq": _run.combat.hit_seq,
 			"art": b.art, "adds": add_views,
 		}
 		s["round"] = c.round_num
@@ -644,15 +646,6 @@ func _powers_view(pi: int) -> Array:
 			pname = pc.name
 			ptext = pc.text
 		out.append({"id": String(id), "name": pname, "text": ptext, "stacks": stacks})
-	return out
-
-## A pile as sorted card names: what is in it, never its order (the draw
-## pile's order is the deck's secret).
-static func _pile_names(pile: Array) -> Array:
-	var out: Array = []
-	for c in pile:
-		out.append((c as Card).name)
-	out.sort()
 	return out
 
 ## The cards a hunter is currently deciding whether to bin, public (backlog
@@ -728,8 +721,8 @@ func _players_public() -> Array:
 				# The hunter panel (Nick, 2026-12-09: "click on the portrait ... show
 				# that hunters cards"): what is in each pile. Hand is a count only;
 				# what you hold stays private, the piles are the shared board.
-				"piles": {"hand": ps.hand.size(), "draw": _pile_names(ps.draw_pile),
-					"discard": _pile_names(ps.discard_pile), "burned": _pile_names(ps.exhaust_pile)},
+				"piles": {"hand": ps.hand.size(), "draw": _pile_faces(i, ps.draw_pile, true),
+					"discard": _pile_faces(i, ps.discard_pile, true), "burned": _pile_faces(i, ps.exhaust_pile, true)},
 			})
 	else:
 		for i in range(_run.player_count()):

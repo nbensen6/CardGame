@@ -2447,6 +2447,7 @@ func _init() -> void:
 	_test_beast_throws_fire_at_who_it_can_hit()
 	_test_a_hunter_can_take_back_an_ended_turn()
 	_test_jackal_breathes_fire_with_its_jaw()
+	_test_finale_shows_each_hit()
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
 	_test_lava_drips_and_motes_glow()
@@ -33229,8 +33230,14 @@ func _test_hunter_panel_says_perks_and_piles() -> void:
 		"the Frog's perks are its climb bonus and Rhythm [perks=%s]" % [perks])
 	_expect(HI.pile_line(["Hop", "Hop", "Slash"]) == "Hop ×2, Slash" and HI.pile_line([]) == "empty",
 		"a pile reads as names with counts")
-	_expect(GameHost._pile_names([_slash(), Content.make_card("brace")]) == ["Brace", "Slash"],
-		"the shared piles list card names, sorted so the draw order stays secret")
+	var sec: VBoxContainer = HI.pile_section("Draw pile", [{"name": "Hop"}, {"name": "Hop"}], 400.0, 1.0)
+	_kept.append(sec)
+	var toggle: Button = sec.get_node("Toggle")
+	var cards: Control = sec.get_node("Cards")
+	_expect(toggle.text == "▸ Draw pile (2)" and not cards.visible, "a pile starts folded, with its count")
+	toggle.pressed.emit()
+	_expect(cards.visible and cards.get_child_count() == 2 and toggle.text == "▾ Draw pile (2)",
+		"tapping a pile unfolds one card face per card")
 	var panel: Control = HI.panel({"name": "Frog", "character": "frog", "hp": 40, "max_hp": 42,
 		"piles": {"hand": 3, "draw": ["Hop"], "discard": [], "burned": []}}, true, Vector2(1280, 720))
 	_kept.append(panel)
@@ -33366,3 +33373,26 @@ func _test_jackal_breathes_fire_with_its_jaw() -> void:
 	_expect(Combat3D.breath_pose(spit + 0.11, beats).x > 0.95, "widest as it spits")
 	_expect(Combat3D.breath_pose(float(beats["hand"]), beats).x == 0.0, "shut again when the hand deals")
 	_expect(float(Sfx.VOLUME_DB.get("roar", 0.0)) < -6.0, "the roar is turned down")
+
+
+## Finale hits twice on screen (Nick, 2026-12-09: "make finale card hit twice
+## instead of showing one number when played"). The rules always dealt two
+## hits; the board now gets each one and shows a number per hit.
+func _test_finale_shows_each_hit() -> void:
+	var combat := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	var ps: PlayerState = combat.players[0]
+	ps.hand = [Content.make_card("finale")]
+	ps.energy = 3
+	var seq := combat.hit_seq
+	combat.play_card(0, 0)
+	_expect(combat.hit_seq == seq + 1 and combat.hit_log.size() == 2,
+		"Finale logs two hits [%s]" % [combat.hit_log])
+	var total := 0
+	for h in combat.hit_log:
+		total += int(h)
+	_expect(Combat3D.split_hits(combat.hit_log, combat.hit_seq, seq, total).size() == 2,
+		"the board shows two numbers for it")
+	_expect(Combat3D.split_hits(combat.hit_log, combat.hit_seq, combat.hit_seq, total) == [total],
+		"the same blow sent again shows once, as its total")
+	_expect(Combat3D.split_hits([6, 6], 3, 2, 9) == [9],
+		"hits that do not add up to the damage taken fall back to the total")
