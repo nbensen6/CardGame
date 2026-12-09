@@ -3068,7 +3068,8 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 	if int(fx.get("light_gain", 0)) > 0:
 		out.append("Gain %d %s." % [int(fx["light_gain"]), _kw("Light", "light", kw, rich)])
 	if int(fx.get("pull_ally", 0)) > 0:
-		out.append("Pull your ally up to you.")
+		out.append("Go to your ally, or bring them to you." if bool(fx.get("pull_choice", false))
+			else "Pull your ally up to you.")
 	# backlog #86 duty 2 — Ally Energy is its own field (distinct from
 	# ally_block/ally_grip above, which read pv/base, not fx), so cards that
 	# pair it with a live-tracked effect (Alpine Focus: "Strength 2. Ally gains

@@ -696,6 +696,7 @@ func _init() -> void:
 	_test_per_x_bonuses_show_on_the_card_face()
 	_test_rhythm_is_the_frogs_bonus_to_every_card()
 	_test_beast_banner_shows_exposed()
+	_test_grappling_arm_goes_either_way()
 	_test_cull_the_deck_does_not_count_its_own_forced_discard()
 	_test_discard_and_scaling_cards_survive_mid_combat_save_and_load()
 	# More than one thing to fight at once (backlog #63)
@@ -33196,6 +33197,36 @@ func _test_beast_banner_shows_exposed() -> void:
 	_expect(not has, "a beast with no Expose shows no Exposed chip")
 	_expect(ResourceLoader.exists("res://assets/ui/hud/expose.svg"), "the Exposed chip's icon exists")
 
+
+## Grappling Arm's choice (Nick, 2026-12-08: "a choice to pull yourself up to
+## a teammate or bring them to you"): "self" goes to the ally, "ally" brings
+## them to you, and it reaches either way within 3.
+func _test_grappling_arm_goes_either_way() -> void:
+	var arm := Content.make_card("grappling_arm")
+	_expect(arm.pull_choice, "Grappling Arm offers the two-way choice")
+	for way in ["self", "ally"]:
+		var combat := _new_combat([_deck_of(func() -> Card: return Content.make_card("grappling_arm"), 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+		var me: PlayerState = combat.players[0]
+		var mate: PlayerState = combat.players[1]
+		me.foothold = 2
+		mate.foothold = 5
+		_expect(combat.can_play(0, 0), "it reaches an ally 3 above (%s)" % way)
+		combat.play_card(0, 0, true, -1, -1, -1, Combat.TIMING_PERFECT, -1, way)
+		if way == "self":
+			_expect(me.foothold == 5 and mate.foothold == 5,
+				"'go' climbs you to your ally [me=%d mate=%d]" % [me.foothold, mate.foothold])
+		else:
+			_expect(me.foothold == 2 and mate.foothold == 2,
+				"'bring' pulls your ally to you [me=%d mate=%d]" % [me.foothold, mate.foothold])
+	var far := _new_combat([_deck_of(func() -> Card: return Content.make_card("grappling_arm"), 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	far.players[0].foothold = 0
+	far.players[1].foothold = 4
+	_expect(not far.can_play(0, 0), "an ally 4 away is out of reach")
+	var down := _new_combat([_deck_of(func() -> Card: return Content.make_card("grappling_arm"), 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	down.players[0].foothold = 4
+	down.players[1].foothold = 2
+	down.play_card(0, 0)
+	_expect(down.players[1].foothold == 4, "no pick still brings a lower ally up")
 
 ## Unending a turn (Nick, 2026-12-08: "add a way to unend your turn if you
 ## switch back to the characters"). Ending only marks the hunter until both

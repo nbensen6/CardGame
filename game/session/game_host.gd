@@ -948,7 +948,7 @@ func _keywords_of(c: Card) -> Array:
 	# branch, and a card authored with ONLY grip_per_rhythm would show "rhythm"
 	# (it also trips that OR-list) but not "height"/"armoured" — telling the
 	# player this scales with Rhythm while staying silent that it climbs at all.
-	if c.grip > 0 or c.ally_grip > 0 or c.timed_grip > 0 or c.pull_ally > 0 \
+	if c.grip > 0 or c.ally_grip > 0 or c.timed_grip > 0 or c.pull_ally > 0 or c.pull_choice \
 			or c.sac_ally_grip > 0 or c.damage_per_foothold > 0 or c.damage_per_ally_foothold > 0 \
 			or c.targets_hold or c.ally_grip_per_rhythm > 0 or c.grip_per_rhythm > 0:
 		ids.append("climb")
@@ -1173,7 +1173,7 @@ static func _card_fx(c: Card) -> Dictionary:
 		"create_pool": c.create_pool, "create_offer": c.create_offer,
 		"exhaust_pick": c.exhaust_pick, "cheapen_pick": c.cheapen_pick,
 		"cheapen_amount": c.cheapen_amount,
-		"pull_ally": c.pull_ally, "sac_ally_grip": c.sac_ally_grip,
+		"pull_ally": c.pull_ally, "sac_ally_grip": c.sac_ally_grip, "pull_choice": c.pull_choice,
 		"hits": c.hits, "light_gain": c.light_gain, "ally_energy": c.ally_energy,
 		"discard": c.discard, "light_cost": c.light_cost,
 		"damage_per_discarded": c.damage_per_discarded, "block_per_discarded": c.block_per_discarded,

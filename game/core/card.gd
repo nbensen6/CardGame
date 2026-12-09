@@ -55,6 +55,7 @@ var create_offer: int  # how many tools from create_pool the Workshop offers
 var create_burn: bool  # the tool it builds comes with Burn
 var burn: bool         # Burn: played, it goes to the burn pile for the rest of the fight
 var pull_ally: int     # grapple the ally UP to your Height, if the gap is within this
+var pull_choice: bool  # Grappling Arm: you go to the ally's Height OR bring them to yours, either way (Nick, 2026-12-08)
 var block_per_play: int # extra Block for each earlier time you've played this card this fight
 var damage_per_exhausted: int # bonus damage per card burned to the exhaust pile this fight (Goblin)
 var block_per_exhausted: int  # bonus Block per card burned to the exhaust pile this fight (Goblin)
@@ -182,6 +183,7 @@ static func from_dict(d: Dictionary) -> Card:
 	c.create_burn = bool(d.get("create_burn", false))
 	c.burn = bool(d.get("burn", false))
 	c.pull_ally = int(d.get("pull_ally", 0))
+	c.pull_choice = bool(d.get("pull_choice", false))
 	c.block_per_play = int(d.get("block_per_play", 0))
 	c.damage_per_exhausted = int(d.get("damage_per_exhausted", 0))
 	c.block_per_exhausted = int(d.get("block_per_exhausted", 0))
@@ -247,7 +249,7 @@ func to_dict() -> Dictionary:
 		"block_per_exhausted": block_per_exhausted,
 		"ally_energy": ally_energy, "vulnerable": vulnerable, "taunt": taunt,
 		"grip": grip, "targets_hold": targets_hold, "ally_grip": ally_grip,
-		"ally_grip_per_rhythm": ally_grip_per_rhythm, "pull_ally": pull_ally,
+		"ally_grip_per_rhythm": ally_grip_per_rhythm, "pull_ally": pull_ally, "pull_choice": pull_choice,
 		"sac_ally_grip": sac_ally_grip, "exhaust_pick": exhaust_pick,
 		"cheapen_pick": cheapen_pick, "cheapen_amount": cheapen_amount, "meld": meld,
 		"prepare": prepare, "create": create, "create_pool": create_pool,

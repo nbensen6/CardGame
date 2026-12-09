@@ -46,7 +46,7 @@
     "haul": {"name": "Haul Up", "icon": "rope", "rarity": "common", "type": "skill", "cost": 1, "grip": 1, "ally_grip": 1, "timed": true, "timed_grip": 2, "target": "ally", "text": "All players climb 1."},
     "piston_punch": {"name": "Piston Punch", "icon": "bomb", "rarity": "uncommon", "type": "attack", "cost": 2, "damage": 8, "timed": true, "timed_damage": 8, "target": "enemy", "text": "Deal 8 damage.", "rule_upgrade": {"hits_all_enemies": true, "text": "Deal 8 damage to the Titan and every add it has."}},
     "goblin_jetpack": {"name": "Goblin Jetpack", "icon": "ascend", "rarity": "rare", "type": "skill", "cost": 2, "prepare": "jetpack", "target": "enemy", "text": "Primed for next turn."},
-    "grappling_arm": {"name": "Grappling Arm", "icon": "lift", "rarity": "common", "type": "skill", "cost": 1, "pull_ally": 3, "target": "ally", "text": "Pull your ally up to you."},
+    "grappling_arm": {"name": "Grappling Arm", "icon": "lift", "rarity": "common", "type": "skill", "cost": 1, "pull_ally": 3, "pull_choice": true, "target": "ally", "text": "Go to your ally, or bring them to you."},
     "build_mech": {"name": "Build Mech", "icon": "wall", "rarity": "uncommon", "type": "skill", "cost": 1, "block": 2, "block_per_play": 2, "text": "Gain 2 Block. +2 per earlier play this fight."},
     "burn_coal": {"name": "Burn Coal", "icon": "burn", "rarity": "common", "type": "skill", "cost": 1, "exhaust_pick": true, "cheapen_pick": true, "cheapen_amount": 1, "text": "Burn a card to cheapen another by 1."},
     "catapult": {"name": "Catapult", "icon": "burn", "rarity": "common", "type": "skill", "cost": 1, "exhaust_pick": true, "sac_ally_grip": 2, "target": "ally", "text": "Burn a card: ally climbs 2."},

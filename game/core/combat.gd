@@ -350,7 +350,10 @@ func can_play(pi: int, ci: int) -> bool:
 		# falls through, and the pull itself still no-ops gracefully below
 		# ("no ally in grapple range"), same idiom every other ally field uses.
 		var pull_is_whole_card: bool = card.ally_block == 0 and card.rhythm == 0
-		if (gap <= 0 or gap > card.pull_ally) and pull_is_whole_card:
+		# Two-way (pull_choice): either hunter may be the higher one, only the
+		# distance counts.
+		var reach_gap := absi(gap) if card.pull_choice else gap
+		if (reach_gap <= 0 or reach_gap > card.pull_ally) and pull_is_whole_card:
 			return false
 	if card.light_cost > ps.light:  # the Lightbearer's own currency — a second cost on top of energy (backlog #47)
 		return false
@@ -403,7 +406,7 @@ func _meld_cards(a: Card, b: Card) -> Card:
 		"grip": a.grip + b.grip, "targets_hold": a.targets_hold or b.targets_hold,
 		"ally_grip": a.ally_grip + b.ally_grip,
 		"ally_grip_per_rhythm": a.ally_grip_per_rhythm + b.ally_grip_per_rhythm,
-		"pull_ally": maxi(a.pull_ally, b.pull_ally),
+		"pull_ally": maxi(a.pull_ally, b.pull_ally), "pull_choice": a.pull_choice or b.pull_choice,
 		"sac_ally_grip": a.sac_ally_grip + b.sac_ally_grip,
 		"exhaust_pick": a.exhaust_pick or b.exhaust_pick,
 		"cheapen_pick": a.cheapen_pick or b.cheapen_pick,
@@ -1253,7 +1256,31 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 			_log("%s melds %s + %s into %s (cost %d)." % [who, sac_card.name, cheapen_card.name, fused.name, fused.cost])
 		else:
 			_log("%s plays %s — needs two cards to meld." % [who, card.name])
-	if card.pull_ally > 0:  # grapple the ally UP to your Height, if they're within reach
+	if card.pull_ally > 0 and card.pull_choice and has_ally(pi):
+		# Grappling Arm (Nick, 2026-12-08: "a choice to pull yourself up to a
+		# teammate or bring them to you"): `build` carries the pick, "self" or
+		# "ally" (a pull card never builds, so the string is free). No pick (a
+		# test, a peer without the chooser) does what the old card did when it
+		# can: bring a lower ally up; otherwise go up to a higher one.
+		var mate_ps: PlayerState = players[ally_index(pi)]
+		var gap2: int = foothold_before_climb - ally_foothold_before_play
+		if gap2 == 0 or absi(gap2) > card.pull_ally:
+			_log("%s plays %s — no ally in grapple range." % [who, card.name])
+		else:
+			var go_self := build == "self" or (build != "ally" and gap2 < 0)
+			if go_self:
+				var me_before := ps.foothold
+				ps.foothold = mate_ps.foothold
+				_log("%s grapples over to %s at Height %d." % [who, mate_ps.combatant.name, ps.foothold])
+				if ps.foothold > me_before:
+					_lift_roped_ally(pi, me_before)
+			else:
+				var them_before := mate_ps.foothold
+				mate_ps.foothold = ps.foothold
+				_log("%s grapples %s over to Height %d." % [who, mate_ps.combatant.name, mate_ps.foothold])
+				if mate_ps.foothold > them_before:
+					_lift_roped_ally(ally_index(pi), them_before)
+	elif card.pull_ally > 0:  # grapple the ally UP to your Height, if they're within reach
 		var yanked: PlayerState = players[ally_index(pi)]
 		# Same pre-play gap can_play() already validated (foothold_before_climb /
 		# ally_foothold_before_play), not the live footholds — this card's own

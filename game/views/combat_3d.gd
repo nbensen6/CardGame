@@ -13052,6 +13052,20 @@ func _on_card_tapped(card: Dictionary, cv: CardView) -> void:
 		_layout_hand()
 		cv.start_timing(hits)
 		return
+	# Grappling Arm (Nick, 2026-12-08): go to your ally, or bring them to you.
+	if bool((card.get("fx", {}) as Dictionary).get("pull_choice", false)):
+		var ppl: Array = _client.shared.get("players", [])
+		var me_slot := _me()   # the hunter on screen; _cmd_slot() is -1 online
+		var mate_slot := 1 - me_slot
+		if ppl.size() > 1 and me_slot >= 0 and me_slot < ppl.size():
+			var mate: Dictionary = ppl[mate_slot]
+			var gc: ColorRect = load("res://ui/grapple_choice.gd").open(_overlay_root(), String(card.get("name", "")),
+				glass_short_name(Content.character_name(String(mate.get("character", "")))),
+				int((ppl[me_slot] as Dictionary).get("foothold", 0)), int(mate.get("foothold", 0)))
+			gc.picked.connect(func(way: String) -> void:
+				Sfx.play("card")
+				_client.play_card(index, true, _cmd_slot(), -1, -1, Combat.TIMING_PERFECT, -1, way))
+			return
 	# The Workshop (Nick, 2026-12-06): a build card offering several tools asks
 	# which one first; backing out leaves the card in hand, unplayed.
 	var tools := Card.split_build(String((card.get("fx", {}) as Dictionary).get("create", "")))
