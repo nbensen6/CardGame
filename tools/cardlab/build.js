@@ -1701,7 +1701,7 @@ function rulesHtml(t){
   const HUE = { frog:"#73f280", mountain_climbers:"#8cd1ff", vine_weaver:"#ba7ded",
     lightbearer:"#f7d678", goblin_mech:"#ed7829" };
   const sec = $("#gallery");
-  const st = { hunter: "", type: "", art: "", q: "" };
+  const st = { hunter: "", type: "", rarity: "", art: "", q: "" };
   const withArt = D.cards.filter(function(c){return c.hasArt;}).length;
   const withNew = D.cards.filter(function(c){return c.concept;}).length;
   const types = Array.from(new Set(D.cards.map(function(c){return c.type;}))).sort();
@@ -1720,6 +1720,8 @@ function rulesHtml(t){
         chip("hunter","__none","Neutral") + "</div>" +
       '<div class="row">' + chip("type","","All types") +
         types.map(function(t){ return chip("type", t, esc(t[0].toUpperCase() + t.slice(1))); }).join("") +
+        '<span class="sep"></span>' + chip("rarity","","Any rarity") + chip("rarity","common","Common","#a9ada4") +
+        chip("rarity","uncommon","Uncommon","#6fb2ff") + chip("rarity","rare","Rare","#f2c14e") +
         '<span class="sep"></span>' + chip("art","","Any art") + chip("art","new","New art") +
         chip("art","has","In game") + chip("art","none","No art yet") +
         '<input type="search" id="gq" placeholder="Search cards...">' + "</div>" +
@@ -1752,6 +1754,7 @@ function rulesHtml(t){
   }
   function keep(c){
     if (st.type && c.type !== st.type) return false;
+    if (st.rarity && c.rarity !== st.rarity) return false;
     if (st.art === "new" && !c.concept) return false;
     if (st.art === "has" && !c.hasArt) return false;
     if (st.art === "none" && (c.hasArt || c.concept)) return false;
