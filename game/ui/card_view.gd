@@ -2882,9 +2882,12 @@ static func _face_text(data: Dictionary, rich: bool = false) -> String:
 		# Strike's live face read "Deal 8 damage." with no hint it also hits
 		# every add, same "reads as a smaller, wrong card" failure every other
 		# fx gap this function has caught produces.
-		var cleave := " to the Titan and every add it has" if bool(fx.get("hits_all_enemies", false)) else ""
-		out.append("Deal %s damage%s%s." % [_num(int(miss.get("damage_after_mods", miss.get("damage", 0))), dmg,
-			int(base.get("damage", dmg)), rich), times, cleave])
+		out.append("Deal %s damage%s." % [_num(int(miss.get("damage_after_mods", miss.get("damage", 0))), dmg,
+			int(base.get("damage", dmg)), rich), times])
+		# Its own keyword line (Nick, 2026-12-09: "clarify the description"):
+		# "Cleave." and the popup says what it hits.
+		if bool(fx.get("hits_all_enemies", false)):
+			out.append("%s." % _kw("Cleave", "cleave", kw, rich))
 
 	# What the damage counts (Nick, 2026-12-08, after Hoard: "do those too"):
 	# the live number already holds it, the clause says why it moves.
@@ -2982,7 +2985,7 @@ static func _face_text(data: Dictionary, rich: bool = false) -> String:
 	# first one just said. _test_backlog86_expose_scope_note_on_a_cleave_card
 	# (run_tests.gd) pins the fixed wording.
 	if int(fx.get("vulnerable", 0)) > 0:
-		var boss_only := " (the Titan only)" if bool(fx.get("hits_all_enemies", false)) else ""
+		var boss_only := " (the beast only)" if bool(fx.get("hits_all_enemies", false)) else ""
 		out.append("%s %d%s." % [_kw("Expose", "expose", kw, rich), int(fx["vulnerable"]), boss_only])
 	# backlog #86 duty 2 — same shape as Dexterity/power_effect below: GameHost's
 	# "fx" dict never carried "frail", so a card combining damage with Frail

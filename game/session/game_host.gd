@@ -646,6 +646,15 @@ func _powers_view(pi: int) -> Array:
 		out.append({"id": String(id), "name": pname, "text": ptext, "stacks": stacks})
 	return out
 
+## A pile as sorted card names: what is in it, never its order (the draw
+## pile's order is the deck's secret).
+static func _pile_names(pile: Array) -> Array:
+	var out: Array = []
+	for c in pile:
+		out.append((c as Card).name)
+	out.sort()
+	return out
+
 ## The cards a hunter is currently deciding whether to bin, public (backlog
 ## #59: "scrying tells your ally what is coming" is the whole co-op reason for
 ## the mechanic, so it rides the same public-board reasoning as potions/powers
@@ -716,6 +725,11 @@ func _players_public() -> Array:
 				"potions": _potion_view(i),
 				"powers": _powers_view(i),
 				"scry_pending": _scry_view(i),
+				# The hunter panel (Nick, 2026-12-09: "click on the portrait ... show
+				# that hunters cards"): what is in each pile. Hand is a count only;
+				# what you hold stays private, the piles are the shared board.
+				"piles": {"hand": ps.hand.size(), "draw": _pile_names(ps.draw_pile),
+					"discard": _pile_names(ps.discard_pile), "burned": _pile_names(ps.exhaust_pile)},
 			})
 	else:
 		for i in range(_run.player_count()):

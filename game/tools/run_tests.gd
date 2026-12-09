@@ -700,6 +700,7 @@ func _init() -> void:
 	_test_damage_line_shows_when_block_soaks_it()
 	_test_card_shows_how_its_damage_is_reached()
 	_test_landfill_discards_before_its_hoard()
+	_test_hunter_panel_says_perks_and_piles()
 	_test_cull_the_deck_does_not_count_its_own_forced_discard()
 	_test_discard_and_scaling_cards_survive_mid_combat_save_and_load()
 	# More than one thing to fight at once (backlog #63)
@@ -16956,7 +16957,7 @@ func _test_backlog86_expose_scope_note_on_a_cleave_card() -> void:
 		"type": "attack", "cost": 1, "damage": 2, "vulnerable": 2, "hits_all_enemies": true, "target": "enemy"})
 	var face := host._deck_face(cleave_expose, 0)
 	var text := CardView.face_text(face)
-	_expect(text == "Deal 2 damage to the Titan and every add it has. Expose 2 (the Titan only).",
+	_expect(text == "Deal 2 damage. Cleave. Expose 2 (the beast only).",
 		"a hits_all_enemies card's Expose line says it doesn't share the damage line's wide scope, got: %s" % text)
 	# A plain (non-cleave) Expose card should read exactly as before -- no
 	# scope note where there's no wider claim to disagree with.
@@ -18137,7 +18138,7 @@ func _test_backlog86_reach_and_cleave_fx_carry_over_the_wire() -> void:
 	# not a damage number that is now legitimately boss-dependent.
 	var sweep_text := CardView.face_text(by_name["Sweeping Strike"])
 	_expect(CardView.face_text(by_name["Depot"]) == "Gain 3 Block. Shuffle a card into your draw pile."
-			and sweep_text.begins_with("Deal ") and sweep_text.ends_with(" damage to the Titan and every add it has."),
+			and sweep_text.begins_with("Deal ") and sweep_text.ends_with(" damage. Cleave."),
 		"the live face states the shuffle-in and cleave clauses, not just the other effect on the same card")
 
 
@@ -18159,7 +18160,7 @@ func _test_backlog86_deck_view_shows_reach_and_cleave_too() -> void:
 			and bool((sweep["fx"] as Dictionary).get("hits_all_enemies", false)),
 		"_deck_face()'s fx dict carries shuffle_in/topdeck/hits_all_enemies, not just the printed numbers")
 	_expect(CardView.face_text(depot) == "Gain 3 Block. Shuffle a card into your draw pile."
-			and CardView.face_text(sweep) == "Deal 8 damage to the Titan and every add it has.",
+			and CardView.face_text(sweep) == "Deal 8 damage. Cleave.",
 		"the deck view states the shuffle-in and cleave clauses too, not just the hand view")
 
 
@@ -33217,6 +33218,23 @@ func _test_landfill_discards_before_its_hoard() -> void:
 	ps2.energy = 3
 	_expect(int(alone.preview(0, ps2.hand[0])["block"]) == 3,
 		"with nothing else in hand there is nothing to discard, so no extra Hoard")
+
+
+## Tapping a party portrait shows that hunter's perks and piles (Nick,
+## 2026-12-09: "show that hunters cards/perks/powers").
+func _test_hunter_panel_says_perks_and_piles() -> void:
+	var HI = load("res://ui/hunter_info.gd")
+	var perks: PackedStringArray = HI.perk_lines("frog")
+	_expect(perks.size() == 2 and perks[0] == "+1 Climb on every card that Climbs.",
+		"the Frog's perks are its climb bonus and Rhythm [perks=%s]" % [perks])
+	_expect(HI.pile_line(["Hop", "Hop", "Slash"]) == "Hop ×2, Slash" and HI.pile_line([]) == "empty",
+		"a pile reads as names with counts")
+	_expect(GameHost._pile_names([_slash(), Content.make_card("brace")]) == ["Brace", "Slash"],
+		"the shared piles list card names, sorted so the draw order stays secret")
+	var panel: Control = HI.panel({"name": "Frog", "character": "frog", "hp": 40, "max_hp": 42,
+		"piles": {"hand": 3, "draw": ["Hop"], "discard": [], "burned": []}}, true, Vector2(1280, 720))
+	_kept.append(panel)
+	_expect(panel.name == "HunterInfo", "the panel builds")
 
 
 ## Rhythm is the Frog's, not a card's (Nick, 2026-12-08: "remove rhythm from

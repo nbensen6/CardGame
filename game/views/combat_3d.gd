@@ -1831,6 +1831,7 @@ func _apply_glass_hud() -> void:
 	_glass.power_pressed.connect(func(info: Dictionary) -> void:
 		_show_keyword(power_popup(info)))
 	_glass.power_inspected.connect(_inspect_power)
+	_glass.hunter_pressed.connect(_show_hunter)
 	_glass.intent_pressed.connect(func() -> void:
 		if _intent_kind != "":
 			_show_keyword(Content.keyword(_intent_kind)))
@@ -10775,6 +10776,29 @@ func _show_keyword(kw: Dictionary) -> void:
 	centre.add_child(CardInspect.keyword_panel(kw, get_viewport().get_visible_rect().size))
 
 
+## Tap a party portrait: that hunter's perks, powers, status and piles this
+## fight (Nick, 2026-12-09), on the same dimmed backdrop as a keyword.
+func _show_hunter(slot: int) -> void:
+	var pl: Array = _client.shared.get("players", [])
+	if slot < 0 or slot >= pl.size():
+		return
+	_close_overlay()
+	_detail = ColorRect.new()
+	_detail.color = CardInspect.DIM
+	_detail.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_detail.mouse_filter = Control.MOUSE_FILTER_STOP
+	_overlay_root().add_child(_detail)
+	_detail.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+			_close_overlay())
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail.add_child(centre)
+	centre.add_child(load("res://ui/hunter_info.gd").panel(pl[slot], slot == _me(),
+		get_viewport().get_visible_rect().size))
+
+
 func _open_settings() -> void:
 	_close_overlay()
 	_detail = ColorRect.new()
@@ -13674,7 +13698,7 @@ func _render_party(s: Dictionary, boss_target: int, move: Dictionary, add_attack
 			var hf := hud_face(p)
 			rows.append({"face": _glass_face(String(hf["path"])), "zoom": float(hf["zoom"]),
 				"name": glass_short_name(String(p.get("name", ""))), "hp": int(p.get("hp", 0)),
-				"max_hp": int(p.get("max_hp", 1)), "energy": int(p.get("energy", 0)), "you": i == _me(),
+				"max_hp": int(p.get("max_hp", 1)), "energy": int(p.get("energy", 0)), "you": i == _me(), "slot": i,
 				"powers": powers_with_owner(p.get("powers", []), String(p.get("character", "")))})
 		_glass.set_party(rows)
 	var move_type := String(move.get("type", ""))

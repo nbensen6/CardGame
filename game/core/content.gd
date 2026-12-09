@@ -292,6 +292,11 @@ static func character_passive(id: String) -> Dictionary:
 	out["character"] = id
 	return out
 
+## The one-line pitch under a hunter's name (characters.json "desc").
+static func character_desc(id: String) -> String:
+	var chars: Dictionary = _read_json(CHARACTERS_PATH).get("characters", {})
+	return String((chars.get(id, {}) as Dictionary).get("desc", ""))
+
 static func character_name(id: String) -> String:
 	var chars: Dictionary = _read_json(CHARACTERS_PATH).get("characters", {})
 	return String((chars.get(id, {}) as Dictionary).get("name", id))

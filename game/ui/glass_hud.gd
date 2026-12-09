@@ -23,6 +23,8 @@ signal power_pressed(info: Dictionary)
 signal power_inspected(info: Dictionary)
 ## The third pile pill, when it counts a keyword (set_piles' counter), was tapped.
 signal counter_pressed(key: String)
+## A tap on a hunter's portrait in the party panel (Nick, 2026-12-09).
+signal hunter_pressed(slot: int)
 
 const BASIS := Vector2(1280, 720)
 
@@ -633,6 +635,16 @@ func _party_row(d: Dictionary) -> HBoxContainer:
 		float(d.get("zoom", 1.8)))
 	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(face)
+	# Tap the face for everything about this hunter this fight.
+	var slot := int(d.get("slot", -1))
+	if slot >= 0:
+		face.mouse_filter = Control.MOUSE_FILTER_STOP
+		face.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		face.tooltip_text = "Tap for this hunter's cards, perks and powers"
+		face.gui_input.connect(func(e: InputEvent) -> void:
+			var mb := e as InputEventMouseButton
+			if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+				hunter_pressed.emit(slot))
 	var meta := VBoxContainer.new()
 	meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	meta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
