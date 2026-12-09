@@ -826,9 +826,18 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 		if ps.combatant.frail > 0:
 			blk_steps.append("Frail")
 
+	var climb_steps: Array = []
+	if climb > 0:
+		var cterms := [[card.grip, ""], [int(card.timed_grip * scale) if hit else 0, "timing"],
+			[ps.climb_bonus, "hunter bonus"], [card.grip_per_rhythm * ps.rhythm, "Rhythm"]]
+		if _condition_met(card.condition, ps, mate):
+			cterms.append([int(card.condition_bonus.get("grip", 0)), "condition"])
+		cterms.append([rhythm_add, "Rhythm"])
+		climb_steps = _sum_steps(cterms)
+
 	return {
 		"damage": maxi(dmg, 0), "hits": maxi(card.hits, 1),
-		"damage_after_mods": maxi(dmg_shown, 0), "damage_steps": dmg_steps, "block_steps": blk_steps,
+		"damage_after_mods": maxi(dmg_shown, 0), "damage_steps": dmg_steps, "block_steps": blk_steps, "climb_steps": climb_steps,
 		"block": maxi(blk, 0), "ally_block": maxi(ally_blk, 0),
 		"block_after_mods": blk_shown, "ally_block_after_mods": ally_blk_shown,
 		"grip": maxi(climb, 0), "ally_grip": maxi(ally_climb, 0),

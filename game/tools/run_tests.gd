@@ -33187,6 +33187,12 @@ func _test_card_shows_how_its_damage_is_reached() -> void:
 	_expect(lines.size() == 1 and lines[0].begins_with("Damage: 2 base +3 Hoard")
 			and lines[0].ends_with("= %d" % int(pv["damage_after_mods"])),
 		"the foot reads Damage: 2 +3 Hoard ... = the live number [lines=%s]" % [lines])
+	var climber := Card.from_dict({"id": "t_climb", "name": "T", "type": "skill", "grip": 2})
+	ps.rhythm = 2
+	ps.rhythm_bonus = true
+	var cl := CardView.math_lines({"preview": combat.preview(0, climber)})
+	_expect(cl.size() == 1 and cl[0] == "Climb: 2 base +2 Rhythm = 4",
+		"a climb gets its own line [lines=%s]" % [cl])
 	_expect(CardView.math_lines({}).is_empty(), "out of a fight there is no math line")
 
 
