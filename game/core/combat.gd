@@ -620,6 +620,11 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 	# not 2 (Nick, 2026-12-08: "is the card counting itself?").
 	var exhausted := ps.exhaust_pile.size() - (1 if ps.exhaust_pile.has(card) else 0)
 	var discarded := ps.discard_pile.size() - (1 if ps.discard_pile.has(card) else 0)  # backlog #62 — read BEFORE this play's own
+	# A card that discards AND hoards discards first (Nick, 2026-12-09: "make
+	# landfill have discard a card first then apply the hoard bonus"): count
+	# the cards its own discard will add, as many as the rest of the hand holds.
+	if card.discard > 0:
+		discarded += mini(card.discard, ps.hand.size() - (1 if ps.hand.has(card) else 0))
 	# effects (including its own `discard`, resolved later in play_card) touch the pile,
 	# same "counts only earlier plays" idiom damage_per_exhausted already uses.
 	# Hoard is a flat bonus: +1 for every 2 cards in the discard pile, rounded

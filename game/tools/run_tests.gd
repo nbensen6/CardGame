@@ -699,6 +699,7 @@ func _init() -> void:
 	_test_grappling_arm_goes_either_way()
 	_test_damage_line_shows_when_block_soaks_it()
 	_test_card_shows_how_its_damage_is_reached()
+	_test_landfill_discards_before_its_hoard()
 	_test_cull_the_deck_does_not_count_its_own_forced_discard()
 	_test_discard_and_scaling_cards_survive_mid_combat_save_and_load()
 	# More than one thing to fight at once (backlog #63)
@@ -33193,6 +33194,28 @@ func _test_card_shows_how_its_damage_is_reached() -> void:
 			and String(cl[0][1]) == "2 (Base Climb) + 2 (Rhythm) = 4",
 		"a climb gets its own calculation [lines=%s]" % [cl])
 	_expect(CardView.math_lines({}).is_empty(), "out of a fight there is no math line")
+
+
+## Landfill discards first, then counts Hoard (Nick, 2026-12-09: "make
+## landfill have discard a card first then apply the hoard bonus").
+func _test_landfill_discards_before_its_hoard() -> void:
+	var combat := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	var ps: PlayerState = combat.players[0]
+	ps.discard_pile = [_slash()]
+	ps.hand = [Content.make_card("landfill"), _slash(), _slash()]
+	ps.energy = 3
+	var pv := combat.preview(0, ps.hand[0])
+	_expect(int(pv["block"]) == 4, "Landfill's preview counts its own discard: 3 + Hoard of 2 = 4 [block=%d]" % int(pv["block"]))
+	combat.play_card(0, 0)
+	_expect(ps.combatant.block == 4 and ps.hand.size() == 1,
+		"played, it discards one and gains 4 Block [block=%d hand=%d]" % [ps.combatant.block, ps.hand.size()])
+	var alone := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	var ps2: PlayerState = alone.players[0]
+	ps2.discard_pile = [_slash()]
+	ps2.hand = [Content.make_card("landfill")]
+	ps2.energy = 3
+	_expect(int(alone.preview(0, ps2.hand[0])["block"]) == 3,
+		"with nothing else in hand there is nothing to discard, so no extra Hoard")
 
 
 ## Rhythm is the Frog's, not a card's (Nick, 2026-12-08: "remove rhythm from
