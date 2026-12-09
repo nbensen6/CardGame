@@ -1616,7 +1616,15 @@ func end_turn(pi: int) -> void:
 	if ps.ended_turn:
 		return
 	ps.ended_turn = true
-	_fire(MOMENT_TURN_END, {"player": ps, "index": pi})  # relic: unspent Energy can pass to the ally
+	# unend_turn() puts this hand back and returns the Energy handed off.
+	# Turn-end payouts (powers) fire once a round, at the first end, so ending,
+	# taking it back and ending again can't pay them twice.
+	var before := ps.energy
+	_ended_hand[pi] = ps.hand.duplicate()
+	if not _turn_end_paid.has(pi):
+		_turn_end_paid[pi] = true
+		_fire(MOMENT_TURN_END, {"player": ps, "index": pi})  # relic: unspent Energy can pass to the ally
+	_handed[pi] = maxi(0, before - ps.energy)
 	var kept: Array = []  # Retain (backlog #28): stays in hand instead of the discard pile
 	while not ps.hand.is_empty():
 		var c: Card = ps.hand.pop_back()
@@ -1645,7 +1653,46 @@ func end_turn(pi: int) -> void:
 		resolve_scry(pi, [])
 	_log("%s ends their turn." % ps.combatant.name)
 	if _all_ended():
+		_ended_hand.clear()
+		_handed.clear()
+		_turn_end_paid.clear()
 		_enemy_turn()
+
+
+## Take back an ended turn while the round is still open (Nick, 2026-12-08:
+## "add a way to unend your turn if you switch back to the characters").
+## The hand comes back out of the discard and exhaust piles, and Energy handed
+## to the ally comes back, as much as they still hold.
+func unend_turn(pi: int) -> bool:
+	if phase != Phase.PLAYERS:
+		return false
+	if pi < 0 or pi >= players.size():
+		return false
+	var ps: PlayerState = players[pi]
+	if not ps.ended_turn or not _ended_hand.has(pi):
+		return false
+	ps.ended_turn = false
+	var hand: Array = _ended_hand[pi]
+	_ended_hand.erase(pi)
+	for c in hand:
+		if ps.hand.has(c):
+			continue                       # retained: never left
+		if ps.discard_pile.has(c):
+			ps.discard_pile.erase(c)
+		elif ps.exhaust_pile.has(c):
+			ps.exhaust_pile.erase(c)
+		else:
+			continue                       # moved on since (a discard pick shuffled it away); leave it
+		ps.hand.append(c)
+	var given := int(_handed.get(pi, 0))
+	_handed.erase(pi)
+	if given > 0:
+		var mate: PlayerState = players[ally_index(pi)]
+		var back := mini(given, mate.energy)
+		mate.energy -= back
+		ps.energy += back
+	_log("%s takes their turn back." % ps.combatant.name)
+	return true
 
 
 ## Use a held potion (backlog #26): a free action outside the card economy —
@@ -1809,6 +1856,10 @@ func _resolve_prepared(pi: int) -> void:
 				# card) had it clear with no explanation at all: nothing in the log said
 				# the prime was even spent, let alone why it did nothing.
 				_log("%s's jetpack fizzles — already at the weak point." % ps.combatant.name)
+
+var _ended_hand: Dictionary = {}    # player index -> the hand they ended with, this round
+var _handed: Dictionary = {}        # player index -> Energy handed to the ally at end_turn
+var _turn_end_paid: Dictionary = {} # player index -> turn-end payouts already fired this round
 
 func _all_ended() -> bool:
 	for ps in players:

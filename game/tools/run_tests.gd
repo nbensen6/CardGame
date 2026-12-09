@@ -2440,6 +2440,7 @@ func _init() -> void:
 	_test_workshop_builds_the_tool_you_pick()
 	_test_read_the_climb_asks_which_cards_to_bin()
 	_test_beast_throws_fire_at_who_it_can_hit()
+	_test_a_hunter_can_take_back_an_ended_turn()
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
 	_test_lava_drips_and_motes_glow()
@@ -33194,3 +33195,27 @@ func _test_beast_banner_shows_exposed() -> void:
 		has = has or String((c as Dictionary).get("icon", "")) == "expose"
 	_expect(not has, "a beast with no Expose shows no Exposed chip")
 	_expect(ResourceLoader.exists("res://assets/ui/hud/expose.svg"), "the Exposed chip's icon exists")
+
+
+## Unending a turn (Nick, 2026-12-08: "add a way to unend your turn if you
+## switch back to the characters"). Ending only marks the hunter until both
+## have ended, so taking it back gives the same hand and Energy to play.
+func _test_a_hunter_can_take_back_an_ended_turn() -> void:
+	var combat := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	var a: PlayerState = combat.players[0]
+	var hand := a.hand.size()
+	var energy := a.energy
+	combat.end_turn(0)
+	_expect(a.ended_turn and not combat.can_play(0, 0), "an ended hunter can't play")
+	_expect(combat.unend_turn(0), "the turn can be taken back while the ally still acts")
+	_expect(not a.ended_turn and a.hand.size() == hand and a.energy == energy and combat.can_play(0, 0),
+		"taking it back returns the same hand and Energy [hand=%d energy=%d]" % [a.hand.size(), a.energy])
+	var hp := combat.boss.hp
+	combat.play_card(0, 0)
+	_expect(combat.boss.hp < hp, "and the hunter plays on")
+	combat.end_turn(0)
+	combat.end_turn(1)
+	_expect(not combat.unend_turn(0), "once both have ended the round is over; nothing to take back")
+	_expect(a.hand.size() > 0 and not a.ended_turn, "the next round dealt a fresh hand")
+	_expect(Combat3D.end_button_text(true) == "Undo End" and Combat3D.end_button_text(false) == "End Turn",
+		"the End Turn button reads Undo End on a hunter who has ended")

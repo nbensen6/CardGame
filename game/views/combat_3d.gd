@@ -3100,12 +3100,23 @@ func _hand_top() -> float:
 ## The one place a turn ends, so the button and the key can never drift apart.
 func _end_turn() -> void:
 	if _end_btn.disabled:
-		return                                   # already ended; waiting on your ally
+		return                                   # the beast is acting
+	if bool(_my_private().get("ended", false)):
+		# Back on a hunter who has ended while the ally still acts: take it back.
+		Sfx.play("card")
+		_client.unend_turn(_cmd_slot())
+		_refresh()
+		return
 	Sfx.play("end_turn")
 	_dismiss_coach()
 	_client.end_turn(_cmd_slot())
 	_apply_solo_turn_flip()
 	_refresh()
+
+
+## The End Turn button doubles as Undo End on a hunter who has already ended.
+static func end_button_text(ended: bool) -> String:
+	return "Undo End" if ended else "End Turn"
 
 
 ## The solo half of ending a turn: hand the view to whichever hunter you now
@@ -12948,7 +12959,8 @@ func _render_hand() -> void:
 	_render_energy(me)
 	_retint_seat_panels()
 	_show_switch_target(players)
-	_end_btn.disabled = bool(priv.get("ended", false)) or _enemy_stage != ""
+	_end_btn.disabled = _enemy_stage != ""
+	_end_btn.text = end_button_text(bool(priv.get("ended", false)))
 	if bool(outcome["hover_reset"]):
 		_hand_hover = null
 		_timing_card = null

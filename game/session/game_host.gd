@@ -119,6 +119,10 @@ func _on_command(peer_id: int, command: Dictionary) -> void:
 			var ps1 := _acting_slot(peer_id, command)
 			_in_combat_action(ps1, func() -> void:
 				_run.combat.end_turn(ps1))
+		"unend_turn":
+			var psu := _acting_slot(peer_id, command)
+			_in_combat_action(psu, func() -> void:
+				_run.combat.unend_turn(psu))
 		"fall":  # the client's real-time grip timer ran out while climbing
 			var psf := _acting_slot(peer_id, command)
 			_in_combat_action(psf, func() -> void:
