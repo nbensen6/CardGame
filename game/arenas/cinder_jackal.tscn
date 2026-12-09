@@ -13,6 +13,7 @@
 [ext_resource type="PackedScene" path="res://arenas/props/ember/rock_boulders.tscn" id="10_lrgfb"]
 [ext_resource type="PackedScene" path="res://arenas/props/ember/ember_glow.tscn" id="12_glow"]
 [ext_resource type="Material" path="res://arenas/props/ember/lava_lake.tres" id="13_lake"]
+[ext_resource type="Script" path="res://arenas/props/ember/lava_slabs.gd" id="14_slabs"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_27omr"]
 shader = ExtResource("2_q4gfk")
@@ -112,6 +113,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.107863426, 0, -0.015777588)
 
 [node name="Sheet" parent="Props/EmberSet/Lava" index="0"]
 material_override = ExtResource("13_lake")
+
+[node name="LavaSlabs" type="Node3D" parent="Props/EmberSet" unique_id=1840273361]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, -0.35, 30)
+script = ExtResource("14_slabs")
 
 [node name="EmberGlow" parent="Props/EmberSet" unique_id=2129473695 instance=ExtResource("12_glow")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, -22)
