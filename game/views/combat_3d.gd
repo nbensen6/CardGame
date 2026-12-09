@@ -11317,6 +11317,7 @@ func _begin_enemy_turn() -> void:
 	_fire_targets = fire_targets(_intent_kind, _intent_move, _beast_target, _prev_foot)
 	_fire_launched = false
 	_enemy_stage = "windup"
+	Sfx.play("roar")
 	_end_btn.disabled = true
 	_set_hand_shown(false)
 	if _intent_tag != null and _intent_tag.visible:
@@ -11456,6 +11457,7 @@ func _hunter_mid(slot: int) -> Vector3:
 func _throw_fire(slot: int, flight: float) -> void:
 	if slot < 0 or slot >= _hunters.size() or _beast == null:
 		return
+	Sfx.play("fireball")
 	var hn := (_hunters[slot] as Dictionary).get("node") as Node3D
 	if hn == null or not is_instance_valid(hn):
 		return
@@ -11521,6 +11523,7 @@ func _throw_fire(slot: int, flight: float) -> void:
 
 ## The fireball landing: a burst of sparks and a flash of light on the hunter.
 func _fire_burst(at: Vector3, reach: float) -> void:
+	Sfx.play("fire_hit")
 	var fx := Node3D.new()
 	fx.name = "FireBurst"
 	add_child(fx)
@@ -11576,6 +11579,7 @@ func _fire_burst(at: Vector3, reach: float) -> void:
 ## strongest when it is the hunter you are playing.
 const HURT_VEIL_PEAK := 0.8
 func _hunter_hurt(slot: int) -> void:
+	Sfx.play("hurt")
 	_shake = maxf(_shake, 0.7 if slot == _me() else 0.4)
 	if _hurt_veil == null or not is_instance_valid(_hurt_veil):
 		_hurt_veil = ColorRect.new()

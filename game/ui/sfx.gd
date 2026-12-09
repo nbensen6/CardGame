@@ -31,6 +31,10 @@ const DEFS := {
 	"strike_weakpoint": {"f": 160.0, "d": 0.22, "w": "square"},
 }
 
+# Events with no stand-in tone: silent until a file named after them is in
+# res://audio/ (e.g. audio/fireball.ogg). A beep would be worse than nothing.
+const FILE_ONLY := ["fireball", "fire_hit", "hurt", "roar"]
+
 static var _players: Array = []
 static var _sounds: Dictionary = {}
 static var _idx := 0
@@ -57,18 +61,29 @@ static func _ensure() -> void:
 		return
 	for ev in DEFS:
 		_sounds[ev] = _load_or_synth(ev)
+	for ev in FILE_ONLY:
+		var s := _load_file(ev)
+		if s != null:
+			_sounds[ev] = s
 	for _i in range(4):  # a small pool so quick sounds can overlap
 		var pl := AudioStreamPlayer.new()
 		root.add_child(pl)
 		_players.append(pl)
 
 
-## Prefer a real file in res://audio/ if present; otherwise synthesize a tone.
-static func _load_or_synth(event: String) -> AudioStream:
-	for ext in [".ogg", ".wav"]:
+static func _load_file(event: String) -> AudioStream:
+	for ext in [".ogg", ".wav", ".mp3"]:
 		var path: String = AUDIO_DIR + event + String(ext)
 		if ResourceLoader.exists(path):
 			return load(path)
+	return null
+
+
+## Prefer a real file in res://audio/ if present; otherwise synthesize a tone.
+static func _load_or_synth(event: String) -> AudioStream:
+	var f := _load_file(event)
+	if f != null:
+		return f
 	var d: Dictionary = DEFS[event]
 	return _synth(float(d["f"]), float(d["d"]), String(d["w"]))
 
