@@ -698,6 +698,7 @@ func _init() -> void:
 	_test_beast_banner_shows_exposed()
 	_test_grappling_arm_goes_either_way()
 	_test_damage_line_shows_when_block_soaks_it()
+	_test_card_shows_how_its_damage_is_reached()
 	_test_cull_the_deck_does_not_count_its_own_forced_discard()
 	_test_discard_and_scaling_cards_survive_mid_combat_save_and_load()
 	# More than one thing to fight at once (backlog #63)
@@ -33166,6 +33167,27 @@ func _test_damage_line_shows_when_block_soaks_it() -> void:
 		"preview": {"damage": 2, "damage_after_mods": 0}})
 	_expect(face.begins_with("Deal 0 damage."),
 		"a fully blocked hit still reads Deal 0 damage [face=%s]" % face)
+
+
+## The card's foot shows how a live number was reached (Nick, 2026-12-09:
+## "trash strike having damage that is reduced by not being at the weak point
+## but increased by hoard").
+func _test_card_shows_how_its_damage_is_reached() -> void:
+	var trash := func() -> Card: return Content.make_card("trash_strike")
+	var combat := _new_combat([_deck_of(trash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	combat.boss.weak_point_height = 6
+	var ps: PlayerState = combat.players[0]
+	for i in 6:
+		ps.discard_pile.append(Content.make_card("slash"))
+	var pv := combat.preview(0, ps.hand[0])
+	var steps: Array = pv.get("damage_steps", [])
+	_expect(steps.has("+3 Hoard") and steps.has("x1/4 below weak point"),
+		"Trash Strike's damage steps name Hoard and the armour [steps=%s]" % [steps])
+	var lines := CardView.math_lines({"preview": pv})
+	_expect(lines.size() == 1 and lines[0].begins_with("Damage: 2 base +3 Hoard")
+			and lines[0].ends_with("= %d" % int(pv["damage_after_mods"])),
+		"the foot reads Damage: 2 +3 Hoard ... = the live number [lines=%s]" % [lines])
+	_expect(CardView.math_lines({}).is_empty(), "out of a fight there is no math line")
 
 
 ## Rhythm is the Frog's, not a card's (Nick, 2026-12-08: "remove rhythm from

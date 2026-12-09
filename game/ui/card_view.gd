@@ -3221,10 +3221,33 @@ static func body_font_size(data: Dictionary, base_size: int, handheld: bool) -> 
 	return maxi(size, 8)
 
 
+## How the live numbers were reached, for the foot of the card (Nick,
+## 2026-12-09: "a simple display of how a number is calculated"). One line
+## per number with more than its printed value to explain, e.g.
+## "Damage: 2 base +3 Hoard x1/4 below weak point = 1". Empty out of a fight.
+static func math_lines(data: Dictionary) -> PackedStringArray:
+	var pv: Dictionary = data.get("preview", {})
+	var out: PackedStringArray = []
+	var d: Array = pv.get("damage_steps", [])
+	if d.size() > 1:
+		out.append("Damage: %s = %d" % [" ".join(PackedStringArray(d)),
+			int(pv.get("damage_after_mods", pv.get("damage", 0)))])
+	var b: Array = pv.get("block_steps", [])
+	if b.size() > 1:
+		out.append("Block: %s = %d" % [" ".join(PackedStringArray(b)),
+			int(pv.get("block_after_mods", pv.get("block", 0)))])
+	return out
+
+
+
 func _rich_body(data: Dictionary, size: int, height: int) -> RichTextLabel:
 	var r := RichTextLabel.new()
 	r.bbcode_enabled = true
 	r.text = face_text(data, true)
+	var math := math_lines(data)
+	if not math.is_empty():
+		r.text += "\n[font_size=%d][color=#a59d8c]%s[/color][/font_size]" % [
+			maxi(body_font_size(data, size, Screen.is_handheld()) - 3, 8), "\n".join(math)]
 	# Shrink the type to fit rather than clip.
 	#
 	# Nick: "some words are going off the cards." This label clips instead of
