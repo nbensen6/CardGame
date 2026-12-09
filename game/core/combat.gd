@@ -1164,6 +1164,7 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 	if base_damage > 0:
 		var hit_count := maxi(card.hits, 1)
 		var dealt := 0
+		var per_hit: Array = []
 		for _h in hit_count:
 			if card.hits_all_enemies:
 				dealt += _damage_boss(base_damage, pi)
@@ -1172,7 +1173,12 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 			elif valid_add:
 				dealt += _damage_add(enemy_index, base_damage, pi)
 			else:
-				dealt += _damage_boss(base_damage, pi)
+				var d := _damage_boss(base_damage, pi)
+				per_hit.append(d)
+				dealt += d
+		if not per_hit.is_empty():
+			hit_log = per_hit
+			hit_seq += 1
 		var times := "" if hit_count == 1 else " x%d" % hit_count
 		# The weak-point flavour only ever describes the BOSS's own sigil — a
 		# hit that (also) lands on an add would otherwise print a misleading
@@ -1965,6 +1971,12 @@ func _resolve_prepared(pi: int) -> void:
 var _ended_hand: Dictionary = {}    # player index -> the hand they ended with, this round
 var _handed: Dictionary = {}        # player index -> Energy handed to the ally at end_turn
 var _turn_end_paid: Dictionary = {} # player index -> turn-end payouts already fired this round
+
+## The beast's last blow, hit by hit (Nick, 2026-12-09: "make finale card hit
+## twice instead of showing one number"), and a counter so a view can tell a
+## new blow from the same one sent again.
+var hit_log: Array = []
+var hit_seq := 0
 
 func _all_ended() -> bool:
 	for ps in players:

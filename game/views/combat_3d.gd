@@ -10636,6 +10636,21 @@ static func react_plan(prev_enc: int, prev_foot: Array, prev_reached: Array,
 	}
 
 
+## A multi-hit card's damage, one number per hit, when the snapshot's hit log
+## is new and adds up to what the beast lost; otherwise the one total.
+const HIT_GAP := 0.22
+static func split_hits(hits: Array, seq: int, prev_seq: int, total: int) -> Array:
+	if seq != prev_seq and hits.size() > 1:
+		var sum := 0
+		for h in hits:
+			sum += int(h)
+		if sum == total:
+			return hits
+	return [total]
+
+
+var _prev_hit_seq := 0
+
 func _react(s: Dictionary) -> void:
 	var boss: Dictionary = s["boss"]
 	var players: Array = s["players"]
@@ -10653,10 +10668,22 @@ func _react(s: Dictionary) -> void:
 	var plan := react_plan(_prev_encounter, _prev_foot, _prev_reached, _prev_php,
 		_prev_hp, enc, hp, foots, reached, php)
 	if not bool(plan["resync"]):
+		var hits: Array = boss.get("hits", [])
+		var seq := int(boss.get("hit_seq", 0))
 		if plan["boss_hit"]:
-			_strike(plan["weak"])
-			_damage_popup(plan["boss_dmg"],
-				_sigil.position if plan["weak"] else _beast_box.get_center(), plan["weak"])
+			var weak: bool = plan["weak"]
+			var at: Vector3 = _sigil.position if weak else _beast_box.get_center()
+			var split := split_hits(hits, seq, _prev_hit_seq, int(plan["boss_dmg"]))
+			for k in split.size():
+				if k == 0:
+					_strike(weak)
+					_damage_popup(int(split[k]), at, weak)
+				else:
+					# Each further hit lands a beat later, with its own number.
+					var amt := int(split[k])
+					get_tree().create_timer(HIT_GAP * k).timeout.connect(func() -> void:
+						_strike(weak)
+						_damage_popup(amt, at + Vector3.UP * _beast_box.size.y * 0.06 * k, weak))
 			# A hunter's card just landed on the beast: that hunter lunges, and
 			# only that one. strike_slots reads who spent energy in this diff.
 			for hi in strike_slots(_prev_energy, energy, _cmd_slot()):
@@ -10688,6 +10715,7 @@ func _react(s: Dictionary) -> void:
 				"climb": Sfx.play("climb")
 				"fall": _beast_shake()
 	_prev_energy = energy
+	_prev_hit_seq = int(boss.get("hit_seq", 0))
 	_sync(enc, hp, foots, reached, php)
 
 
