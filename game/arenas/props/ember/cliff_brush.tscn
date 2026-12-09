@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/prop_brush/prop_brush.gd" id="1_brush"]
+[ext_resource type="PackedScene" path="res://arenas/props/ember/basalt_cliff.tscn" id="2_cliff"]
+
+[node name="CliffBrush" type="Node3D"]
+script = ExtResource("1_brush")
+scene = ExtResource("2_cliff")
+brush_radius = 40.0
+spacing = 22.0
+per_dab = 1
+scale_range = Vector2(18, 32)
+lean = 2.0
+sink = 0.6

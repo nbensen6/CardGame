@@ -2,35 +2,17 @@
 
 [ext_resource type="PackedScene" path="res://assets/3d/env/basalt_cliff.glb" id="1_cliff"]
 [ext_resource type="Shader" path="res://arenas/props/ember/lava_fall.gdshader" id="2_fall"]
+[ext_resource type="ArrayMesh" path="res://arenas/props/ember/basalt_cliff_falls.res" id="3_falls"]
 
-[sub_resource type="QuadMesh" id="QuadMesh_fall"]
-size = Vector2(1, 1)
-center_offset = Vector3(0, -0.5, 0)
-
-[sub_resource type="ShaderMaterial" id="Fall_A"]
+[sub_resource type="ShaderMaterial" id="Falls_mat"]
 render_priority = 0
 shader = ExtResource("2_fall")
-shader_parameter/size = Vector2(3, 37)
-shader_parameter/seed = 0.0
-
-[sub_resource type="ShaderMaterial" id="Fall_B"]
-render_priority = 0
-shader = ExtResource("2_fall")
-shader_parameter/size = Vector2(2.5, 30)
-shader_parameter/seed = 3.0
 
 [node name="BasaltCliff" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("1_cliff")]
 
-[node name="FallA" type="MeshInstance3D" parent="."]
-transform = Transform3D(0.1200, 0, 0, 0, 1.4925, -0.1498, 0, 0.0998, 0.9950, -0.1700, 1.7200, 0.0300)
+[node name="Falls" type="MeshInstance3D" parent="."]
 cast_shadow = 0
-mesh = SubResource("QuadMesh_fall")
-material_override = SubResource("Fall_A")
-
-[node name="FallB" type="MeshInstance3D" parent="."]
-transform = Transform3D(0.1000, 0, 0, 0, 1.1940, -0.1198, 0, 0.0998, 0.9950, 0.0800, 1.5500, 0.0300)
-cast_shadow = 0
-mesh = SubResource("QuadMesh_fall")
-material_override = SubResource("Fall_B")
+mesh = ExtResource("3_falls")
+material_override = SubResource("Falls_mat")

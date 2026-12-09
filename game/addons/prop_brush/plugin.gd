@@ -20,10 +20,32 @@ func _enter_tree() -> void:
 	_toggle.tooltip_text = "Prop brush: drag to paint, Shift-drag to erase, Ctrl+wheel to resize."
 	_toggle.toggle_mode = true
 	_toggle.button_pressed = true
-	_toggle.flat = true
+	_toggle.flat = false
 	_toggle.visible = false
-	_toggle.toggled.connect(func(_on: bool) -> void: _hide_ring())
+	_toggle.toggled.connect(func(_on: bool) -> void:
+		_hide_ring()
+		_style_toggle())
+	_style_toggle()
 	add_control_to_container(CONTAINER_SPATIAL_EDITOR_MENU, _toggle)
+
+
+## On: a green "PAINTING" button. Off: a grey "Paint off". Nick, 2026-12-09:
+## "make sure that the toggle is clear if i have it selected or not".
+func _style_toggle() -> void:
+	var on := _toggle.button_pressed
+	_toggle.text = "  PAINTING  " if on else "  Paint off  "
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.16, 0.62, 0.3) if on else Color(0.22, 0.22, 0.25)
+	box.border_color = Color(0.5, 1.0, 0.6) if on else Color(0.4, 0.4, 0.45)
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(4)
+	box.content_margin_left = 6
+	box.content_margin_right = 6
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		_toggle.add_theme_stylebox_override(st, box)
+	var fc := Color.WHITE if on else Color(0.7, 0.7, 0.72)
+	for fc_name in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		_toggle.add_theme_color_override(fc_name, fc)
 
 
 func _exit_tree() -> void:
