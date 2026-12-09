@@ -3,6 +3,19 @@
 Why things are the way they are. Code shows what changed, never why. Newest
 first. A decision here outranks any older instruction in a brief or a note.
 
+## 2026-12-09 — no phone version
+
+Nick: "where are you getting phone budget from? id like to remove that idea
+and focus on getting graphics for pc. lets remove the phone idea"
+
+- **There is no mobile port.** Not deferred: dropped. CLAUDE.md §1, §3, §5
+  and §7 now say so. Nothing in the art, lighting or effects is held back
+  for a phone; the bar is good graphics on a PC graphics card.
+- `design/guide/mobile-setup.md` is history, not a plan.
+- **Still open:** the casting mode (phones as hands, TV as the board) and
+  the touch-friendly input rules in §5 were part of the same idea. They stay
+  written down until Nick says whether they go too.
+
 ## 2026-12-04 — PC first, and graphics are allowed to need a PC
 
 Nick: "I would like to steer away from mobile for now and look to get a pc

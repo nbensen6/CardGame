@@ -27,8 +27,8 @@ look without outranking anything. The goal is the fight playing well.
 
 A cooperative, roguelike **deckbuilder** where **two players team up against a boss**. Each
 player has their own private hand; the boss and the battlefield are shared. Ships **premium on
-PC first**, and is **architected from day one so a mobile version (and a "phones-as-hands,
-TV-as-the-boss" casting mode) is a later rendering target, not a rewrite.**
+PC (Steam)**. There is no phone version (Nick, 2026-12-09); see design/DECISIONS.md.
+The "phones-as-hands, TV-as-the-boss" casting mode below is on hold with it.
 
 ## 2. The core architectural idea (read this first — it drives everything)
 
@@ -50,8 +50,8 @@ logic to any specific display, input device, or screen layout.**
 
 - **Phase 1 target: PC (Steam), premium (buy-once).** This is where the paying deckbuilder
   audience already is (Balatro, Slay the Spire).
-- **Mobile is deferred, not designed-out.** We make a small set of cheap decisions now (below)
-  so the eventual iOS/Android port is input polish + store setup, not a rewrite.
+- **No mobile version** (Nick, 2026-12-09: "lets remove the phone idea"). Graphics are built
+  for a PC graphics card; nothing is held back for phones.
 - **Casting / second-screen mode is a Phase 3+ feature.** Architect for it; don't build it yet.
 
 ## 4. Open decisions (confirm with the human before locking in)
@@ -72,7 +72,7 @@ These are assumptions this document currently makes. Flag them; don't silently c
 4. **Netcode hosting model:** start with a Godot **authoritative host/server** (one player hosts,
    or a headless server build). Confirm whether launch is online co-op, LAN, or both.
 
-## 5. Design constraints for "mobile-ready" (cheap now, painful to retrofit)
+## 5. Design constraints (written for a phone port that is now dropped; see DECISIONS.md)
 
 Honor these from the first line of UI/gameplay code:
 
@@ -84,9 +84,8 @@ Honor these from the first line of UI/gameplay code:
 - **Flexible, anchor-based, scalable UI.** Support widely different aspect ratios (tall/narrow
   phone vs wide monitor). Anchor and scale UI; never hard-code pixel positions for one
   resolution. Size interactive targets for a thumb.
-- **Mobile-class performance budget.** Keep art and effects light enough to plausibly run on a
-  mid-range phone. Card games are naturally light — just stay disciplined; avoid effects that
-  would need redoing for mobile.
+- ~~Mobile-class performance budget~~ — dropped (2026-12-04, 2026-12-09). Target a PC
+  graphics card.
 - **Cloud-save-friendly progression.** Design save/progression so it could follow a player
   across devices later.
 - **Transport-agnostic networking.** Keep the netcode transport behind an interface so a phone
@@ -122,7 +121,7 @@ economy.
 4. **Content & balance pass.** More cards, more bosses, meta-progression. This is where the game
    lives or dies; budget the most iteration time here.
 5. **Steam page + demo early** (can start in parallel with 3–4) to collect wishlists.
-6. **Mobile port** — only once PC validates the loop. Input polish, UI reflow, store setup.
+6. ~~Mobile port~~ — dropped (Nick, 2026-12-09).
 7. **Casting / second-screen mode** — private view on phone, shared view cast to TV. This is
    "attach existing clients to new displays," enabled by step 2.
 
