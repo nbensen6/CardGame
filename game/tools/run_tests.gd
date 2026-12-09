@@ -32706,6 +32706,11 @@ func _test_workshop_builds_the_tool_you_pick() -> void:
 	_expect(CardView.build_line("grapple,bulwark,turret") == "Build one: Grappling Hook, Bulwark or Turret.",
 		"the face names the tools: " + CardView.build_line("grapple,bulwark,turret"))
 	_expect(CardView.build_line("bomb") == "Build a Bomb.", "a single tool is named outright")
+	var gh := GameHost.new(LocalTransport.new(), 1, 2)
+	_kept.append(gh)
+	var gc := gh._deck_face(Content.make_card("grand_contraption"), 0)
+	_expect(CardView.face_text(gc, true).contains(CardView.kw_markup("build", "Build") + " a Bomb."),
+		"Build on a card face is the keyword, tap-to-read like the rest [%s]" % CardView.face_text(gc, true))
 	var host := Control.new()
 	get_root().add_child(host)
 	var ws := Workshop.open(host, card.build_options(), "goblin_mech", "Build Grapple")

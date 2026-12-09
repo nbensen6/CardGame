@@ -3146,7 +3146,9 @@ static func _face_text(data: Dictionary, rich: bool = false) -> String:
 	if int(fx.get("scry", 0)) > 0:
 		out.append("%s %d." % [_kw("Scry", "scry", kw, rich), int(fx["scry"])])
 	if String(fx.get("create", "")) != "":
-		out.append(build_line(String(fx["create"])))
+		# "Build" is a keyword (Nick, 2026-12-09: "it should have the keyword text").
+		var bl := build_line(String(fx["create"]))
+		out.append(_kw("Build", "build", kw, rich) + bl.substr(5) if bl.begins_with("Build") else bl)
 		if bool(fx.get("create_burn", false)):   # Build Tool (Nick, 2026-12-07)
 			out.append("It has %s." % _kw("Burn", "burn", kw, rich))
 	if bool(fx.get("burn", false)):
