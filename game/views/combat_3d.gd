@@ -13305,14 +13305,14 @@ func _on_card_tapped(card: Dictionary, cv: CardView) -> void:
 			var mate: Dictionary = ppl[mate_slot]
 			if int(mate.get("foothold", 0)) <= int((ppl[me_slot] as Dictionary).get("foothold", 0)):
 				# Ally level or below: going is only upward, so bringing is the one way.
-				Sfx.play("card")
+				Sfx.play("card_play")
 				_client.play_card(index, true, _cmd_slot(), -1, -1, Combat.TIMING_PERFECT, -1, "ally")
 				return
 			var gc: ColorRect = load("res://ui/grapple_choice.gd").open(_overlay_root(), String(card.get("name", "")),
 				glass_short_name(Content.character_name(String(mate.get("character", "")))),
 				int((ppl[me_slot] as Dictionary).get("foothold", 0)), int(mate.get("foothold", 0)))
 			gc.picked.connect(func(way: String) -> void:
-				Sfx.play("card")
+				Sfx.play("card_play")
 				_client.play_card(index, true, _cmd_slot(), -1, -1, Combat.TIMING_PERFECT, -1, way))
 			return
 	# The Workshop (Nick, 2026-12-06): a build card offering several tools asks
@@ -13322,19 +13322,19 @@ func _on_card_tapped(card: Dictionary, cv: CardView) -> void:
 		var ws := Workshop.open(_overlay_root(), tools, _my_character(), String(card.get("name", "")),
 			bool((card.get("fx", {}) as Dictionary).get("create_burn", false)))
 		ws.picked.connect(func(id: String) -> void:
-			Sfx.play("card")
+			Sfx.play("card_play")
 			_client.play_card(index, true, _cmd_slot(), -1, -1, Combat.TIMING_PERFECT, -1, id))
 		return
 	if bool(card.get("exhaust_pick", false)) or bool(card.get("cheapen_pick", false)) 			or bool(card.get("meld", false)):
 		# Nothing else in hand to pick: play it as it stands rather than open
 		# a pick that can never be answered.
 		if (_my_private().get("hand", []) as Array).size() <= 1:
-			Sfx.play("card")
+			Sfx.play("card_play")
 			_client.play_card(index, true, _cmd_slot())
 			return
 		_start_selection(card)
 		return
-	Sfx.play("card")
+	Sfx.play("card_play")
 	_client.play_card(index, true, _cmd_slot())
 
 
@@ -13520,7 +13520,7 @@ func _pick_for_selection(idx: int) -> void:
 			var sac := int(result["sac"])
 			var target := int(result["target"])
 			_selecting = {}
-			Sfx.play("card")
+			Sfx.play("card_play")
 			_client.play_card(play_index, true, _cmd_slot(), sac, target)
 		"continue":
 			_selecting = result["selecting"]
@@ -13535,7 +13535,7 @@ func _pick_for_selection(idx: int) -> void:
 			if left == 0:
 				var fire: Dictionary = _selecting
 				_selecting = {}
-				Sfx.play("card")
+				Sfx.play("card_play")
 				_client.play_card(int(fire["play_index"]), true, _cmd_slot(), int(fire["sac"]), -1)
 				return
 			_render_hand()
