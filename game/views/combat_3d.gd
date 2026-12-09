@@ -11575,24 +11575,30 @@ func _throw_fire(slot: int, flight: float, charge := 0.0, warm := false) -> void
 	trail.initial_velocity_min = 0.0
 	trail.initial_velocity_max = reach * 0.02
 	ball.add_child(trail)
+	# The warm-up throw (_prewarm_fire): drawn, so its shaders compile, but too
+	# small to see. World-space particles ignore the node scale, so their
+	# quads shrink too.
+	var size := 0.001 if warm else 1.0
 	if warm:
-		ball.scale = Vector3.ONE * 0.001
+		ball.scale = Vector3.ONE * size
 		light.light_energy = 0.0
+		(trail.mesh as QuadMesh).size *= size
 	var tw := create_tween()
 	var start := [from]
 	if mouth:
 		# Swelling in the open mouth, riding the head as it rears back, and drawn
 		# over the snout so the jaw never hides it.
-		ball.scale = Vector3.ONE * 0.05
+		ball.scale = Vector3.ONE * 0.05 * size
 		for mat in [cm, gm]:
 			mat.no_depth_test = true
 			mat.render_priority = 3
 		tw.tween_method(func(k: float) -> void:
 			if is_instance_valid(ball) and is_instance_valid(_jaw):
 				ball.global_position = _jaw.mouth_point()
-				ball.scale = Vector3.ONE * lerpf(0.05, 1.0, k * k), 0.0, 1.0, charge)
+				ball.scale = Vector3.ONE * lerpf(0.05, 1.0, k * k) * size, 0.0, 1.0, charge)
 		tw.tween_callback(func() -> void:
-			Sfx.play("fireball")
+			if not warm:
+				Sfx.play("fireball")
 			for mat in [cm, gm]:
 				mat.no_depth_test = false
 			start[0] = ball.global_position)
@@ -11621,7 +11627,7 @@ func _fire_burst(at: Vector3, reach: float, warm := false) -> void:
 	fx.global_position = at
 	if warm:
 		fx.scale = Vector3.ONE * 0.001
-	var sparks := _mote_particles(reach * 0.03, 1.0, true)
+	var sparks := _mote_particles(reach * 0.03 * (0.001 if warm else 1.0), 1.0, true)
 	(sparks.mesh.surface_get_material(0) as ShaderMaterial).render_priority = 1
 	(sparks.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("curl", 0.0)
 	sparks.one_shot = true
