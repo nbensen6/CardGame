@@ -598,8 +598,6 @@ func _build_shared() -> Dictionary:
 			"hurt_pct": b.hurt_pct,
 			# Each hit of the last multi-hit card, so the board shows them one by one.
 			"hits": _run.combat.hit_log.duplicate(), "hit_seq": _run.combat.hit_seq,
-			# Each hit of the last multi-hit card, so the board shows them one by one.
-			"hits": _run.combat.hit_log.duplicate(), "hit_seq": _run.combat.hit_seq,
 			"art": b.art, "adds": add_views,
 		}
 		s["round"] = c.round_num
