@@ -15,6 +15,7 @@
 [ext_resource type="Material" path="res://arenas/props/ember/lava_lake.tres" id="13_lake"]
 [ext_resource type="Script" path="res://arenas/props/ember/lava_slabs.gd" id="14_slabs"]
 [ext_resource type="Script" path="res://arenas/props/ember/lava_bubbles.gd" id="15_bubbles"]
+[ext_resource type="PackedScene" path="res://arenas/props/ember/basalt_cliff.tscn" id="16_basalt"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_27omr"]
 shader = ExtResource("2_q4gfk")
@@ -122,6 +123,15 @@ script = ExtResource("14_slabs")
 [node name="LavaBubbles" type="Node3D" parent="Props/EmberSet" unique_id=1840273362]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -0.35, 15)
 script = ExtResource("15_bubbles")
+
+[node name="BasaltCliff_1" parent="Props/EmberSet" unique_id=1840273370 instance=ExtResource("16_basalt")]
+transform = Transform3D(24.4237, 0, -8.9153, 0, 26.0000, 0, 8.9153, 0, 24.4237, -48.00, -1.00, -88.00)
+
+[node name="BasaltCliff_2" parent="Props/EmberSet" unique_id=1840273371 instance=ExtResource("16_basalt")]
+transform = Transform3D(28.6601, 0, 8.8656, 0, 30.0000, 0, -8.8656, 0, 28.6601, 38.00, -1.00, -92.00)
+
+[node name="BasaltCliff_3" parent="Props/EmberSet" unique_id=1840273372 instance=ExtResource("16_basalt")]
+transform = Transform3D(14.9186, 0, -18.7998, 0, 24.0000, 0, 18.7998, 0, 14.9186, -78.00, -1.00, -48.00)
 
 [node name="EmberGlow" parent="Props/EmberSet" unique_id=2129473695 instance=ExtResource("12_glow")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, -22)
