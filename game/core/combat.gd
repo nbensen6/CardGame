@@ -622,10 +622,10 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 	var discarded := ps.discard_pile.size() - (1 if ps.discard_pile.has(card) else 0)  # backlog #62 — read BEFORE this play's own
 	# effects (including its own `discard`, resolved later in play_card) touch the pile,
 	# same "counts only earlier plays" idiom damage_per_exhausted already uses.
-	# Hoard is a flat bonus: half the discard pile, rounded up (Nick, 2026-12-08:
-	# "just flat bonus ... .5 of your discard pile rounded up"). The *_per_discarded
+	# Hoard is a flat bonus: +1 for every 2 cards in the discard pile, rounded
+	# down (Nick, 2026-12-09: "not be rounded up. just every 2 cards"). The *_per_discarded
 	# fields only say whether a card has it.
-	var hoard := ceili(discarded / 2.0)
+	var hoard := discarded / 2
 	var prior := int(ps.play_counts.get(card.id, 0))
 	var x := x_spent if x_spent >= 0 else (ps.energy if card.cost == -1 else 0)
 	var light := light_before if light_before >= 0 else ps.light
@@ -784,54 +784,57 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 	# How each live number was reached (Nick, 2026-12-09: "a simple display of
 	# how a number is calculated ... reduced by not being at the weak point but
 	# increased by hoard"). A parallel tally of the sums above, read only by
-	# the card face; each step is "+3 Hoard", "x1/4 below weak point" and so on.
+	# the right-click popup. Each step is {op, n, label}: op "" for the first
+	# term, then "+", "-" or "x" ("x" with n "1/4" for the armour).
 	var dmg_steps: Array = []
 	if dmg > 0:
-		var terms := [[card.damage, ""], [card.damage_per_vulnerable * boss.vulnerable, "Expose"],
+		var terms := [[card.damage, "Base Damage"], [card.damage_per_vulnerable * boss.vulnerable, "Expose"],
 			[card.damage_per_foothold * ps.foothold, "Height"], [card.damage_per_rhythm * ps.rhythm, "Rhythm"],
 			[card.damage_per_wound * _wound_target(enemy_index).wound, "Poison"],
-			[card.damage_per_ally_foothold * int(mate.foothold), "ally Height"],
-			[card.damage_per_exhausted * exhausted, "burned"], [card.damage_per_x * x, "X"],
+			[card.damage_per_ally_foothold * int(mate.foothold), "Ally Height"],
+			[card.damage_per_exhausted * exhausted, "Burned"], [card.damage_per_x * x, "X"],
 			[card.damage_per_light * light, "Light"], [hoard if card.damage_per_discarded > 0 else 0, "Hoard"],
-			[int(card.timed_damage * scale) if hit else 0, "timing"]]
+			[int(card.timed_damage * scale) if hit else 0, "Timing"]]
 		if card.type == "attack":
 			terms.append([ps.strength, "Strength"])
-			terms.append([_attack_bonus + ps.char_attack_bonus, "bonus"])
+			terms.append([_attack_bonus + ps.char_attack_bonus, "Bonus"])
 		if _condition_met(card.condition, ps, mate):
-			terms.append([int(card.condition_bonus.get("damage", 0)), "condition"])
+			terms.append([int(card.condition_bonus.get("damage", 0)), "Condition"])
 		terms.append([rhythm_add, "Rhythm"])
 		dmg_steps = _sum_steps(terms)
 		if hits_boss:
 			if boss.weak_point_height > 0 and not sigil_reached(pi):
-				dmg_steps.append("x1/%d below weak point" % maxi(2, ARMORED_DIVISOR - _mod("chip")))
+				dmg_steps.append({"op": "x", "n": "1/%d" % maxi(2, ARMORED_DIVISOR - _mod("chip")),
+					"label": "Below weak point"})
 			else:
 				if boss.vulnerable > 0:
-					dmg_steps.append("+%d Exposed" % (VULN_BONUS + _mod("vuln_bonus")))
+					dmg_steps.append({"op": "+", "n": str(VULN_BONUS + _mod("vuln_bonus")), "label": "Exposed"})
 				if boss.weak_point_height > 0:
-					dmg_steps.append("+%d weak point" % (SIGIL_BONUS + _mod("sigil_bonus")))
+					dmg_steps.append({"op": "+", "n": str(SIGIL_BONUS + _mod("sigil_bonus")), "label": "Weak point"})
 			if boss.block > 0:
-				dmg_steps.append("-%d beast Block" % boss.block)
+				dmg_steps.append({"op": "-", "n": str(boss.block), "label": "Beast Block"})
 	var blk_steps: Array = []
 	if blk > 0:
-		var bterms := [[card.block, ""], [card.block_per_play * prior, "plays"],
-			[card.block_per_exhausted * exhausted, "burned"], [card.block_per_x * x, "X"],
+		var bterms := [[card.block, "Base Block"], [card.block_per_play * prior, "Plays"],
+			[card.block_per_exhausted * exhausted, "Burned"], [card.block_per_x * x, "X"],
 			[hoard if card.block_per_discarded > 0 else 0, "Hoard"],
-			[int(card.timed_block * scale) if hit else 0, "timing"]]
+			[int(card.timed_block * scale) if hit else 0, "Timing"]]
 		if _condition_met(card.condition, ps, mate):
-			bterms.append([int(card.condition_bonus.get("block", 0)), "condition"])
+			bterms.append([int(card.condition_bonus.get("block", 0)), "Condition"])
 		bterms.append([rhythm_add, "Rhythm"])
 		blk_steps = _sum_steps(bterms)
 		if ps.combatant.dexterity != 0:
-			blk_steps.append("%+d Dexterity" % ps.combatant.dexterity)
+			blk_steps.append({"op": "+" if ps.combatant.dexterity > 0 else "-",
+				"n": str(absi(ps.combatant.dexterity)), "label": "Dexterity"})
 		if ps.combatant.frail > 0:
-			blk_steps.append("Frail")
+			blk_steps.append({"op": "x", "n": "3/4", "label": "Frail"})
 
 	var climb_steps: Array = []
 	if climb > 0:
-		var cterms := [[card.grip, ""], [int(card.timed_grip * scale) if hit else 0, "timing"],
-			[ps.climb_bonus, "hunter bonus"], [card.grip_per_rhythm * ps.rhythm, "Rhythm"]]
+		var cterms := [[card.grip, "Base Climb"], [int(card.timed_grip * scale) if hit else 0, "Timing"],
+			[ps.climb_bonus, "Hunter bonus"], [card.grip_per_rhythm * ps.rhythm, "Rhythm"]]
 		if _condition_met(card.condition, ps, mate):
-			cterms.append([int(card.condition_bonus.get("grip", 0)), "condition"])
+			cterms.append([int(card.condition_bonus.get("grip", 0)), "Condition"])
 		cterms.append([rhythm_add, "Rhythm"])
 		climb_steps = _sum_steps(cterms)
 
@@ -844,20 +847,16 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 	}
 
 
-## The terms of one preview sum as face steps: the first non-zero term bare,
-## the rest signed with their name ("2 base", "+3 Hoard"). Empty when the number is
-## a single term with nothing to explain.
+## The terms of one preview sum as popup steps, zeros left out: the first
+## {op "", n "2", label "Base Damage"}, the rest {op "+" or "-", ...}.
 static func _sum_steps(terms: Array) -> Array:
 	var out: Array = []
 	for t in terms:
 		var v := int(t[0])
 		if v == 0:
 			continue
-		var label := String(t[1])
-		if out.is_empty():
-			out.append("%d %s" % [v, label if label != "" else "base"])
-		else:
-			out.append(("%+d %s" % [v, label]).strip_edges())
+		var op := "" if out.is_empty() else ("+" if v > 0 else "-")
+		out.append({"op": op, "n": str(v if op == "" else absi(v)), "label": String(t[1])})
 	return out
 
 

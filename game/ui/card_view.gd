@@ -3221,26 +3221,46 @@ static func body_font_size(data: Dictionary, base_size: int, handheld: bool) -> 
 	return maxi(size, 8)
 
 
-## How the live numbers were reached, for the foot of the right-click popup (Nick,
-## 2026-12-09: "a simple display of how a number is calculated"). One line
-## per number with more than its printed value to explain, e.g.
-## "Damage: 2 base +3 Hoard x1/4 below weak point = 1". Empty out of a fight.
-static func math_lines(data: Dictionary) -> PackedStringArray:
+## How the live numbers were reached, for the foot of the right-click popup
+## (Nick, 2026-12-09: "a simple display of how a number is calculated"). One
+## [title, sum] pair per number with more than its printed value to explain,
+## e.g. ["Damage calculation", "[2 (Base Damage) + 1 (Hoard)] × ¼ (Below weak
+## point) = 1"]. Empty out of a fight.
+static func math_lines(data: Dictionary) -> Array:
 	var pv: Dictionary = data.get("preview", {})
-	var out: PackedStringArray = []
-	var d: Array = pv.get("damage_steps", [])
-	if d.size() > 1:
-		out.append("Damage: %s = %d" % [" ".join(PackedStringArray(d)),
-			int(pv.get("damage_after_mods", pv.get("damage", 0)))])
-	var b: Array = pv.get("block_steps", [])
-	if b.size() > 1:
-		out.append("Block: %s = %d" % [" ".join(PackedStringArray(b)),
-			int(pv.get("block_after_mods", pv.get("block", 0)))])
-	var c: Array = pv.get("climb_steps", [])
-	if c.size() > 1:
-		out.append("Climb: %s = %d" % [" ".join(PackedStringArray(c)), int(pv.get("grip", 0))])
+	var out: Array = []
+	for row in [["damage_steps", "Damage calculation", int(pv.get("damage_after_mods", pv.get("damage", 0)))],
+			["block_steps", "Block calculation", int(pv.get("block_after_mods", pv.get("block", 0)))],
+			["climb_steps", "Climb calculation", int(pv.get("grip", 0))]]:
+		var steps: Array = pv.get(row[0], [])
+		if steps.size() > 1:
+			out.append([row[1], "%s = %d" % [math_sum(steps), row[2]]])
 	return out
 
+
+## One calculation in plain arithmetic: "2 (Base Damage) + 1 (Hoard)", with
+## the running sum bracketed before a multiply so it reads in order.
+static func math_sum(steps: Array) -> String:
+	const FRACTIONS := {"1/2": "½", "1/3": "⅓", "1/4": "¼", "3/4": "¾", "2/3": "⅔"}
+	var s := ""
+	var terms := 0
+	for st in steps:
+		var d: Dictionary = st
+		var op := String(d.get("op", ""))
+		var n := String(d.get("n", ""))
+		var part := "%s (%s)" % [FRACTIONS.get(n, n), String(d.get("label", ""))]
+		if op == "":
+			s = part
+			terms = 1
+		elif op == "x":
+			if terms > 1:
+				s = "[%s]" % s
+			s += " × " + part
+			terms = 1
+		else:
+			s += " %s %s" % ["+" if op == "+" else "−", part]
+			terms += 1
+	return s
 
 
 func _rich_body(data: Dictionary, size: int, height: int) -> RichTextLabel:

@@ -534,9 +534,9 @@ func _explain() -> PanelContainer:
 	var math := CardView.math_lines(_data)
 	if not math.is_empty():
 		col.add_child(_rule())
-		col.add_child(_label("How it adds up", 16, GlassHud.EMBER_TEXT, 700))
 		for m in math:
-			col.add_child(_label(m, 14, Color(GlassHud.TEXT, 0.82), 400, false, true))
+			col.add_child(_label(String(m[0]), 16, GlassHud.EMBER_TEXT, 700))
+			col.add_child(_label(String(m[1]), 14, Color(GlassHud.TEXT, 0.82), 400, false, true))
 
 	col.add_child(GlassHud.spacer(4))
 	col.add_child(_label("Tap outside the card to close", 12, Color(GlassHud.TEXT, 0.45), 400))

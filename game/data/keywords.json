@@ -151,7 +151,7 @@
     },
     "hoard": {
       "name": "Hoard",
-      "text": "+1 for every 2 cards in your discard pile, rounded up."
+      "text": "+1 for every 2 cards in your discard pile."
     },
     "cleave": {
       "name": "Cleave",

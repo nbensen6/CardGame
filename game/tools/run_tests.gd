@@ -16411,8 +16411,8 @@ func _test_block_per_discarded_scales_with_pile_size() -> void:
 	ps.discard_pile = [_slash()]  # 1 already sitting in the pile
 	ps.hand = [_refuse_wall()]
 	combat.play_card(0, 0)
-	_expect(ps.combatant.block == 3,
-		"Refuse Wall counts the pile but not itself: 2 base + half of 1 rounded up = 3 [block=%d]" % ps.combatant.block)
+	_expect(ps.combatant.block == 2,
+		"Refuse Wall counts the pile but not itself: 2 base + nothing for 1 card (every 2 cards) = 2 [block=%d]" % ps.combatant.block)
 	# Nick, 2026-12-08: "i played it with none in my discard and got 3 block".
 	var c2 := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
 	var p2: PlayerState = c2.players[0]
@@ -33181,19 +33181,17 @@ func _test_card_shows_how_its_damage_is_reached() -> void:
 	for i in 6:
 		ps.discard_pile.append(Content.make_card("slash"))
 	var pv := combat.preview(0, ps.hand[0])
-	var steps: Array = pv.get("damage_steps", [])
-	_expect(steps.has("+3 Hoard") and steps.has("x1/4 below weak point"),
-		"Trash Strike's damage steps name Hoard and the armour [steps=%s]" % [steps])
 	var lines := CardView.math_lines({"preview": pv})
-	_expect(lines.size() == 1 and lines[0].begins_with("Damage: 2 base +3 Hoard")
-			and lines[0].ends_with("= %d" % int(pv["damage_after_mods"])),
-		"the foot reads Damage: 2 +3 Hoard ... = the live number [lines=%s]" % [lines])
+	var want := "[2 (Base Damage) + 3 (Hoard)] × ¼ (Below weak point) = %d" % int(pv["damage_after_mods"])
+	_expect(lines.size() == 1 and String(lines[0][0]) == "Damage calculation" and String(lines[0][1]) == want,
+		"the popup reads Damage calculation: %s [lines=%s]" % [want, lines])
 	var climber := Card.from_dict({"id": "t_climb", "name": "T", "type": "skill", "grip": 2})
 	ps.rhythm = 2
 	ps.rhythm_bonus = true
 	var cl := CardView.math_lines({"preview": combat.preview(0, climber)})
-	_expect(cl.size() == 1 and cl[0] == "Climb: 2 base +2 Rhythm = 4",
-		"a climb gets its own line [lines=%s]" % [cl])
+	_expect(cl.size() == 1 and String(cl[0][0]) == "Climb calculation"
+			and String(cl[0][1]) == "2 (Base Climb) + 2 (Rhythm) = 4",
+		"a climb gets its own calculation [lines=%s]" % [cl])
 	_expect(CardView.math_lines({}).is_empty(), "out of a fight there is no math line")
 
 
