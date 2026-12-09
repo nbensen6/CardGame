@@ -3,7 +3,7 @@
 Why things are the way they are. Code shows what changed, never why. Newest
 first. A decision here outranks any older instruction in a brief or a note.
 
-## 2026-12-09 — no phone version
+## 2026-12-09 — no phone version, no casting
 
 Nick: "where are you getting phone budget from? id like to remove that idea
 and focus on getting graphics for pc. lets remove the phone idea"
@@ -12,9 +12,12 @@ and focus on getting graphics for pc. lets remove the phone idea"
   and §7 now say so. Nothing in the art, lighting or effects is held back
   for a phone; the bar is good graphics on a PC graphics card.
 - `design/guide/mobile-setup.md` is history, not a plan.
-- **Still open:** the casting mode (phones as hands, TV as the board) and
-  the touch-friendly input rules in §5 were part of the same idea. They stay
-  written down until Nick says whether they go too.
+- **The casting mode and the touch rules go too** (Nick, same day: "Drop it
+  all"). No phones-as-hands, no TV board. §5's single-pointer and
+  no-hover-only rules are lifted: hover, right-click and keyboard may carry
+  actions and information. Kept: scalable UI for PC monitors, `/core`
+  isolation, and the private-hand / shared-board split, which online co-op
+  needs anyway.
 
 ## 2026-12-04 — PC first, and graphics are allowed to need a PC
 

@@ -27,8 +27,8 @@ look without outranking anything. The goal is the fight playing well.
 
 A cooperative, roguelike **deckbuilder** where **two players team up against a boss**. Each
 player has their own private hand; the boss and the battlefield are shared. Ships **premium on
-PC (Steam)**. There is no phone version (Nick, 2026-12-09); see design/DECISIONS.md.
-The "phones-as-hands, TV-as-the-boss" casting mode below is on hold with it.
+PC (Steam)**, and only PC: no phone version, no casting mode (Nick, 2026-12-09; see
+design/DECISIONS.md).
 
 ## 2. The core architectural idea (read this first — it drives everything)
 
@@ -37,14 +37,9 @@ Design the game around a clean split between two kinds of view:
 - **Private view (a player's hand):** the cards, energy, and choices only that one player sees.
 - **Shared view (the board):** the boss, the battlefield, both players' health/status, the log.
 
-Whether a player's *private view* is rendered in their own PC window today, or on their own
-**phone** tomorrow, the networking and game logic are **identical**. Whether the *shared view*
-is a PC screen today or a **cast TV screen** tomorrow, it's the same shared state.
-
-**Consequence:** if we build this client/server split now, the flashy "phone is your hand, TV
-is the boss" mode later is *just pointing existing clients at new displays.* We are NOT building
-casting now. We are building the split that makes casting cheap later. **Do not couple game
-logic to any specific display, input device, or screen layout.**
+Each player's hand is private to their own PC; the board is the same shared state on both.
+The split is what lets two players play online without seeing each other's hands, and keeps
+game rules testable apart from what draws them. **Do not couple game logic to the display.**
 
 ## 3. Platform & release strategy
 
@@ -52,7 +47,7 @@ logic to any specific display, input device, or screen layout.**
   audience already is (Balatro, Slay the Spire).
 - **No mobile version** (Nick, 2026-12-09: "lets remove the phone idea"). Graphics are built
   for a PC graphics card; nothing is held back for phones.
-- **Casting / second-screen mode is a Phase 3+ feature.** Architect for it; don't build it yet.
+- **No casting / second-screen mode** (Nick, 2026-12-09: "Drop it all").
 
 ## 4. Open decisions (confirm with the human before locking in)
 
@@ -63,8 +58,7 @@ These are assumptions this document currently makes. Flag them; don't silently c
    an AI agent and version control, strong built-in high-level multiplayer, exports to
    Win/Mac/Linux + iOS/Android, 2D-first (ideal for a card game). **Alternative:** Unity (C#)
    if a larger asset store and hiring pool matter more. *Pick one before writing gameplay code.*
-2. **Monetization: premium on both PC and mobile.** A free-to-play mobile economy would reshape
-   progression/pacing and should be decided *before* building, not bolted on later.
+2. **Monetization: premium (buy-once) on PC.**
 3. **Theme/setting/art style: decided** (Nick, 2026-10-07/08). The look is
    `design/reference/targets/TARGET.png`, the whole picture (scene, HUD and cards), and
    the goal is to match it 1:1, by any means, including Meshy. This is final art,
@@ -72,24 +66,15 @@ These are assumptions this document currently makes. Flag them; don't silently c
 4. **Netcode hosting model:** start with a Godot **authoritative host/server** (one player hosts,
    or a headless server build). Confirm whether launch is online co-op, LAN, or both.
 
-## 5. Design constraints (written for a phone port that is now dropped; see DECISIONS.md)
+## 5. Design constraints
 
-Honor these from the first line of UI/gameplay code:
+The phone-era rules (single-pointer input, no hover-only information, a phone performance
+budget, cross-device saves, a phone/cast client) are gone (Nick, 2026-12-09). Mouse, hover,
+right-click and keyboard are all fair game; graphics target a PC graphics card. What stays:
 
-- **Single-pointer input only.** A mouse click == a finger tap. No action may *require*
-  right-click, hover, or a keyboard shortcut as its only path. Keyboard/mouse extras are fine as
-  optional accelerators.
-- **No hover-only information.** There is no hover on touch. Card details, tooltips, and
-  keywords must be reachable by tap/click (e.g. tap-to-inspect), not hover-only.
-- **Flexible, anchor-based, scalable UI.** Support widely different aspect ratios (tall/narrow
-  phone vs wide monitor). Anchor and scale UI; never hard-code pixel positions for one
-  resolution. Size interactive targets for a thumb.
-- ~~Mobile-class performance budget~~ — dropped (2026-12-04, 2026-12-09). Target a PC
-  graphics card.
-- **Cloud-save-friendly progression.** Design save/progression so it could follow a player
-  across devices later.
-- **Transport-agnostic networking.** Keep the netcode transport behind an interface so a phone
-  client or a web/cast client can attach later without touching game logic.
+- **Scalable UI.** Anchor and scale it for PC monitors of different sizes and aspect ratios
+  (16:9, 16:10, ultrawide); never hard-code pixel positions for one resolution.
+- **`/core` isolation** (§8).
 
 ## 6. Game design (the actual game)
 
@@ -121,9 +106,7 @@ economy.
 4. **Content & balance pass.** More cards, more bosses, meta-progression. This is where the game
    lives or dies; budget the most iteration time here.
 5. **Steam page + demo early** (can start in parallel with 3–4) to collect wishlists.
-6. ~~Mobile port~~ — dropped (Nick, 2026-12-09).
-7. **Casting / second-screen mode** — private view on phone, shared view cast to TV. This is
-   "attach existing clients to new displays," enabled by step 2.
+6. ~~Mobile port~~ and 7. ~~Casting mode~~ — dropped (Nick, 2026-12-09).
 
 ## 8. Suggested repo structure (adjust to engine)
 
@@ -133,7 +116,7 @@ economy.
   /core             # game rules & state — NO rendering, NO input, NO networking deps
   /net              # transport-agnostic networking layer (interfaces + impl)
   /views            # private (hand) view and shared (board) view — presentation only
-  /input            # input abstraction (pointer-first)
+  /input            # input handling
   /data             # cards, bosses, relics as data files (JSON/resources), not hard-coded
   /ui               # anchor-based, scalable UI components
 /design             # game design docs, card lists, balance spreadsheets
@@ -141,18 +124,14 @@ economy.
 ```
 
 Key rule: **`/core` must not depend on `/views`, `/input`, or `/net`.** Game rules take inputs
-and produce state; views render state; the network moves state. This separation is what makes
-the display/input/platform swaps cheap.
+and produce state; views render state; the network moves state.
 
 ## 9. Costs & fees (for planning)
 
-- **Apple Developer Program:** $99/year (recurring; needed for iOS).
-- **Google Play:** $25 one-time (lifetime).
 - **Steam (Steamworks):** ~$100 one-time per app (Steam Direct fee, recoupable).
-- **Store commission:** 15% while under $1M/yr (Apple Small Business Program / Google's first-$1M
-  tier; Steam is 30% up to $10M). Rises to 30% above thresholds.
+- **Store commission:** Steam takes 30% up to $10M.
 - **Engine:** Godot is free with no revenue share. (Unity has a free tier with revenue caps.)
-- So the literal cost to *release* is roughly **$200–225 in year one** before commissions.
+- So the literal cost to *release* is roughly **$100** before commissions.
 
 ## 10. Market context (why this is worth building)
 
@@ -160,16 +139,14 @@ The deckbuilder genre is currently one of the strongest in games: Balatro sold 5
 won Best Mobile at The Game Awards; Slay the Spire 2 made ~$92M in its first two weeks; Pokémon
 TCG Pocket passed 150M downloads. Co-op is a proven way to *expand* that audience. The gap: the
 best co-op-vs-boss deckbuilders (Across the Obelisk, HELLCARD, Aeon's End) are almost all
-PC/Steam — nobody owns this on mobile, and no one combines it with a Jackbox-style
-phone-as-hand / shared-screen format. That gap is the opportunity (and the reason to validate on
-PC first, where the audience is proven).
+PC/Steam, where the paying audience already is. That is where this game goes.
 
 ## 11. Working agreement for the AI assistant
 
 - Prefer the simplest thing that proves the current phase's goal. Don't build Phase 3 tech in
   Phase 1.
-- Never violate the constraints in §5 (single-pointer input, no hover-only info, scalable UI,
-  `/core` isolation) without flagging it to the human first.
+- Never violate the constraints in §5 (scalable UI, `/core` isolation) without flagging it to
+  the human first.
 - When adding cards/bosses/relics, add them as **data** in `/data`, not hard-coded logic.
 - Keep game rules deterministic and testable; write unit tests for `/core` combat resolution.
 - If a decision from §4 is still open and blocks progress, ask rather than guess.
