@@ -2,7 +2,7 @@
   "_comment": "Titan-slayer theme (CLAUDE.md §4.3 decision, 2026-07-27). Cards are DATA (§11). 'starter_deck' = each hunter's opening deck; 'reward_pool' = cards offered between encounters (build step 4 meta-progression). Combo cards target an ally or the Titan to reward coordination (§6): cover/rally help your ally, expose/harpoon set up focus-fire, draw_aggro tanks a telegraphed hit for your ally. A card may also carry 'unlock_wins' (int) — it only appears in reward_pool() once the player's career total_wins (Progress.total_wins()) reaches that number; omitted means always available (backlog #42).",
   "cards": {
     "slash": {"name": "Slash", "icon": "sword", "rarity": "common", "type": "attack", "cost": 1, "damage": 6, "text": "Deal 6 damage."},
-    "brace": {"name": "Brace", "icon": "shield", "rarity": "common", "type": "skill", "cost": 1, "block": 5, "text": "Gain 5 Block. On your 3rd card this turn or later, gain 3 more.", "condition": {"type": "nth_card", "value": 3}, "condition_bonus": {"block": 3}},
+    "brace": {"name": "Brace", "icon": "shield", "rarity": "common", "type": "skill", "cost": 1, "block": 5, "text": "Gain 5 Block. Momentum: +3 Block.", "condition": {"type": "nth_card", "value": 3}, "condition_bonus": {"block": 3}},
     "bunker_down": {"name": "Bunker Down", "icon": "shield", "rarity": "common", "type": "skill", "cost": 1, "block": 4, "retain": true, "text": "Gain 4 Block. Retain."},
     "first_strike": {"name": "First Strike", "icon": "sword", "rarity": "uncommon", "type": "attack", "cost": 1, "damage": 5, "innate": true, "text": "Deal 5 damage. Innate."},
     "cleave": {"name": "Cleave", "icon": "bomb", "rarity": "uncommon", "type": "attack", "cost": 2, "damage": 10, "text": "Deal 10 damage."},
@@ -27,7 +27,7 @@
     "sharpen": {"name": "Sharpen", "icon": "strength", "rarity": "common", "type": "skill", "cost": 1, "strength": 2, "text": "Strength 2."},
     "sure_footing": {"name": "Sure Footing", "icon": "dexterity", "rarity": "common", "type": "skill", "cost": 1, "dexterity": 2, "target": "self", "text": "Dexterity 2."},
     "rend": {"name": "Rend", "icon": "fire", "rarity": "common", "type": "attack", "cost": 1, "damage": 4, "wound": 2, "text": "Deal 4 damage. Poison 2."},
-    "dagger": {"name": "Dagger", "icon": "sword", "rarity": "common", "type": "attack", "cost": 0, "damage": 3, "text": "Deal 3 damage. On your 3rd card this turn or later, deal 3 more.", "condition": {"type": "nth_card", "value": 3}, "condition_bonus": {"damage": 3}},
+    "dagger": {"name": "Dagger", "icon": "sword", "rarity": "common", "type": "attack", "cost": 0, "damage": 3, "text": "Deal 3 damage. Momentum: +3 damage.", "condition": {"type": "nth_card", "value": 3}, "condition_bonus": {"damage": 3}},
     "flurry": {"name": "Flurry", "icon": "volley", "rarity": "uncommon", "type": "attack", "cost": 2, "damage": 4, "hits": 2, "text": "Deal 4 damage twice."},
     "leap": {"name": "Leap", "icon": "ascend", "rarity": "uncommon", "type": "skill", "cost": 2, "grip": 3, "target": "enemy", "text": "Climb 3."},
     "route_finder": {"name": "Route Finder", "icon": "ascend", "rarity": "uncommon", "type": "skill", "cost": 1, "targets_hold": true, "target": "enemy", "text": "Climb straight to the next hold."},

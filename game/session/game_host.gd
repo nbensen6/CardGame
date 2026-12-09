@@ -1030,7 +1030,11 @@ func _keywords_of(c: Card) -> Array:
 	# conditional-bonus mechanic itself, half of what these six cards' face
 	# text describes, never got its own explanation anywhere in the glossary.
 	if not c.condition.is_empty():
-		ids.append("condition")
+		# Momentum (Nick, 2026-12-09): the 3rd-card bonus has its own keyword.
+		if String(c.condition.get("type", "")) == "nth_card" and int(c.condition.get("value", 1)) == 3:
+			ids.append("momentum")
+		else:
+			ids.append("condition")
 	var out: Array = []
 	for id in ids:
 		var k := Content.keyword(String(id))

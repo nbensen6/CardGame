@@ -3168,7 +3168,22 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 				lead = "If your ally is hanging"
 			"nth_card":
 				lead = "On your %s card this turn or later" % _ordinal(int(cond.get("value", 1)))
-		if lead != "":
+		# Momentum (Nick, 2026-12-09, for Dagger): the 3rd-card bonus is a keyword,
+		# "Momentum: +3 damage." rather than a clause.
+		var momentum := String(cond.get("type", "")) == "nth_card" and int(cond.get("value", 1)) == 3
+		if momentum:
+			var mbits: PackedStringArray = []
+			if int(cond_bonus.get("damage", 0)) > 0:
+				mbits.append("+%d damage" % int(cond_bonus["damage"]))
+			if int(cond_bonus.get("block", 0)) > 0:
+				mbits.append("+%d %s" % [int(cond_bonus["block"]), _kw("Block", "player_block", kw, rich)])
+			if int(cond_bonus.get("ally_block", 0)) > 0:
+				mbits.append("+%d ally %s" % [int(cond_bonus["ally_block"]), _kw("Block", "player_block", kw, rich)])
+			if int(cond_bonus.get("grip", 0)) > 0:
+				mbits.append("+%d %s" % [int(cond_bonus["grip"]), _kw("Climb", "climb", kw, rich)])
+			if not mbits.is_empty():
+				out.append("%s: %s." % [_kw("Momentum", "momentum", kw, rich), ", ".join(mbits)])
+		elif lead != "":
 			var bits: PackedStringArray = []
 			if int(cond_bonus.get("damage", 0)) > 0:
 				bits.append("deal %d more" % int(cond_bonus["damage"]))

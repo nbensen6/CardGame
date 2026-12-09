@@ -6059,10 +6059,10 @@ func _test_backlog86_face_text_explains_a_conditional_bonus() -> void:
 	var host := GameHost.new(LocalTransport.new(), 1, 2)
 	_kept.append(host)
 	var dagger_text := CardView.face_text(host._deck_face(Content.make_card("dagger"), 0))
-	_expect(dagger_text == "Deal 3 damage. On your 3rd card this turn or later, deal 3 more.",
+	_expect(dagger_text == "Deal 3 damage. Momentum: +3 damage.",
 		"a real nth_card+damage condition explains itself on the live face, got: %s" % dagger_text)
 	var brace_text := CardView.face_text(host._deck_face(Content.make_card("brace"), 0))
-	_expect(brace_text == "Gain 5 Block. On your 3rd card this turn or later, gain 3 more Block.",
+	_expect(brace_text == "Gain 5 Block. Momentum: +3 Block.",
 		"a real nth_card+block condition explains itself on the live face, got: %s" % brace_text)
 	var harpoon_text := CardView.face_text(host._deck_face(Content.make_card("harpoon"), 0))
 	_expect(harpoon_text == "Deal 8 damage. Expose 1. Above the sigil, deal 4 more.",
@@ -12675,8 +12675,8 @@ func _test_backlog86_keywords_of_recognises_condition_only_cards() -> void:
 	var bare_ids := []
 	for k in host._keywords_of(condition_only):
 		bare_ids.append(String((k as Dictionary).get("id", "")))
-	_expect(bare_ids.has("condition"),
-		"a bare card with only condition set is tagged condition [ids=%s]" % [bare_ids])
+	_expect(bare_ids.has("momentum"),
+		"a bare card with only a 3rd-card condition explains Momentum [ids=%s]" % [bare_ids])
 	_expect(condition_only.archetype_tags().has("condition"),
 		"Card.archetype_tags() still agrees this card is a condition card [tags=%s]" % [condition_only.archetype_tags()])
 
@@ -12684,8 +12684,8 @@ func _test_backlog86_keywords_of_recognises_condition_only_cards() -> void:
 	var dagger_ids := []
 	for k in host._keywords_of(dagger):
 		dagger_ids.append(String((k as Dictionary).get("id", "")))
-	_expect(dagger_ids.has("condition"),
-		"Dagger (no other archetype-tagged field) is tagged condition, not left with an empty keyword panel [ids=%s]" % [dagger_ids])
+	_expect(dagger_ids.has("momentum"),
+		"Dagger (no other archetype-tagged field) explains Momentum, not left with an empty keyword panel [ids=%s]" % [dagger_ids])
 	_expect(not Content.keyword("condition").is_empty(),
 		"keywords.json actually has a 'condition' entry to resolve the id to")
 
@@ -33182,7 +33182,7 @@ func _test_card_shows_how_its_damage_is_reached() -> void:
 		ps.discard_pile.append(Content.make_card("slash"))
 	var pv := combat.preview(0, ps.hand[0])
 	var lines := CardView.math_lines({"preview": pv})
-	var want := "[2 (Base Damage) + 3 (Hoard)] × ¼ (Below weak point) = %d" % int(pv["damage_after_mods"])
+	var want := "[%d (Base Damage) + 3 (Hoard)] × ¼ (Below weak point) = %d" % [Content.make_card("trash_strike").damage, int(pv["damage_after_mods"])]
 	_expect(lines.size() == 1 and String(lines[0][0]) == "Damage calculation" and String(lines[0][1]) == want,
 		"the popup reads Damage calculation: %s [lines=%s]" % [want, lines])
 	var climber := Card.from_dict({"id": "t_climb", "name": "T", "type": "skill", "grip": 2})

@@ -786,6 +786,7 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 	# increased by hoard"). A parallel tally of the sums above, read only by
 	# the right-click popup. Each step is {op, n, label}: op "" for the first
 	# term, then "+", "-" or "x" ("x" with n "1/4" for the armour).
+	var cond_label := "Momentum" if String(card.condition.get("type", "")) == "nth_card" else "Condition"
 	var dmg_steps: Array = []
 	if dmg > 0:
 		var terms := [[card.damage, "Base Damage"], [card.damage_per_vulnerable * boss.vulnerable, "Expose"],
@@ -799,7 +800,7 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 			terms.append([ps.strength, "Strength"])
 			terms.append([_attack_bonus + ps.char_attack_bonus, "Bonus"])
 		if _condition_met(card.condition, ps, mate):
-			terms.append([int(card.condition_bonus.get("damage", 0)), "Condition"])
+			terms.append([int(card.condition_bonus.get("damage", 0)), cond_label])
 		terms.append([rhythm_add, "Rhythm"])
 		dmg_steps = _sum_steps(terms)
 		if hits_boss:
@@ -820,7 +821,7 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 			[hoard if card.block_per_discarded > 0 else 0, "Hoard"],
 			[int(card.timed_block * scale) if hit else 0, "Timing"]]
 		if _condition_met(card.condition, ps, mate):
-			bterms.append([int(card.condition_bonus.get("block", 0)), "Condition"])
+			bterms.append([int(card.condition_bonus.get("block", 0)), cond_label])
 		bterms.append([rhythm_add, "Rhythm"])
 		blk_steps = _sum_steps(bterms)
 		if ps.combatant.dexterity != 0:
@@ -834,7 +835,7 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 		var cterms := [[card.grip, "Base Climb"], [int(card.timed_grip * scale) if hit else 0, "Timing"],
 			[ps.climb_bonus, "Hunter bonus"], [card.grip_per_rhythm * ps.rhythm, "Rhythm"]]
 		if _condition_met(card.condition, ps, mate):
-			cterms.append([int(card.condition_bonus.get("grip", 0)), "Condition"])
+			cterms.append([int(card.condition_bonus.get("grip", 0)), cond_label])
 		cterms.append([rhythm_add, "Rhythm"])
 		climb_steps = _sum_steps(cterms)
 
