@@ -33,10 +33,10 @@ const DEFS := {
 
 # Events with no stand-in tone: silent until a file named after them is in
 # res://audio/ (e.g. audio/fireball.ogg). A beep would be worse than nothing.
-const FILE_ONLY := ["fireball", "fire_hit", "hurt", "roar", "hurt_frog", "hurt_goblin_mech"]
+const FILE_ONLY := ["fireball", "fire_hit", "hurt", "roar", "hurt_frog", "hurt_goblin_mech", "card_select"]
 
 # Per-event loudness, dB (Nick, 2026-12-09: "the roar is too loud").
-const VOLUME_DB := {"roar": -14.0, "fire_hit": -4.0, "fireball": -3.0}
+const VOLUME_DB := {"roar": -14.0, "card_select": -12.0, "fire_hit": -4.0, "fireball": -3.0}
 
 static var _players: Array = []
 static var _sounds: Dictionary = {}

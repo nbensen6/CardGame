@@ -13171,6 +13171,9 @@ func _render_hand() -> void:
 		# CardView because the fan is a property of the HAND, not of a card:
 		# only the row knows which of its children is on top.
 		cv.mouse_entered.connect(func() -> void:
+			# A quiet slide as the card rises out of the hand (Nick, 2026-12-09).
+			if _hand_hover != cv:
+				Sfx.play("card_select")
 			_hand_hover = cv
 			_layout_hand())
 		cv.mouse_exited.connect(func() -> void:
