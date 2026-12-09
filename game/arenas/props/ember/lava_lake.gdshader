@@ -18,7 +18,7 @@ render_mode diffuse_burley, specular_schlick_ggx, cull_back, shadows_disabled;
 
 uniform vec4 hot_color : source_color = vec4(1.0, 0.38, 0.05, 1.0);
 uniform vec4 core_color : source_color = vec4(1.0, 0.75, 0.3, 1.0);
-uniform vec4 crust_color : source_color = vec4(0.38, 0.3, 0.26, 1.0);
+uniform vec4 crust_color : source_color = vec4(0.3, 0.24, 0.21, 1.0);
 uniform vec4 side_color : source_color = vec4(0.12, 0.08, 0.07, 1.0);
 uniform float glow = 1.6;
 // How much of the melt's glow gives way to the mirror at a grazing angle.
@@ -34,8 +34,8 @@ uniform float gap = 0.09;
 uniform float crust = 0.85;
 uniform float pool_scale = 0.025;
 // Where, in metres from the camera, the slabs fade to their average.
-uniform float fade_near = 12.0;
-uniform float fade_far = 45.0;
+uniform float fade_near = 40.0;
+uniform float fade_far = 140.0;
 uniform float ripple = 0.25;
 uniform float ripple_scale = 0.45;
 // The swells (lava_swell.gdshaderinc): 1 is full height, 0 a flat sheet.

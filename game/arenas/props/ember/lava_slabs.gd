@@ -4,41 +4,60 @@ extends Node3D
 ## 2026-12-09: "do all of these", after the reference
 ## design/reference/lava/lava-lake-wide.png). The lake shader paints slabs on
 ## a flat sheet; up close a flat sheet can't stand up or cast a shadow, so the
-## nearest slabs are real meshes: irregular, thick, bevelled basalt, dark on
-## top and glowing orange where they sit in the melt.
+## nearest slabs are real meshes.
+##
+## Then (Nick, 2026-12-09: "they just look like flat slices ... i only see the
+## outlines of them"): the tops were wound backwards, so they were culled and
+## only the inside of the walls showed. Now they are packed like the
+## reference: the patch is cut into Voronoi cells, each cell a thick slab with
+## a chipped rim and columnar sides, a thin crack of melt between neighbours,
+## and the odd cell left out as an open pool.
 ##
 ## Built from a seed when the scene loads (also in the editor), so nothing
 ## big is saved. Drag the node to move the field; `size` is the patch it
-## fills, `count` how many slabs, `seed` a different scatter.
+## fills, `cell` the slab size, `seed` a different layout.
 
-@export var size := Vector2(50.0, 24.0):
+@export var size := Vector2(90.0, 56.0):
 	set(v):
 		size = v
 		_rebuild()
-@export var count := 30:
+## Average slab width, metres.
+@export var cell := 3.6:
 	set(v):
-		count = v
+		cell = v
 		_rebuild()
 @export var seed := 7:
 	set(v):
 		seed = v
 		_rebuild()
-## Slab radius range and thickness range, metres.
-@export var radius := Vector2(1.1, 3.2):
+## Width of the melt crack between neighbouring slabs, metres.
+@export var crack := 0.45:
 	set(v):
-		radius = v
+		crack = v
 		_rebuild()
-@export var thickness := Vector2(0.8, 1.4):
+## How much of the patch is open melt instead of slabs (0..1).
+@export var open := 0.22:
 	set(v):
-		thickness = v
+		open = v
 		_rebuild()
-## How far a slab's top stands above the lava surface (this node's y = 0).
-@export var freeboard := 0.55:
+## How far a slab's top stands above the lava surface (this node's y = 0),
+## min and max, metres.
+@export var freeboard := Vector2(0.55, 1.15):
 	set(v):
 		freeboard = v
 		_rebuild()
 
+## Circles left free of slabs (x, z, radius in this node's space): the
+## hunters' rocks.
+@export var keep_clear := PackedVector3Array([Vector3(-6.5, 22.3, 5.0), Vector3(13.5, 21.0, 5.0)]):
+	set(v):
+		keep_clear = v
+		_rebuild()
+
 const SHADER := preload("res://arenas/props/ember/lava_slab.gdshader")
+const DEPTH := 1.4   # how far the walls go down under the melt
+
+var _mat: ShaderMaterial
 
 
 func _ready() -> void:
@@ -51,82 +70,166 @@ func _rebuild() -> void:
 	for c in get_children():
 		if c.has_meta("lava_slab"):
 			c.free()
+	if _mat == null:
+		_mat = ShaderMaterial.new()
+		_mat.shader = SHADER
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	var mat := ShaderMaterial.new()
-	mat.shader = SHADER
-	var placed: Array[Vector3] = []   # x, z, radius
-	var tries := 0
-	while placed.size() < count and tries < count * 30:
-		tries += 1
-		var r := rng.randf_range(radius.x, radius.y)
-		var p := Vector2(rng.randf_range(-size.x, size.x) * 0.5, rng.randf_range(-size.y, size.y) * 0.5)
-		var clear := true
-		for q in placed:
-			# A crack of melt between neighbours, never overlapping.
-			if p.distance_to(Vector2(q.x, q.y)) < (r + q.z) * 0.82 + 0.35:
-				clear = false
-				break
-		if not clear:
-			continue
-		placed.append(Vector3(p.x, p.y, r))
-		var mi := MeshInstance3D.new()
-		mi.set_meta("lava_slab", true)
-		mi.mesh = _slab_mesh(rng, r, rng.randf_range(thickness.x, thickness.y))
-		mi.material_override = mat
-		mi.position = Vector3(p.x, freeboard * rng.randf_range(0.6, 1.3), p.y)
-		mi.rotation = Vector3(rng.randf_range(-0.09, 0.09), rng.randf() * TAU, rng.randf_range(-0.09, 0.09))
-		add_child(mi)
-
-
-## One slab: an irregular polygon, its top inset and raised a little (a
-## chipped bevel), extruded down `thick`. UV.y carries height for the
-## shader: 1 at the top, 0 at the bottom.
-func _slab_mesh(rng: RandomNumberGenerator, r: float, thick: float) -> ArrayMesh:
-	var n := rng.randi_range(7, 11)
-	var ring: Array[Vector2] = []
-	var a0 := rng.randf() * TAU
-	for i in n:
-		var a := a0 + TAU * (float(i) + rng.randf_range(-0.3, 0.3)) / float(n)
-		var rr := r * rng.randf_range(0.55, 1.15)
-		ring.append(Vector2(cos(a), sin(a)) * rr * Vector2(1.0, rng.randf_range(0.7, 1.0)))
-	var bevel := minf(0.22, r * 0.12)
+	var pools := FastNoiseLite.new()
+	pools.seed = seed
+	pools.frequency = 0.045
+	# Jittered grid of cell centres.
+	var nx := maxi(1, int(size.x / cell))
+	var nz := maxi(1, int(size.y / cell))
+	var pts: Array[Vector2] = []
+	for iz in nz:
+		for ix in nx:
+			var p := Vector2((ix + 0.5) * cell - size.x * 0.5, (iz + 0.5) * cell - size.y * 0.5)
+			p += Vector2(rng.randf_range(-0.42, 0.42), rng.randf_range(-0.42, 0.42)) * cell
+			pts.append(p)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var top_y := 0.0
-	var edge_y := -bevel * 0.6
-	var bot_y := -thick
-	var c := Vector3(0.0, top_y + rng.randf_range(0.0, 0.05), 0.0)
+	var any := false
+	for i in pts.size():
+		var p := pts[i]
+		# Thin out toward the patch edge so it ends raggedly, and leave pools.
+		var edge := maxf(absf(p.x) / (size.x * 0.5), absf(p.y) / (size.y * 0.5))
+		var keep := 1.0 - smoothstep(0.7, 1.0, edge)
+		var pool := pools.get_noise_2d(p.x, p.y) * 0.5 + 0.5
+		if pool > 1.0 - open * 1.6 or rng.randf() > keep:
+			continue
+		var blocked := false
+		for k in keep_clear:
+			if p.distance_to(Vector2(k.x, k.y)) < k.z + cell * 0.5:
+				blocked = true
+		if blocked:
+			continue
+		var poly := _cell(pts, i)
+		if poly.size() < 3:
+			continue
+		poly = _inset(poly, p, crack * rng.randf_range(0.35, 0.65))
+		if poly.size() < 3:
+			continue
+		var top := rng.randf_range(freeboard.x, freeboard.y)
+		_slab(st, rng, poly, p, top)
+		any = true
+	if not any:
+		return
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.set_meta("lava_slab", true)
+	mi.mesh = st.commit()
+	mi.material_override = _mat
+	add_child(mi)
+
+
+## The Voronoi cell of pts[i], clipped from a square round it by the
+## bisectors of its near neighbours.
+func _cell(pts: Array[Vector2], i: int) -> PackedVector2Array:
+	var p := pts[i]
+	var r := cell * 1.6
+	var poly := PackedVector2Array([p + Vector2(-r, -r), p + Vector2(r, -r), p + Vector2(r, r), p + Vector2(-r, r)])
+	for j in pts.size():
+		if j == i:
+			continue
+		var q := pts[j]
+		if p.distance_squared_to(q) > (cell * 3.0) * (cell * 3.0):
+			continue
+		poly = _clip(poly, (p + q) * 0.5, (q - p).normalized())
+		if poly.size() < 3:
+			break
+	return poly
+
+
+## Keep the part of poly on the side of the line (through o, normal n) that
+## n points away from.
+func _clip(poly: PackedVector2Array, o: Vector2, n: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in poly.size():
+		var a := poly[k]
+		var b := poly[(k + 1) % poly.size()]
+		var da := (a - o).dot(n)
+		var db := (b - o).dot(n)
+		if da <= 0.0:
+			out.append(a)
+		if (da < 0.0) != (db < 0.0):
+			out.append(a.lerp(b, da / (da - db)))
+	return out
+
+
+## Pull every corner in toward the centre by d metres.
+func _inset(poly: PackedVector2Array, c: Vector2, d: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for v in poly:
+		var l := v.distance_to(c)
+		if l > d + 0.3:
+			out.append(c + (v - c) * (1.0 - d / l))
+	return out
+
+
+## One slab into st: the rim subdivided and chipped, a bevel, a slightly
+## tilted top, and columnar walls down into the melt.
+## UV.y: 1 the top, 0.9 the bevel, 0.85..0 the wall. UV.x: height in metres
+## above the melt, for the glow at the foot.
+func _slab(st: SurfaceTool, rng: RandomNumberGenerator, poly: PackedVector2Array, c: Vector2, top: float) -> void:
+	# Split each edge so the rim can chip, jittering the new corners.
+	var ring: Array[Vector2] = []
+	for k in poly.size():
+		var a := poly[k]
+		var b := poly[(k + 1) % poly.size()]
+		var parts := clampi(int(a.distance_to(b) / 0.9), 1, 4)
+		for s in parts:
+			var v := a.lerp(b, float(s) / float(parts))
+			if s > 0:
+				v += (c - v).normalized() * rng.randf_range(-0.05, 0.22)
+			ring.append(v)
+	var n := ring.size()
+	var tilt := Vector2(rng.randf_range(-0.05, 0.05), rng.randf_range(-0.05, 0.05))
+	var bevel := rng.randf_range(0.14, 0.26)
+	var c3 := Vector3(c.x, 0.0, c.y)
+	var ctr := Vector3(c.x, top + rng.randf_range(0.02, 0.1), c.y)
 	var inner: Array[Vector3] = []
-	var outer: Array[Vector3] = []
-	var bottom: Array[Vector3] = []
+	var rim: Array[Vector3] = []
+	var mid: Array[Vector3] = []
+	var foot: Array[Vector3] = []
 	for v in ring:
-		var dir := v.normalized()
-		inner.append(Vector3(v.x - dir.x * bevel, top_y + rng.randf_range(-0.12, 0.08), v.y - dir.y * bevel))
-		outer.append(Vector3(v.x, edge_y + rng.randf_range(-0.18, 0.05), v.y))
-		bottom.append(Vector3(v.x * 0.92, bot_y, v.y * 0.92))
+		var off := v - c
+		var dir := off.normalized()
+		var h := top + off.dot(tilt)
+		var vi := v - dir * bevel
+		inner.append(Vector3(vi.x, h + rng.randf_range(-0.06, 0.04), vi.y))
+		# Chipped rim: some corners knocked lower.
+		var chip := rng.randf_range(0.08, 0.2) + (0.25 if rng.randf() < 0.2 else 0.0)
+		rim.append(Vector3(v.x, h - chip, v.y))
+		var w := v + dir * rng.randf_range(-0.06, 0.1)
+		mid.append(Vector3(w.x, h * 0.35, w.y))
+		var f := v + dir * rng.randf_range(0.0, 0.2)
+		foot.append(Vector3(f.x, -DEPTH, f.y))
 	for i in n:
 		var j := (i + 1) % n
-		# Top fan.
-		_tri(st, c, inner[j], inner[i], 1.0)
-		# Bevel.
-		_quad(st, inner[i], inner[j], outer[j], outer[i], 1.0, 0.9)
-		# Side wall down into the melt.
-		_quad(st, outer[i], outer[j], bottom[j], bottom[i], 0.9, 0.0)
-	st.generate_normals()
-	return st.commit()
+		_tri(st, [ctr, inner[i], inner[j]], [1.0, 1.0, 1.0], Vector3.UP)
+		_quad(st, inner[i], inner[j], rim[j], rim[i], 1.0, 0.9, c3)
+		_quad(st, rim[i], rim[j], mid[j], mid[i], 0.85, 0.4, c3)
+		_quad(st, mid[i], mid[j], foot[j], foot[i], 0.4, 0.0, c3)
 
 
-func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, h: float) -> void:
-	for v in [a, b, c]:
-		st.set_uv(Vector2(0.0, h))
-		st.add_vertex(v)
+## A triangle whose front faces `face` (generate_normals and culling take the
+## clockwise side as the front, so the cross product must point away).
+func _tri(st: SurfaceTool, v: Array, h: Array, face: Vector3) -> void:
+	var order := [0, 1, 2]
+	if (v[1] - v[0]).cross(v[2] - v[0]).dot(face) > 0.0:
+		order = [0, 2, 1]
+	for k in order:
+		st.set_uv(Vector2(v[k].y, h[k]))
+		st.add_vertex(v[k])
 
 
-func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, h_top: float, h_bot: float) -> void:
-	st.set_uv(Vector2(0.0, h_top)); st.add_vertex(a)
-	st.set_uv(Vector2(0.0, h_top)); st.add_vertex(b)
-	st.set_uv(Vector2(0.0, h_bot)); st.add_vertex(c)
-	st.set_uv(Vector2(0.0, h_top)); st.add_vertex(a)
-	st.set_uv(Vector2(0.0, h_bot)); st.add_vertex(c)
-	st.set_uv(Vector2(0.0, h_bot)); st.add_vertex(d)
+## Quad a-b (upper edge), c-d (lower edge, c under b), facing away from the
+## slab centre (or up, for the bevel, which leans outward).
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, h_top: float, h_bot: float, centre: Vector3) -> void:
+	var m := (a + b + c + d) * 0.25
+	var face := m - centre
+	face.y = 0.0
+	face = face.normalized()
+	_tri(st, [a, b, c], [h_top, h_top, h_bot], face)
+	_tri(st, [a, c, d], [h_top, h_bot, h_bot], face)
