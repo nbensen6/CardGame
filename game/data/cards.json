@@ -83,7 +83,7 @@
     "last_stand": {"name": "Last Stand", "rarity": "rare", "type": "skill", "icon": "taunt", "cost": 3, "block": 15, "taunt": true, "target": "self", "text": "Gain 15 Block. Taunt."},
 
     "metronome": {"name": "Metronome", "rarity": "common", "type": "skill", "icon": "shield", "cost": 1, "rhythm": 3, "block": 3, "target": "self", "text": "Gain 3 Block. Rhythm 3."},
-    "bounce": {"name": "Bounce", "rarity": "common", "type": "skill", "icon": "rope", "cost": 0, "grip": 1, "ally_grip": 1, "rhythm": 1, "target": "ally", "text": "All players Climb 1. Rhythm 1."},
+    "bounce": {"name": "Bounce", "rarity": "common", "type": "skill", "icon": "rope", "cost": 1, "grip": 1, "ally_grip": 1, "rhythm": 1, "target": "ally", "text": "All players climb 1. Rhythm 1."},
     "quickstep": {"name": "Quickstep", "rarity": "common", "type": "skill", "icon": "guard", "cost": 0, "block": 3, "rhythm": 1, "timed": true, "timed_block": 4, "target": "self", "text": "Gain 3 Block. Rhythm 1."},
     "double_tap": {"name": "Double Tap", "rarity": "uncommon", "type": "attack", "icon": "volley", "cost": 1, "damage": 3, "hits": 2, "timed": true, "timed_damage": 2, "target": "enemy", "text": "Deal 3 damage twice."},
     "sticky_tongue": {"name": "Sticky Tongue", "rarity": "common", "type": "attack", "icon": "bow", "cost": 1, "damage": 2, "vulnerable": 2, "timed": true, "timed_damage": 3, "target": "enemy", "text": "Deal 2 damage. Expose 2."},
