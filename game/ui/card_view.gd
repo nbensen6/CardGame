@@ -2863,7 +2863,10 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 	# lacking the new key falls back to the raw number, same as block's own
 	# fallback.
 	var dmg := int(pv.get("damage_after_mods", pv.get("damage", 0)))
-	if dmg > 0:
+	# Keyed on the raw damage, not what gets through (Nick, 2026-12-09: Trash
+	# Strike read just "Hoard." against a beast holding Block): a hit the
+	# Block soaks whole still reads "Deal 0 damage.", not nothing.
+	if dmg > 0 or int(pv.get("damage", 0)) > 0:
 		var n := int(fx.get("hits", 1))
 		var times := "" if n <= 1 else (" twice" if n == 2 else " %d times" % n)
 		# backlog #86 duty 2 — Cleave (#63, hits_all_enemies) reached this dict's

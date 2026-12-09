@@ -697,6 +697,7 @@ func _init() -> void:
 	_test_rhythm_is_the_frogs_bonus_to_every_card()
 	_test_beast_banner_shows_exposed()
 	_test_grappling_arm_goes_either_way()
+	_test_damage_line_shows_when_block_soaks_it()
 	_test_cull_the_deck_does_not_count_its_own_forced_discard()
 	_test_discard_and_scaling_cards_survive_mid_combat_save_and_load()
 	# More than one thing to fight at once (backlog #63)
@@ -33155,6 +33156,16 @@ func _test_per_x_bonuses_show_on_the_card_face() -> void:
 		_expect(face == want[id], "%s's face says what its bonus counts [face=%s]" % [id, face])
 		_expect(Content.make_card(id).text == want[id],
 			"%s's written text matches its face" % id)
+
+
+## A hit the beast's Block soaks whole still shows its damage line (Nick,
+## 2026-12-09: Trash Strike read just "Hoard." in a fight).
+func _test_damage_line_shows_when_block_soaks_it() -> void:
+	var face := CardView.face_text({"name": "Trash Strike", "type": "attack",
+		"fx": {"damage_per_discarded": 1}, "base": {"damage": 2},
+		"preview": {"damage": 2, "damage_after_mods": 0}})
+	_expect(face.begins_with("Deal 0 damage."),
+		"a fully blocked hit still reads Deal 0 damage [face=%s]" % face)
 
 
 ## Rhythm is the Frog's, not a card's (Nick, 2026-12-08: "remove rhythm from
