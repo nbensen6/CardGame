@@ -13198,8 +13198,8 @@ func _render_hand() -> void:
 	# always runs, regardless of selecting" is something a test can pin down.
 	var outcome := render_hand_status(selecting)
 	_status.text = _selection_prompt() if selecting else ""
-	_sync_pick_overlay(selecting)
 	_status.visible = bool(outcome["status_visible"])   # a transient instruction, not an identity
+	_sync_pick_overlay(selecting)
 	_render_energy(me)
 	_retint_seat_panels()
 	_show_switch_target(players)
@@ -13382,6 +13382,9 @@ func _selection_prompt() -> String:
 ## dims, and the prompt sits in a pill just above the hand, clear of the HUD.
 var _pick_dim: ColorRect = null
 var _pick_glow: Panel = null
+var _pick_panel: PanelContainer = null
+var _pick_title: Label = null
+var _pick_hint: Label = null
 const PICK_GOLD := Color(1.0, 0.8, 0.35)
 
 func _sync_pick_overlay(selecting: bool) -> void:
@@ -13394,29 +13397,41 @@ func _sync_pick_overlay(selecting: bool) -> void:
 		_pick_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var hand_band := _hand_row.get_parent() as Control
 		_hud.move_child(_pick_dim, hand_band.get_index())
-		_hud.move_child(_status, _pick_dim.get_index() + 1)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.07, 0.05, 0.05, 0.9)
-		sb.border_color = Color(PICK_GOLD, 0.7)
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(14)
-		sb.content_margin_left = 22
-		sb.content_margin_right = 22
-		sb.content_margin_top = 8
-		sb.content_margin_bottom = 10
-		_status.add_theme_stylebox_override("normal", sb)
-		_status.add_theme_font_size_override("font_size", 20)
-		_status.autowrap_mode = TextServer.AUTOWRAP_OFF
-		_status.anchor_left = 0.5
-		_status.anchor_right = 0.5
-		_status.anchor_top = 1.0
-		_status.anchor_bottom = 1.0
-		_status.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		_status.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		_status.offset_left = 0
-		_status.offset_right = 0
-		_status.offset_bottom = -340
-		_status.offset_top = -340
+		# The prompt in the HUD's own glass, like the card popup (Nick,
+		# 2026-12-09: "make the burn hud match the hud style of card description").
+		_pick_panel = GlassHud.glass(GlassHud.GLASS_RADIUS, 26, 14)
+		_pick_panel.name = "PickPrompt"
+		_pick_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var col := VBoxContainer.new()
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_theme_constant_override("separation", 4)
+		_pick_panel.add_child(col)
+		_pick_title = GlassHud.label("", 24, GlassHud.EMBER_TEXT, 700)
+		_pick_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(_pick_title)
+		_pick_hint = GlassHud.label("", 14, Color(GlassHud.TEXT, 0.6), 400)
+		_pick_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(_pick_hint)
+		_hud.add_child(_pick_panel)
+		_hud.move_child(_pick_panel, _pick_dim.get_index() + 1)
+		_pick_panel.anchor_left = 0.5
+		_pick_panel.anchor_right = 0.5
+		_pick_panel.anchor_top = 1.0
+		_pick_panel.anchor_bottom = 1.0
+		_pick_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_pick_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_pick_panel.offset_left = 0
+		_pick_panel.offset_right = 0
+		_pick_panel.offset_top = -340
+		_pick_panel.offset_bottom = -340
+	if _pick_panel != null:
+		_pick_panel.visible = selecting
+		if selecting:
+			var parts := _selection_prompt().split("\n")
+			_pick_title.text = parts[0]
+			_pick_hint.text = parts[1] if parts.size() > 1 else ""
+			_pick_hint.visible = parts.size() > 1
+			_status.visible = false   # the glass panel says it instead
 	if _pick_dim != null:
 		_pick_dim.visible = selecting
 	if not selecting:
