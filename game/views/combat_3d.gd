@@ -8966,6 +8966,7 @@ func _place_hunters(s: Dictionary) -> void:
 	while _hunters.size() < players.size():
 		_hunters.append(_spawn_hunter(_hunters.size(), players))
 	if spawned:
+		_prewarm_cards()
 		get_tree().create_timer(0.3).timeout.connect(_prewarm_fire)
 	for i in range(players.size()):
 		var p: Dictionary = players[i]
@@ -11779,6 +11780,39 @@ void fragment() {
 		_hurt_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)   # once parented, or it sizes to nothing
 
 
+## Every card in both decks, built once off screen while the fight loads (Nick,
+## 2026-12-09: "ending your turn takes a second ... usually on the first turn
+## cycle"). A card's art gets its sharp mip chain made the first time it is
+## shown, about 70 ms a card, so each new hand stalled the game for half a
+## second. CardView caches that per picture, so one build here is enough.
+static var _warm_cards := {}
+
+func _prewarm_cards() -> void:
+	var priv: Dictionary = _client.private
+	var decks: Array = []
+	for slot in priv.get("slots", []):
+		decks.append((slot as Dictionary).get("deck", []))
+	if priv.has("deck"):
+		decks.append(priv["deck"])
+	# Drawn, but faintly, for two frames: the pictures reach the graphics card and
+	# the card shaders compile now rather than when the next hand deals.
+	var holder := Control.new()
+	holder.modulate = Color(1, 1, 1, 0.01)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay_root().add_child(holder)
+	for deck in decks:
+		for face in deck:
+			var key := String((face as Dictionary).get("id", "")) + "|" + String(face.get("character", ""))
+			if _warm_cards.has(key):
+				continue
+			_warm_cards[key] = true
+			var cv := CardView.new()
+			holder.add_child(cv)
+			cv.setup(face, true, false)
+			cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	get_tree().create_timer(0.1).timeout.connect(holder.queue_free)
+
+
 ## The first fireball hitched the game for a second (Nick, 2026-12-09: "it lags
 ## for a second"): its materials, lights and particles were compiled on the
 ## frame it appeared. One invisible throw at the start of the fight pays that
@@ -11788,6 +11822,8 @@ func _prewarm_fire() -> void:
 		return
 	_ensure_hurt_veil()
 	_throw_fire(0, 0.1, 0.0, true)
+	if _jaw != null:
+		_throw_fire(0, 0.1, 0.1, true)   # the breath draws its charge over the snout: its own shader
 
 
 ## Remember which of the beast's materials carry the crack glow, with their
