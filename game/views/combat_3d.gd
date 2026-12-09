@@ -10649,6 +10649,11 @@ func _react(s: Dictionary) -> void:
 			for hi in strike_slots(_prev_energy, energy, _cmd_slot()):
 				if int(hi) < _hunters.size():
 					_hunter_play(int(hi), "attack")
+		# Any card spent (energy dropped): a burst of the hunter's own colour
+		# at its feet, so a play reads on the board, not only in the hand.
+		for i in range(mini(energy.size(), _prev_energy.size())):
+			if int(energy[i]) < int(_prev_energy[i]) and i < _hunters.size():
+				_card_cast_fx(i)
 		var hunter_dmg: Array = plan["hunter_dmg"]
 		var foot_actions: Array = plan["foot_actions"]
 		# The beast bit someone: that is its attack landing, so it is seen doing it.
@@ -11581,6 +11586,80 @@ func _fire_burst(at: Vector3, reach: float) -> void:
 ## taking damage"): the camera jolts and the screen's edge flashes red,
 ## strongest when it is the hunter you are playing.
 const HURT_VEIL_PEAK := 0.8
+## A card leaving a hunter's hand (Nick, 2026-12-09: effects pass): motes in
+## the hunter's seat colour spiral up from its feet and a ring of light
+## spreads on the ground under it.
+func _card_cast_fx(slot: int) -> void:
+	var h: Dictionary = _hunters[slot]
+	var node := h.get("node") as Node3D
+	if node == null or not is_instance_valid(node):
+		return
+	var box := _merged_aabb(node)
+	var tall := maxf(box.size.y, 0.5)
+	var col: Color = SLOT_TINT[slot % SLOT_TINT.size()]
+	var glow := col.lerp(Color.WHITE, 0.15)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var motes := CPUParticles3D.new()
+	var q := SphereMesh.new()
+	q.radius = tall * 0.03
+	q.height = tall * 0.06
+	q.radial_segments = 8
+	q.rings = 4
+	q.material = mat
+	motes.mesh = q
+	motes.one_shot = true
+	motes.explosiveness = 0.6
+	motes.amount = 56
+	motes.lifetime = 0.9
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	motes.emission_ring_axis = Vector3.UP
+	motes.emission_ring_radius = tall * 0.45
+	motes.emission_ring_inner_radius = tall * 0.3
+	motes.emission_ring_height = 0.0
+	motes.direction = Vector3.UP
+	motes.spread = 12.0
+	motes.gravity = Vector3.ZERO
+	motes.initial_velocity_min = tall * 0.9
+	motes.initial_velocity_max = tall * 1.6
+	motes.orbit_velocity_min = 0.4
+	motes.orbit_velocity_max = 0.7
+	motes.scale_amount_min = 0.6
+	motes.scale_amount_max = 1.4
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(glow, 1.0))
+	ramp.set_color(1, Color(col, 0.0))
+	motes.color_ramp = ramp
+	add_child(motes)
+	motes.global_position = Vector3(box.get_center().x, box.position.y + tall * 0.05, box.get_center().z)
+	motes.emitting = true
+	motes.finished.connect(motes.queue_free)
+	# The ring: a flat torus that spreads and fades.
+	var ring := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.9
+	t.outer_radius = 1.0
+	t.rings = 32
+	t.ring_segments = 6
+	ring.mesh = t
+	var rm := StandardMaterial3D.new()
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	rm.albedo_color = Color(glow, 0.9)
+	ring.material_override = rm
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring)
+	ring.global_position = motes.global_position
+	ring.scale = Vector3(tall * 0.2, tall * 0.05, tall * 0.2)
+	var tw := ring.create_tween().set_parallel()
+	tw.tween_property(ring, "scale", Vector3(tall * 0.9, tall * 0.02, tall * 0.9), 0.55) 		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(rm, "albedo_color:a", 0.0, 0.55)
+	tw.chain().tween_callback(ring.queue_free)
+
+
 func _hunter_hurt(slot: int) -> void:
 	Sfx.play("hurt")
 	_shake = maxf(_shake, 0.7 if slot == _me() else 0.4)

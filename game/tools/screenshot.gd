@@ -2056,6 +2056,8 @@ func _shoot_closeup() -> void:
 	if not _lungeat.is_empty() and _closeup != 99:
 		if _lungeact == "fly":
 			fight.call("_hunter_fly", _closeup)
+		elif _lungeact == "cast":
+			fight.call("_card_cast_fx", _closeup)
 		else:
 			fight.call("_hunter_tween_act", _closeup, _lungeact)
 		var t0 := Time.get_ticks_msec()
