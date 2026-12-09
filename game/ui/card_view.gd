@@ -2885,7 +2885,7 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 	# per-discard bonus is in the live number already, but nothing said why.
 	var both_hoard := int(fx.get("damage_per_discarded", 0)) > 0 and int(fx.get("block_per_discarded", 0)) > 0
 	if int(fx.get("damage_per_discarded", 0)) > 0:
-		out.append("%s %d%s." % [_kw("Hoard", "hoard", kw, rich), int(fx["damage_per_discarded"]), " damage" if both_hoard else ""])
+		out.append("%s%s." % [_kw("Hoard", "hoard", kw, rich), " damage" if both_hoard else ""])
 
 	# Both-hunters effects merge into one line. "Gain 2 Block. Ally gains 2 Block."
 	# is the same fact typed twice; "All players gain 2 Block" is the card.
@@ -2911,7 +2911,7 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 	for b in _per_bits(fx, "block", kw, rich):
 		out.append(b + ".")
 	if int(fx.get("block_per_discarded", 0)) > 0:
-		out.append("%s %d%s." % [_kw("Hoard", "hoard", kw, rich), int(fx["block_per_discarded"]), " Block" if both_hoard else ""])
+		out.append("%s%s." % [_kw("Hoard", "hoard", kw, rich), " Block" if both_hoard else ""])
 
 	var climb := int(pv.get("grip", 0))
 	var ally_climb := int(pv.get("ally_grip", 0))

@@ -11531,7 +11531,7 @@ func _test_backlog86_melded_ally_block_scales_by_discard_too() -> void:
 	ps.discard_pile.append(_slash())
 	ps.discard_pile.append(_slash())    # two cards already in the discard pile
 	combat.play_card(0, 0)              # play the fused card
-	_expect(ps.combatant.block == 7 and mate.combatant.block == 10,   # 3 + 2*2, 6 + 2*2: the fused card does not count itself
+	_expect(ps.combatant.block == 4 and mate.combatant.block == 7,   # 3 + 1, 6 + 1: Hoard is half of 2; the fused card does not count itself
 		"a melded ally_block card scales the ally's share by block_per_discarded too, not just the flat ally_block")
 
 
@@ -16396,8 +16396,8 @@ func _test_damage_per_discarded_scales_with_pile_size() -> void:
 	ps.hand = [_trash_strike()]
 	var boss_hp := combat.boss.hp
 	combat.play_card(0, 0)
-	_expect(boss_hp - combat.boss.hp == 4,
-		"Trash Strike counts the pile but not itself: 2 base + 1*2 = 4")
+	_expect(boss_hp - combat.boss.hp == 3,
+		"Trash Strike counts the pile but not itself: 2 base + half of 2 = 3")
 
 
 func _test_block_per_discarded_scales_with_pile_size() -> void:
@@ -16407,7 +16407,7 @@ func _test_block_per_discarded_scales_with_pile_size() -> void:
 	ps.hand = [_refuse_wall()]
 	combat.play_card(0, 0)
 	_expect(ps.combatant.block == 3,
-		"Refuse Wall counts the pile but not itself: 2 base + 1*1 = 3 [block=%d]" % ps.combatant.block)
+		"Refuse Wall counts the pile but not itself: 2 base + half of 1 rounded up = 3 [block=%d]" % ps.combatant.block)
 	# Nick, 2026-12-08: "i played it with none in my discard and got 3 block".
 	var c2 := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
 	var p2: PlayerState = c2.players[0]
@@ -33118,7 +33118,7 @@ func _test_hoard_shows_on_the_card_and_in_its_keywords() -> void:
 	var wall := Content.make_card("refuse_wall")
 	var face: Dictionary = host._deck_face(wall, 0)
 	var txt := CardView.face_text(face)
-	_expect(txt.contains("Gain 2 Block.") and txt.contains("Hoard 1."),
+	_expect(txt.contains("Gain 2 Block.") and txt.contains("Hoard."),
 		"Refuse Wall's face names its Block and its Hoard [face=%s]" % txt)
 	var ids := []
 	for k in host._keywords_of(wall):

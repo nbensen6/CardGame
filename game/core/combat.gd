@@ -619,6 +619,10 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 	var discarded := ps.discard_pile.size() - (1 if ps.discard_pile.has(card) else 0)  # backlog #62 — read BEFORE this play's own
 	# effects (including its own `discard`, resolved later in play_card) touch the pile,
 	# same "counts only earlier plays" idiom damage_per_exhausted already uses.
+	# Hoard is a flat bonus: half the discard pile, rounded up (Nick, 2026-12-08:
+	# "just flat bonus ... .5 of your discard pile rounded up"). The *_per_discarded
+	# fields only say whether a card has it.
+	var hoard := ceili(discarded / 2.0)
 	var prior := int(ps.play_counts.get(card.id, 0))
 	var x := x_spent if x_spent >= 0 else (ps.energy if card.cost == -1 else 0)
 	var light := light_before if light_before >= 0 else ps.light
@@ -628,14 +632,14 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 		+ card.damage_per_wound * _wound_target(enemy_index).wound \
 		+ card.damage_per_ally_foothold * int(mate.foothold) \
 		+ card.damage_per_exhausted * exhausted + card.damage_per_x * x \
-		+ card.damage_per_light * light + card.damage_per_discarded * discarded
+		+ card.damage_per_light * light + (hoard if card.damage_per_discarded > 0 else 0)
 	if hit:
 		dmg += int(card.timed_damage * scale)
 	if card.type == "attack":  # buffs lift real attacks, not incidental scaling
 		dmg += _attack_bonus + ps.strength + ps.char_attack_bonus
 
 	var blk := card.block + card.block_per_play * prior + card.block_per_exhausted * exhausted \
-		+ card.block_per_x * x + card.block_per_discarded * discarded
+		+ card.block_per_x * x + (hoard if card.block_per_discarded > 0 else 0)
 	if hit:
 		blk += int(card.timed_block * scale)
 	# backlog #86 duty 2: Scrap Shield ("gain 3 Block and an additional 2 per
@@ -657,7 +661,7 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 	var ally_blk := card.ally_block
 	if ally_blk > 0:
 		ally_blk += card.block_per_exhausted * exhausted + card.block_per_play * prior \
-			+ card.block_per_x * x + card.block_per_discarded * discarded
+			+ card.block_per_x * x + (hoard if card.block_per_discarded > 0 else 0)
 	if hit:
 		ally_blk += int(card.timed_ally_block * scale)
 
