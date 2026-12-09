@@ -4668,9 +4668,12 @@ func _apply_arena() -> void:
 			_scene_env = we.environment
 			we.environment = own
 			# One WorldEnvironment per scene: the arena's handed over its
-			# Environment, so its node goes.
-			var awe := _arena.find_child("WorldEnvironment", true, false)
+			# Environment, so its node goes. Its camera attributes (depth of
+			# field on the far backdrop, 2026-12-09) come across with it.
+			var awe := _arena.find_child("WorldEnvironment", true, false) as WorldEnvironment
 			if awe != null:
+				if awe.camera_attributes != null:
+					we.camera_attributes = awe.camera_attributes
 				awe.free()
 		for p in BUILT_LIGHTS:
 			var l := get_node_or_null(p) as Node3D

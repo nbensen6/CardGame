@@ -36,7 +36,7 @@ sky = SubResource("Sky_s1ofy")
 ambient_light_source = 3
 ambient_light_color = Color(0.4, 0.38, 0.5, 1)
 ambient_light_sky_contribution = 0.15
-ambient_light_energy = 1.25
+ambient_light_energy = 0.95
 tonemap_mode = 3
 tonemap_exposure = 0.82
 tonemap_white = 6.0
@@ -51,6 +51,9 @@ ssao_power = 1.8
 ssil_enabled = true
 ssil_radius = 8.0
 ssil_intensity = 1.5
+sdfgi_enabled = true
+sdfgi_use_occlusion = true
+sdfgi_energy = 1.2
 glow_levels/1 = 1.0
 glow_levels/2 = 1.0
 glow_levels/3 = 1.0
@@ -61,7 +64,7 @@ fog_mode = 1
 fog_light_color = Color(0.58, 0.42, 0.5, 1)
 fog_light_energy = 0.8
 fog_sun_scatter = 0.18
-fog_density = 0.85
+fog_density = 0.7
 fog_aerial_perspective = 0.4
 fog_sky_affect = 0.35
 fog_depth_begin = 25.0
@@ -73,8 +76,14 @@ volumetric_fog_emission = Color(0.12, 0.04, 0.015, 1)
 volumetric_fog_length = 160.0
 volumetric_fog_ambient_inject = 0.4
 adjustment_enabled = true
-adjustment_contrast = 1.1
+adjustment_contrast = 1.18
 adjustment_saturation = 1.04
+
+[sub_resource type="CameraAttributesPractical" id="CamAttr_dof"]
+dof_blur_far_enabled = true
+dof_blur_far_distance = 95.0
+dof_blur_far_transition = 80.0
+dof_blur_amount = 0.06
 
 [node name="Arena_cinder_jackal" type="Node3D" unique_id=557707669]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6658287, 0, -10.376804)
@@ -213,11 +222,12 @@ transform = Transform3D(0.5599999, 0, -0.96994853, 0, 1.12, 0, 0.96994853, 0, 0.
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="Lighting" unique_id=933210303]
 environment = SubResource("Environment_uvrl3")
+camera_attributes = SubResource("CamAttr_dof")
 
 [node name="Sun" type="DirectionalLight3D" parent="Lighting" unique_id=910002110]
 transform = Transform3D(0.87, 0.34, -0.35, 0, 0.72, 0.69, 0.49, -0.6, 0.63, 0, 8, 0)
-light_color = Color(0.78, 0.8, 0.95, 1)
-light_energy = 1.3
+light_color = Color(0.95, 0.9, 0.88, 1)
+light_energy = 1.5
 light_specular = 0.35
 shadow_enabled = true
 shadow_normal_bias = 3.0
@@ -232,8 +242,8 @@ light_specular = 0.0
 
 [node name="LavaGlow" type="DirectionalLight3D" parent="Lighting" unique_id=1127871809]
 transform = Transform3D(1, 0, 0, 0, -0.5, -0.866, 0, 0.866, -0.5, 0, 2, 0)
-light_color = Color(1, 0.5, 0.22, 1)
-light_energy = 0.7
+light_color = Color(1, 0.48, 0.18, 1)
+light_energy = 1.1
 light_specular = 0.2
 
 [node name="Rim" type="DirectionalLight3D" parent="Lighting" unique_id=685933505]
