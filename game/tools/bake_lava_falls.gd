@@ -68,9 +68,7 @@ func _fall(st: SurfaceTool, d: Vector3, s0: float, y0: float, w0: float, seed: f
 	var s := s0
 	var y := y0
 	var prev_dep := -INF
-	var dist := 0.0
-	var last := Vector3.INF
-	var rows: Array = []   # [left, mid, right, dist]
+	var rows: Array = []   # [middle, normal, width]
 	while y > 0.0:
 		# Find the groove: step toward whichever side sits deeper in the rock.
 		var hl := _face(d, s - 0.02, y)
@@ -89,45 +87,71 @@ func _fall(st: SurfaceTool, d: Vector3, s0: float, y0: float, w0: float, seed: f
 		if free:
 			dep = prev_dep - 0.003
 		prev_dep = dep
-		var t := dist
+		var t := y0 - y
 		var w := w0 * (0.35 + 0.65 * smoothstep(0.0, 0.08, t)) * (1.0 + 0.25 * noise.get_noise_1d(y * 2.0 + 40.0))
 		w *= 1.0 + 0.7 * smoothstep(0.12, 0.0, y)
-		var row := []
-		for k in [-1, 0, 1]:
-			var sk: float = s + float(k) * w * 0.5
-			var p := a * sk + Vector3(0, y, 0)
-			var hk := {} if free else _face(d, sk, y)
-			var pk: Vector3
-			if hk.is_empty() or (hk["position"] as Vector3).dot(d) < dep - 0.03:
-				pk = p + d * (dep + LIFT)
-			else:
-				pk = (hk["position"] as Vector3) + (hk["normal"] as Vector3) * LIFT
-				# Never let an edge sit far proud of the middle.
-				var dk := pk.dot(d)
-				if dk > dep + 0.04:
-					pk += d * (dep + 0.04 - dk)
-			row.append(pk)
-		if last != Vector3.INF:
-			dist += (row[1] as Vector3).distance_to(last)
-		last = row[1]
-		row.append(dist)
-		rows.append(row)
+		# One sample down the middle; the cross-section is built after smoothing.
+		var pos := a * s + Vector3(0, y, 0) + d * (dep + LIFT)
+		var nrm: Vector3 = d if free else (h["normal"] as Vector3)
+		rows.append([pos, nrm, w])
 		y -= STEP
-	if rows.size() < 2:
+	if rows.size() < 4:
 		return
+	# Smooth the path, its facing and its width, so it flows instead of
+	# stepping from one basalt column to the next.
+	for pass_i in 4:
+		var sm: Array = []
+		for r in rows.size():
+			var acc_p := Vector3.ZERO
+			var acc_n := Vector3.ZERO
+			var acc_w := 0.0
+			var cnt := 0.0
+			for o in range(-3, 4):
+				var q: Array = rows[clampi(r + o, 0, rows.size() - 1)]
+				acc_p += q[0]
+				acc_n += q[1]
+				acc_w += q[2]
+				cnt += 1.0
+			sm.append([acc_p / cnt, (acc_n / cnt).normalized(), acc_w / cnt])
+		# Keep the crack where it is.
+		sm[0] = rows[0]
+		rows = sm
+	# A rounded stream: five strands across, the middle standing proud.
+	const KS := [-1.0, -0.5, 0.0, 0.5, 1.0]
 	var col := Color(seed, 0.0, 0.0, 1.0)
-	for r in rows.size() - 1:
-		var A: Array = rows[r]
-		var B: Array = rows[r + 1]
-		for k in 2:
-			_v(st, A[k], Vector2(k * 0.5, A[3]), col)
-			_v(st, A[k + 1], Vector2(k * 0.5 + 0.5, A[3]), col)
-			_v(st, B[k + 1], Vector2(k * 0.5 + 0.5, B[3]), col)
-			_v(st, A[k], Vector2(k * 0.5, A[3]), col)
-			_v(st, B[k + 1], Vector2(k * 0.5 + 0.5, B[3]), col)
-			_v(st, B[k], Vector2(k * 0.5, B[3]), col)
+	var grid: Array = []   # per row: [points, normals, dist]
+	var dist_acc := 0.0
+	for r in rows.size():
+		var pr: Vector3 = rows[r][0]
+		var nr: Vector3 = rows[r][1]
+		var wr: float = rows[r][2]
+		var fwd: Vector3 = (rows[mini(r + 1, rows.size() - 1)][0] as Vector3) - (rows[maxi(r - 1, 0)][0] as Vector3)
+		var across := fwd.cross(nr).normalized()
+		if across.dot(a) < 0.0:
+			across = -across
+		if r > 0:
+			dist_acc += pr.distance_to(rows[r - 1][0])
+		var pts: Array = []
+		var nrs: Array = []
+		for k in KS:
+			var bulge: float = wr * 0.3 * (1.0 - k * k)
+			pts.append(pr + across * k * wr * 0.5 + nr * bulge)
+			nrs.append((nr + across * k * 1.1).normalized())
+		grid.append([pts, nrs, dist_acc])
+	for r in grid.size() - 1:
+		var A: Array = grid[r]
+		var B: Array = grid[r + 1]
+		for k in KS.size() - 1:
+			var u0: float = float(k) / (KS.size() - 1)
+			var u1: float = float(k + 1) / (KS.size() - 1)
+			_v(st, A[0][k], Vector2(u0, A[2]), col, A[1][k])
+			_v(st, A[0][k + 1], Vector2(u1, A[2]), col, A[1][k + 1])
+			_v(st, B[0][k + 1], Vector2(u1, B[2]), col, B[1][k + 1])
+			_v(st, A[0][k], Vector2(u0, A[2]), col, A[1][k])
+			_v(st, B[0][k + 1], Vector2(u1, B[2]), col, B[1][k + 1])
+			_v(st, B[0][k], Vector2(u0, B[2]), col, B[1][k])
 	# The pool at the foot.
-	var foot: Vector3 = rows[rows.size() - 1][1]
+	var foot: Vector3 = rows[rows.size() - 1][0]
 	var c := Vector3(foot.x, 0.004, foot.z) + d * 0.05
 	var r0 := w0 * 2.4
 	var pc := Color(seed, 0.0, 1.0, 1.0)
@@ -142,7 +166,8 @@ func _fall(st: SurfaceTool, d: Vector3, s0: float, y0: float, w0: float, seed: f
 		_v(st, c + Vector3(q1.x, 0, q1.y) * r0, q1 * 0.5 + Vector2(0.5, 0.5), pc)
 
 
-func _v(st: SurfaceTool, p: Vector3, uv: Vector2, c: Color) -> void:
+func _v(st: SurfaceTool, p: Vector3, uv: Vector2, c: Color, n := Vector3.UP) -> void:
+	st.set_normal(n)
 	st.set_color(c)
 	st.set_uv(uv)
 	st.add_vertex(p)
