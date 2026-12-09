@@ -26981,14 +26981,15 @@ func _test_backlog86_sfx_load_or_synth_prefers_every_shipped_audio_file() -> voi
 	var all_ogg := true
 	for event in Sfx.DEFS:
 		var event_name: String = String(event)
-		if not ResourceLoader.exists(Sfx.AUDIO_DIR + event_name + ".ogg"):
+		# .ogg or .mp3 (the ElevenLabs sounds, Nick 2026-12-09); either beats the tone.
+		if not ResourceLoader.exists(Sfx.AUDIO_DIR + event_name + ".ogg") and not ResourceLoader.exists(Sfx.AUDIO_DIR + event_name + ".mp3"):
 			all_shipped = false
 			continue
 		var stream: AudioStream = Sfx._load_or_synth(event_name)
-		if not (stream is AudioStreamOggVorbis):
+		if not (stream is AudioStreamOggVorbis or stream is AudioStreamMP3):
 			all_ogg = false
 	_expect(all_shipped,
-		"every Sfx.DEFS event ships a real res://audio/<event>.ogg -- add the file in the same commit as a new event or it silently plays the code tone")
+		"every Sfx.DEFS event ships a real res://audio/<event>.ogg or .mp3 -- add the file in the same commit as a new event or it silently plays the code tone")
 	_expect(all_ogg,
 		"_load_or_synth returns the shipped .ogg (AudioStreamOggVorbis), not the synthesized fallback, whenever the real file is present")
 
