@@ -2444,6 +2444,7 @@ func _init() -> void:
 	_test_read_the_climb_asks_which_cards_to_bin()
 	_test_beast_throws_fire_at_who_it_can_hit()
 	_test_a_hunter_can_take_back_an_ended_turn()
+	_test_jackal_breathes_fire_with_its_jaw()
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
 	_test_lava_drips_and_motes_glow()
@@ -33295,3 +33296,33 @@ func _test_a_hunter_can_take_back_an_ended_turn() -> void:
 	_expect(a.hand.size() > 0 and not a.ended_turn, "the next round dealt a fresh hand")
 	_expect(Combat3D.end_button_text(true) == "Undo End" and Combat3D.end_button_text(false) == "End Turn",
 		"the End Turn button reads Undo End on a hunter who has ended")
+
+
+## The fire breath (Nick, 2026-12-09: "the attack should be an animation of
+## the jackal opening its mouth and shooting out the fireball"). The rig had no
+## jaw, so one is added at load; the mouth opens through the wind-up, is widest
+## as it spits and shuts by the time the hand deals.
+func _test_jackal_breathes_fire_with_its_jaw() -> void:
+	var cfg: Dictionary = Combat3D.SURFACE_FINISH["cinder_jackal_v3"]["jaw"]
+	var m := (load("res://assets/3d/cast/cinder_jackal_v3.glb") as PackedScene).instantiate()
+	root.add_child(m)
+	var rig := JawRig.build(m, cfg)
+	_expect(rig != null and rig.jaw >= 0, "the jackal gets a Jaw bone")
+	var sk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0]
+	_expect(rig != null and sk.get_bone_name(rig.jaw) == "Jaw" and sk.get_bone_parent(rig.jaw) == sk.find_bone("Head"),
+		"the jaw hangs off the head")
+	var moved := 0
+	var mi := m.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	for v in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if JawRig.jaw_weight(v, cfg) > 0.0:
+			moved += 1
+	_expect(moved > 60 and moved < 400, "only the chin goes with the jaw [%d verts]" % moved)
+	m.free()
+	var beats := Combat3D.enemy_turn_beats(Combat3D.BREATH_LEN, Combat3D.BREATH_HIT)
+	var spit: float = float(beats["bite"]) - Combat3D.BREATH_FLIGHT
+	_expect(Combat3D.breath_pose(0.0, beats).x == 0.0, "the mouth starts shut")
+	_expect(Combat3D.breath_pose(spit - 0.1, beats).x > 0.5 and Combat3D.breath_pose(spit - 0.1, beats).y < 0.0,
+		"it opens and rears back while the fire swells")
+	_expect(Combat3D.breath_pose(spit + 0.11, beats).x > 0.95, "widest as it spits")
+	_expect(Combat3D.breath_pose(float(beats["hand"]), beats).x == 0.0, "shut again when the hand deals")
+	_expect(float(Sfx.VOLUME_DB.get("roar", 0.0)) < -6.0, "the roar is turned down")

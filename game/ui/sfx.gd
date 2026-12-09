@@ -33,7 +33,10 @@ const DEFS := {
 
 # Events with no stand-in tone: silent until a file named after them is in
 # res://audio/ (e.g. audio/fireball.ogg). A beep would be worse than nothing.
-const FILE_ONLY := ["fireball", "fire_hit", "hurt", "roar"]
+const FILE_ONLY := ["fireball", "fire_hit", "hurt", "roar", "hurt_frog", "hurt_goblin_mech"]
+
+# Per-event loudness, dB (Nick, 2026-12-09: "the roar is too loud").
+const VOLUME_DB := {"roar": -14.0, "fire_hit": -4.0, "fireball": -3.0}
 
 static var _players: Array = []
 static var _sounds: Dictionary = {}
@@ -47,7 +50,14 @@ static func play(event: String) -> void:
 	var p: AudioStreamPlayer = _players[_idx]
 	_idx = (_idx + 1) % _players.size()
 	p.stream = _sounds[event]
+	p.volume_db = float(VOLUME_DB.get(event, 0.0))
 	p.play()
+
+
+## Whether `event` has a sound to play.
+static func has(event: String) -> bool:
+	_ensure()
+	return _sounds.has(event)
 
 
 static func _ensure() -> void:

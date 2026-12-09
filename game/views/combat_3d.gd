@@ -251,7 +251,11 @@ const SURFACE_FINISH := {
 		"tint": Color(1.0, 0.95, 0.92), "shadow_color": Color(0.80, 0.72, 0.78), "half_level": 0.75,
 		"outline_color": Color(1.0, 0.55, 0.18), "outline_width": 0.006, "outline_energy": 1.2,
 		"tex_soften": 1.5, "facet": 0.6, "facet_shade": 0.6,
-		"glow_color": Color(1.0, 0.58, 0.16, 0.9), "glow_gain": 2.0},
+		"glow_color": Color(1.0, 0.58, 0.16, 0.9), "glow_gain": 2.0,
+		# The chin, for the fire breath (views/jaw_rig.gd; found in Blender on
+		# the raw .glb, 2026-12-09: below the mouth line, in front of the hinge).
+		"jaw": {"hinge": Vector3(0.086, 1.685, 0.50), "below": 1.685, "mid_x": 0.086,
+			"mouth": Vector3(0.086, 1.68, 0.84), "open_deg": 30.0}},
 }
 
 
@@ -2333,6 +2337,7 @@ var _intent_move: Dictionary = {}      # the whole move on show (claw reach, etc
 var _fire_targets: Array = []          # slots this beast turn throws fire at
 var _fire_launched := false
 var _hurt_veil: ColorRect = null       # red screen edge when a hunter is hit
+var _jaw: JawRig = null                 # the beast's jaw, when it breathes fire
 ## The keybind action waiting for a key press, or "" when nothing is rebinding.
 var _rebinding := ""
 var _rebind_btns := {}          # action id → the button showing its key
@@ -4385,6 +4390,7 @@ func _show_beast(beast_id: String, beast_name: String, weak_point: int) -> void:
 		_beast_anim.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
 		_beast_anim.play("idle")
 	var bfin: Dictionary = SURFACE_FINISH.get(_beast_model_key, {})
+	_jaw = JawRig.build(_beast, bfin["jaw"]) if bfin.has("jaw") else null
 	if bool(bfin.get("strip_wisps", false)):
 		for mi in _beast.find_children("*", "MeshInstance3D", true, false):
 			strip_wisps(mi as MeshInstance3D)
@@ -8956,8 +8962,11 @@ func _place_hunters(s: Dictionary) -> void:
 	var players: Array = s.get("players", [])
 	var boss: Dictionary = s.get("boss", {})
 	var height: int = maxi(int(boss.get("weak_point_height", 1)), 1)
+	var spawned := _hunters.size() < players.size()
 	while _hunters.size() < players.size():
 		_hunters.append(_spawn_hunter(_hunters.size(), players))
+	if spawned:
+		get_tree().create_timer(0.3).timeout.connect(_prewarm_fire)
 	for i in range(players.size()):
 		var p: Dictionary = players[i]
 		var foot: int = int(p.get("foothold", 0))
@@ -11303,7 +11312,11 @@ func _begin_enemy_turn() -> void:
 	_enemy_clip = "attack"
 	if _beast_anim != null:
 		_enemy_clip = beast_move_clip(_intent_kind, _beast_anim.has_animation)
-		if _beast_anim.has_animation(_enemy_clip):
+		if _enemy_clip == "attack" and _jaw != null:
+			_enemy_clip = "breath"
+			clip = BREATH_LEN
+			hit = BREATH_HIT
+		elif _beast_anim.has_animation(_enemy_clip):
 			var a := _beast_anim.get_animation(_enemy_clip)
 			clip = a.length
 			hit = float(a.get_meta("hit", hit))
@@ -11343,6 +11356,17 @@ func _step_enemy_turn(delta: float) -> void:
 	if _enemy_stage == "windup" and _enemy_t >= float(_enemy_beats["hold"]):
 		_enemy_stage = "attack"
 		_beast_play(_enemy_clip)
+	var breath := _enemy_clip == "breath"
+	if breath and _enemy_stage == "attack" and not _fire_launched:
+		_fire_launched = true
+		var bite := float(_enemy_beats["bite"])
+		var charge := maxf(bite - BREATH_FLIGHT - _enemy_t, 0.1)
+		for slot in _fire_targets:
+			_throw_fire(int(slot), maxf(bite - _enemy_t - charge, 0.15), charge)
+	if _jaw != null and is_instance_valid(_jaw):
+		var pose := breath_pose(_enemy_t, _enemy_beats) if breath else Vector2.ZERO
+		_jaw.open = pose.x
+		_jaw.rear = pose.y
 	if _enemy_stage == "attack" and not _fire_launched \
 			and _enemy_t >= float(_enemy_beats["bite"]) - FIRE_FLIGHT:
 		_fire_launched = true
@@ -11354,6 +11378,9 @@ func _step_enemy_turn(delta: float) -> void:
 		_refresh()                               # damage, popups, hops, next intent
 	if _enemy_stage == "landed" and _enemy_t >= float(_enemy_beats["hand"]):
 		_enemy_stage = ""
+		if _jaw != null and is_instance_valid(_jaw):
+			_jaw.open = 0.0
+			_jaw.rear = 0.0
 		_set_hand_shown(true)
 		_refresh()
 
@@ -11364,7 +11391,39 @@ func _step_enemy_turn(delta: float) -> void:
 ## fire: launched from the fist FIRE_FLIGHT before the bite, it arcs onto each
 ## hunter the move can catch and bursts there on the bite frame, the moment
 ## the damage lands.
-const FIRE_FLIGHT := 0.32
+const FIRE_FLIGHT := 0.5
+## The fire breath (Nick, 2026-12-09): the head rears back and the jaw drops
+## while a fireball swells in the mouth, then the head snaps forward and spits
+## it. BREATH_LEN/BREATH_HIT stand in for a clip's length and hit fraction.
+const BREATH_LEN := 1.9
+const BREATH_HIT := 0.8
+const BREATH_FLIGHT := 0.6
+const BREATH_REAR := -0.28    # neck pitch at the top of the wind-up, radians
+const BREATH_SNAP := 0.14     # and thrown forward as it spits
+
+## The jaw (x, 0..1) and neck pitch (y, radians) at time t of a breath turn.
+static func breath_pose(t: float, beats: Dictionary) -> Vector2:
+	var hold := float(beats.get("hold", ENEMY_HOLD))
+	var bite := float(beats.get("bite", hold + BREATH_LEN * BREATH_HIT))
+	var hand := float(beats.get("hand", bite + 0.5))
+	var spit := bite - BREATH_FLIGHT
+	var open := 0.0
+	var rear := 0.0
+	if t < hold:
+		rear = BREATH_REAR * 0.3 * smoothstep(0.0, hold, t)
+	elif t < spit:
+		var k := smoothstep(hold, spit, t)
+		open = 0.25 + 0.55 * k
+		rear = lerpf(BREATH_REAR * 0.3, BREATH_REAR, k)
+	elif t < spit + 0.12:
+		var k := (t - spit) / 0.12
+		open = lerpf(0.8, 1.0, k)
+		rear = lerpf(BREATH_REAR, BREATH_SNAP, k * k)
+	elif t < hand:
+		var k := smoothstep(spit + 0.12, hand, t)
+		open = 1.0 - k
+		rear = lerpf(BREATH_SNAP, 0.0, k)
+	return Vector2(open, rear)
 const FIRE_ARC := 0.06       # apex over the straight line, x the distance flown
 const FIRE_SIZE := 0.03      # core radius, x the beast's height
 
@@ -11462,16 +11521,16 @@ func _hunter_mid(slot: int) -> Vector3:
 
 
 ## One fireball from the fist to hunter `slot`, landing in `flight` seconds.
-func _throw_fire(slot: int, flight: float) -> void:
+func _throw_fire(slot: int, flight: float, charge := 0.0, warm := false) -> void:
 	if slot < 0 or slot >= _hunters.size() or _beast == null:
 		return
-	Sfx.play("fireball")
 	var hn := (_hunters[slot] as Dictionary).get("node") as Node3D
 	if hn == null or not is_instance_valid(hn):
 		return
 	var reach := maxf(_beast_box.size.y, 2.0)
 	var to := _hunter_mid(slot)
-	var from := _beast_fist(to)
+	var mouth := charge > 0.0 and _jaw != null and is_instance_valid(_jaw)
+	var from := _jaw.mouth_point() if mouth else _beast_fist(to)
 	var r := reach * FIRE_SIZE
 	var ball := Node3D.new()
 	ball.name = "Fireball"
@@ -11515,12 +11574,34 @@ func _throw_fire(slot: int, flight: float) -> void:
 	trail.initial_velocity_min = 0.0
 	trail.initial_velocity_max = reach * 0.02
 	ball.add_child(trail)
+	if warm:
+		ball.scale = Vector3.ONE * 0.001
+		light.light_energy = 0.0
 	var tw := create_tween()
+	var start := [from]
+	if mouth:
+		# Swelling in the open mouth, riding the head as it rears back, and drawn
+		# over the snout so the jaw never hides it.
+		ball.scale = Vector3.ONE * 0.05
+		for mat in [cm, gm]:
+			mat.no_depth_test = true
+			mat.render_priority = 3
+		tw.tween_method(func(k: float) -> void:
+			if is_instance_valid(ball) and is_instance_valid(_jaw):
+				ball.global_position = _jaw.mouth_point()
+				ball.scale = Vector3.ONE * lerpf(0.05, 1.0, k * k), 0.0, 1.0, charge)
+		tw.tween_callback(func() -> void:
+			Sfx.play("fireball")
+			for mat in [cm, gm]:
+				mat.no_depth_test = false
+			start[0] = ball.global_position)
+	elif not warm:
+		Sfx.play("fireball")
 	tw.tween_method(func(k: float) -> void:
 		if is_instance_valid(ball):
-			ball.global_position = fire_arc(from, to, k), 0.0, 1.0, flight)
+			ball.global_position = fire_arc(start[0], to, k), 0.0, 1.0, flight)
 	tw.tween_callback(func() -> void:
-		_fire_burst(to, reach)
+		_fire_burst(to, reach, warm)
 		core.visible = false
 		glow.visible = false
 		light.visible = false
@@ -11530,12 +11611,15 @@ func _throw_fire(slot: int, flight: float) -> void:
 
 
 ## The fireball landing: a burst of sparks and a flash of light on the hunter.
-func _fire_burst(at: Vector3, reach: float) -> void:
-	Sfx.play("fire_hit")
+func _fire_burst(at: Vector3, reach: float, warm := false) -> void:
+	if not warm:
+		Sfx.play("fire_hit")
 	var fx := Node3D.new()
 	fx.name = "FireBurst"
 	add_child(fx)
 	fx.global_position = at
+	if warm:
+		fx.scale = Vector3.ONE * 0.001
 	var sparks := _mote_particles(reach * 0.03, 1.0, true)
 	(sparks.mesh.surface_get_material(0) as ShaderMaterial).render_priority = 1
 	(sparks.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("curl", 0.0)
@@ -11576,6 +11660,8 @@ func _fire_burst(at: Vector3, reach: float) -> void:
 		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	pop.tween_property(puff, "scale", Vector3.ZERO, 0.16) \
 		.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	if warm:
+		light.light_energy = 0.0
 	var tw := create_tween()
 	tw.tween_property(light, "light_energy", 0.0, 0.4)
 	tw.tween_interval(0.4)
@@ -11661,8 +11747,19 @@ func _card_cast_fx(slot: int) -> void:
 
 
 func _hunter_hurt(slot: int) -> void:
-	Sfx.play("hurt")
+	# The hunter who was hit cries out in its own voice (Nick, 2026-12-09).
+	var voice := "hurt_" + String((_hunters[slot] as Dictionary).get("cid", ""))
+	Sfx.play(voice if Sfx.has(voice) else "hurt")
 	_shake = maxf(_shake, 0.7 if slot == _me() else 0.4)
+	_ensure_hurt_veil()
+	var peak := HURT_VEIL_PEAK if slot == _me() else HURT_VEIL_PEAK * 0.5
+	var vm := _hurt_veil.material as ShaderMaterial
+	var tw := create_tween()
+	tw.tween_method(func(v: float) -> void: vm.set_shader_parameter("strength", v), peak, 0.0, 0.6) \
+		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+
+
+func _ensure_hurt_veil() -> void:
 	if _hurt_veil == null or not is_instance_valid(_hurt_veil):
 		_hurt_veil = ColorRect.new()
 		_hurt_veil.name = "HurtVeil"
@@ -11680,11 +11777,17 @@ void fragment() {
 		_hurt_veil.material = mat
 		_overlay_root().add_child(_hurt_veil)
 		_hurt_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)   # once parented, or it sizes to nothing
-	var peak := HURT_VEIL_PEAK if slot == _me() else HURT_VEIL_PEAK * 0.5
-	var vm := _hurt_veil.material as ShaderMaterial
-	var tw := create_tween()
-	tw.tween_method(func(v: float) -> void: vm.set_shader_parameter("strength", v), peak, 0.0, 0.6) \
-		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+
+
+## The first fireball hitched the game for a second (Nick, 2026-12-09: "it lags
+## for a second"): its materials, lights and particles were compiled on the
+## frame it appeared. One invisible throw at the start of the fight pays that
+## cost while nothing is happening.
+func _prewarm_fire() -> void:
+	if _hunters.is_empty() or _beast == null or not is_instance_valid(_beast):
+		return
+	_ensure_hurt_veil()
+	_throw_fire(0, 0.1, 0.0, true)
 
 
 ## Remember which of the beast's materials carry the crack glow, with their
