@@ -2756,7 +2756,7 @@ func _inspect_button(data: Dictionary) -> Control:
 ## Timed has no word at all any more — the clock badge says it — so it opts
 ## out with an empty list rather than being left for the default below.
 const KEYWORD_WORD_OVERRIDES := {
-	"climb": ["Climb", "climb", "climbs"],
+	"climb": ["Climb", "Climbs", "climb", "climbs"],
 	"height": ["Height"],
 	"timed": [],
 }
@@ -2828,7 +2828,15 @@ static func _per_bits(fx: Dictionary, what: String, kw: Array, rich: bool) -> Pa
 	return PackedStringArray(bits)
 
 
-static func face_text(data: Dictionary, rich: bool = false) -> String:
+## One part per line (Nick, 2026-12-09: "have each part of a card have its
+## own line item"): the card and the popup ask for lines; the sentence
+## split happens once, after the text is built.
+static func face_text(data: Dictionary, rich: bool = false, lines: bool = false) -> String:
+	var t := _face_text(data, rich)
+	return t.replace(". ", ".\n") if lines else t
+
+
+static func _face_text(data: Dictionary, rich: bool = false) -> String:
 	var pv: Dictionary = data.get("preview", {})
 	if pv.is_empty():
 		# No live preview — a card you are being OFFERED rather than holding. Its
@@ -2927,7 +2935,7 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 	# printed card.
 	var ally_climb_n := _num(int(miss.get("ally_grip", 0)), ally_climb, int(base.get("ally_grip", ally_climb)), rich)
 	if climb > 0 and climb == ally_climb:
-		out.append("All players %s %s." % [_kw("climb", "climb", kw, rich), climb_n])
+		out.append("All players %s %s." % [_kw("Climb", "climb", kw, rich), climb_n])
 		for b in _per_bits(fx, "climb", kw, rich):
 			out.append(b + ".")
 	else:
@@ -2936,7 +2944,7 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 			for b in _per_bits(fx, "climb", kw, rich):
 				out.append(b + ".")
 		if ally_climb > 0:
-			out.append("Ally %ss %s." % [_kw("climb", "climb", kw, rich), ally_climb_n])
+			out.append("Ally %ss %s." % [_kw("Climb", "climb", kw, rich), ally_climb_n])
 			for b in _per_bits(fx, "ally_climb", kw, rich):
 				out.append("Ally: " + b + ".")
 	# backlog #86 duty 2 — targets_hold (#24, Route Finder) never grew a branch
@@ -3040,8 +3048,18 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 		var pkw: String = {"block": "player_block", "strength": "strength", "wound": "poison",
 			"vulnerable": "expose", "frail": "frail", "thorns": "thorns",
 			"heal": "heal"}.get(peff, "power")
-		out.append("%s: %s %d each turn end." % [_kw("Power", "power", kw, rich),
-			_kw(pword, pkw, kw, rich), power_val])
+		# No "Power:" (Nick, 2026-12-09: "any Power should not say power in the
+		# card description"): the type line already says it.
+		var pk := _kw(pword, pkw, kw, rich)
+		match peff:
+			"wound":
+				out.append("%s the beast for %d at the end of each turn." % [pk, power_val])
+			"vulnerable":
+				out.append("%s %d at the end of each turn." % [pk, power_val])
+			"heal":
+				out.append("%s %d at the end of each turn." % [pk, power_val])
+			_:
+				out.append("Gain %d %s at the end of each turn." % [power_val, pk])
 	if int(fx.get("rhythm", 0)) > 0:
 		out.append("%s %d." % [_kw("Rhythm", "rhythm", kw, rich), int(fx["rhythm"])])
 	if int(fx.get("draw", 0)) > 0:
@@ -3172,17 +3190,23 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 		# "Momentum: +3 damage." rather than a clause.
 		var momentum := String(cond.get("type", "")) == "nth_card" and int(cond.get("value", 1)) == 3
 		if momentum:
-			var mbits: PackedStringArray = []
+			# Nick, 2026-12-09: "Momentum - Deal 3 damage instead." The number is
+			# the printed value plus the bonus: what the card does on the 3rd.
+			var mom := _kw("Momentum", "momentum", kw, rich)
 			if int(cond_bonus.get("damage", 0)) > 0:
-				mbits.append("+%d damage" % int(cond_bonus["damage"]))
+				out.append("%s - Deal %d damage instead." % [mom,
+					int(base.get("damage", fx.get("damage", 0))) + int(cond_bonus["damage"])])
 			if int(cond_bonus.get("block", 0)) > 0:
-				mbits.append("+%d %s" % [int(cond_bonus["block"]), _kw("Block", "player_block", kw, rich)])
+				out.append("%s - Gain %d %s instead." % [mom,
+					int(base.get("block", fx.get("block", 0))) + int(cond_bonus["block"]),
+					_kw("Block", "player_block", kw, rich)])
 			if int(cond_bonus.get("ally_block", 0)) > 0:
-				mbits.append("+%d ally %s" % [int(cond_bonus["ally_block"]), _kw("Block", "player_block", kw, rich)])
+				out.append("%s - Ally gains %d %s instead." % [mom,
+					int(base.get("ally_block", fx.get("ally_block", 0))) + int(cond_bonus["ally_block"]),
+					_kw("Block", "player_block", kw, rich)])
 			if int(cond_bonus.get("grip", 0)) > 0:
-				mbits.append("+%d %s" % [int(cond_bonus["grip"]), _kw("Climb", "climb", kw, rich)])
-			if not mbits.is_empty():
-				out.append("%s: %s." % [_kw("Momentum", "momentum", kw, rich), ", ".join(mbits)])
+				out.append("%s - %s %d instead." % [mom, _kw("Climb", "climb", kw, rich),
+					int(base.get("grip", fx.get("grip", 0))) + int(cond_bonus["grip"])])
 		elif lead != "":
 			var bits: PackedStringArray = []
 			if int(cond_bonus.get("damage", 0)) > 0:
@@ -3192,7 +3216,7 @@ static func face_text(data: Dictionary, rich: bool = false) -> String:
 			if int(cond_bonus.get("ally_block", 0)) > 0:
 				bits.append("ally gains %d more %s" % [int(cond_bonus["ally_block"]), _kw("Block", "player_block", kw, rich)])
 			if int(cond_bonus.get("grip", 0)) > 0:
-				bits.append("%s %d more" % [_kw("climb", "climb", kw, rich), int(cond_bonus["grip"])])
+				bits.append("%s %d more" % [_kw("Climb", "climb", kw, rich), int(cond_bonus["grip"])])
 			if not bits.is_empty():
 				out.append("%s, %s." % [lead, ", ".join(bits)])
 
@@ -3281,7 +3305,7 @@ static func math_sum(steps: Array) -> String:
 func _rich_body(data: Dictionary, size: int, height: int) -> RichTextLabel:
 	var r := RichTextLabel.new()
 	r.bbcode_enabled = true
-	r.text = face_text(data, true)
+	r.text = face_text(data, true, true)
 	# Shrink the type to fit rather than clip.
 	#
 	# Nick: "some words are going off the cards." This label clips instead of

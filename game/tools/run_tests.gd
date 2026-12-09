@@ -5614,7 +5614,7 @@ func _test_card_upgrade_bumps_condition_bonus_too() -> void:
 		# and the base card's own dict wasn't mutated in the process — to_dict()
 		# hands condition_bonus back by reference, so bumping it in place
 		# without a duplicate() would have rewritten dagger's own condition_bonus too
-		and int(dagger.condition_bonus.get("damage", 0)) == 3,
+		and int(dagger.condition_bonus.get("damage", 0)) == 2,
 		"upgrading scales condition_bonus the same way it scales the matching top-level field, without mutating the original card")
 
 
@@ -5761,13 +5761,13 @@ func _test_backlog67_ally_hanging_condition_gates_preview_bonus() -> void:
 func _test_backlog67_nth_card_condition_counts_earlier_plays_only() -> void:
 	var boss := _dummy_boss(300)
 	var combat := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 7, boss)
-	var dagger := Content.make_card("dagger")  # base 3, +3 on the 3rd card this turn or later
+	var dagger := Content.make_card("dagger")  # base 1, 3 instead on the 3rd card this turn or later
 	var ps: PlayerState = combat.players[0]
 	ps.cards_played_this_turn = 1  # this play would be the 2nd card this turn
 	var second := combat.preview(0, dagger)
 	ps.cards_played_this_turn = 2  # this play would be the 3rd card this turn
 	var third := combat.preview(0, dagger)
-	_expect(int(second["damage"]) == 3 and int(third["damage"]) == 6,
+	_expect(int(second["damage"]) == 1 and int(third["damage"]) == 3,
 		"nth_card condition fires from the Nth card played this turn onward, not one card later")
 
 
@@ -6060,10 +6060,10 @@ func _test_backlog86_face_text_explains_a_conditional_bonus() -> void:
 	var host := GameHost.new(LocalTransport.new(), 1, 2)
 	_kept.append(host)
 	var dagger_text := CardView.face_text(host._deck_face(Content.make_card("dagger"), 0))
-	_expect(dagger_text == "Deal 3 damage. Momentum: +3 damage.",
+	_expect(dagger_text == "Deal 1 damage. Momentum - Deal 3 damage instead.",
 		"a real nth_card+damage condition explains itself on the live face, got: %s" % dagger_text)
 	var brace_text := CardView.face_text(host._deck_face(Content.make_card("brace"), 0))
-	_expect(brace_text == "Gain 5 Block. Momentum: +3 Block.",
+	_expect(brace_text == "Gain 5 Block. Momentum - Gain 8 Block instead.",
 		"a real nth_card+block condition explains itself on the live face, got: %s" % brace_text)
 	var harpoon_text := CardView.face_text(host._deck_face(Content.make_card("harpoon"), 0))
 	_expect(harpoon_text == "Deal 8 damage. Expose 1. Above the sigil, deal 4 more.",
@@ -6084,7 +6084,7 @@ func _test_backlog86_face_text_explains_a_conditional_bonus() -> void:
 	var climber := Card.from_dict({"id": "t_cond_grip_face", "name": "Test Cond Grip", "type": "skill",
 		"cost": 1, "grip": 1, "condition": {"type": "above_sigil"}, "condition_bonus": {"grip": 3}})
 	var climber_text := CardView.face_text(host._deck_face(climber, 0))
-	_expect(climber_text == "Climb 1. Above the sigil, climb 3 more.",
+	_expect(climber_text == "Climb 1. Above the sigil, Climb 3 more.",
 		"a synthetic above_sigil+grip condition explains itself the same generic way, got: %s" % climber_text)
 
 
@@ -10063,7 +10063,7 @@ func _test_missed_timed_card_counts_toward_nth_card() -> void:
 	var after1: int = combat.boss.hp
 	combat.play_card(0, 0, true)  # 3rd card — the missed flick counted, so this is the trigger
 	var after2: int = combat.boss.hp
-	_expect(before - after1 == 3 and after1 - after2 == 6,
+	_expect(before - after1 == 1 and after1 - after2 == 3,
 		"nth_card counts a missed timed card: it was played, just without its timed bonus")
 
 
@@ -24348,7 +24348,7 @@ func _test_backlog86_face_text_matched_climb_merges_to_all_players() -> void:
 	var data := {"preview": {"grip": 3, "ally_grip": 3},
 		"preview_miss": {"grip": 3, "ally_grip": 3},
 		"base": {"grip": 3, "ally_grip": 3}, "fx": {}, "keywords": []}
-	_expect(CardView.face_text(data, false) == "All players climb 3.",
+	_expect(CardView.face_text(data, false) == "All players Climb 3.",
 		"identical self/ally climb also merges, same rule as Block")
 
 
@@ -24356,7 +24356,7 @@ func _test_backlog86_face_text_mismatched_climb_pluralizes_the_allys_line() -> v
 	var data := {"preview": {"grip": 2, "ally_grip": 5},
 		"preview_miss": {"grip": 2, "ally_grip": 5},
 		"base": {"grip": 2, "ally_grip": 5}, "fx": {}, "keywords": []}
-	_expect(CardView.face_text(data, false) == "Climb 2. Ally climbs 5.",
+	_expect(CardView.face_text(data, false) == "Climb 2. Ally Climbs 5.",
 		"the ally's own climb line conjugates to 'climbs' where the self line reads 'Climb'")
 
 
@@ -24371,7 +24371,7 @@ func _test_backlog86_ally_climb_highlights_live_in_rich_mode_when_scaled_above_b
 		"preview_miss": {"grip": 0, "ally_grip": 5},
 		"base": {"grip": 0, "ally_grip": 1}, "fx": {}, "keywords": []}
 	var wrapped := "[color=#%s]5[/color]" % CardView.LIVE_COLOR
-	_expect(CardView.face_text(data, true) == "Ally climbs %s." % wrapped,
+	_expect(CardView.face_text(data, true) == "Ally Climbs %s." % wrapped,
 		"an ally-climb value scaled above its printed base highlights live, same as every other stat on the face")
 
 
@@ -24413,14 +24413,14 @@ func _test_backlog86_face_text_shows_dexterity_alongside_block() -> void:
 func _test_backlog86_face_text_shows_a_melded_powers_recurring_payoff() -> void:
 	var data := {"preview": {"damage": 10}, "preview_miss": {}, "base": {"damage": 10},
 		"keywords": [], "fx": {"power_effect": "block", "power_value": 3}}
-	_expect(CardView.face_text(data, false) == "Deal 10 damage. Power: Block 3 each turn end.",
+	_expect(CardView.face_text(data, false) == "Deal 10 damage. Gain 3 Block at the end of each turn.",
 		"a melded power card states its recurring payoff on its live face, not just its damage")
 	# A plain (unmelded) power card with nothing else to show used to fall back
 	# to its authored text entirely; it now gets the same compact live line
 	# every other one-off effect gets, same as Poison/Expose/Strength above.
 	var plain := {"preview": {"damage": 0}, "preview_miss": {}, "base": {},
 		"keywords": [], "fx": {"power_effect": "strength", "power_value": 1}}
-	_expect(CardView.face_text(plain, false) == "Power: Strength 1 each turn end.",
+	_expect(CardView.face_text(plain, false) == "Gain 1 Strength at the end of each turn.",
 		"a plain recurring-power card also states its payoff via the live line")
 
 
@@ -24440,7 +24440,7 @@ func _test_backlog86_face_text_shows_a_melded_powers_recurring_payoff() -> void:
 func _test_backlog86_face_text_power_effect_heal_links_to_the_heal_keyword_not_power() -> void:
 	var data := {"preview": {"damage": 0}, "preview_miss": {}, "base": {},
 		"keywords": [{"id": "power"}, {"id": "heal"}], "fx": {"power_effect": "heal", "power_value": 5}}
-	_expect(CardView.face_text(data, false) == "Power: Heal 5 each turn end.",
+	_expect(CardView.face_text(data, false) == "Heal 5 at the end of each turn.",
 		"a power_effect=heal card states its recurring payoff on its live face")
 	# "Power" itself correctly links to id "power" (it's the payoff's own
 	# keyword) -- the bug this proves is the RECURRING WORD after the colon
@@ -24449,8 +24449,8 @@ func _test_backlog86_face_text_power_effect_heal_links_to_the_heal_keyword_not_p
 	var heal_link: String = CardView.kw_markup("heal", "Heal")
 	_expect(rich_out.contains(heal_link),
 		"tapping the recurring Heal word on a power_effect=heal card must link to the heal keyword, not fall through to power [got=%s]" % rich_out)
-	_expect(rich_out.count("[url=kw:power]") == 1,
-		"only the leading \"Power\" word should link to the power keyword -- the recurring Heal word linking to it too would mean the fix regressed [got=%s]" % rich_out)
+	_expect(rich_out.count("[url=kw:power]") == 0,
+		"no word links to the power keyword: the face no longer says Power (Nick, 2026-12-09) [got=%s]" % rich_out)
 
 
 ## backlog #86 duty 2 (find an error and resolve it) — a fourth instance of
@@ -24969,7 +24969,7 @@ func _test_backlog86_keyword_words_defaults_to_the_keywords_own_printed_name() -
 func _test_backlog86_keyword_words_keeps_the_height_override() -> void:
 	# Nick, 2026-12-06: "i clicked on climb and it says height". Climb words
 	# open their own Climb entry; Height keeps only its own name.
-	_expect(CardView._keyword_words("climb") == ["Climb", "climb", "climbs"],
+	_expect(CardView._keyword_words("climb") == ["Climb", "Climbs", "climb", "climbs"],
 		"climb words (Climb, climb, climbs) mark up as the climb keyword")
 	_expect(CardView._keyword_words("height") == ["Height"],
 		"height only marks the word Height, not the climb verbs")

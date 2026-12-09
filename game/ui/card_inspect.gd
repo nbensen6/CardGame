@@ -501,7 +501,7 @@ func _explain() -> PanelContainer:
 	# card face.
 	var live := RichTextLabel.new()
 	live.bbcode_enabled = true
-	live.text = CardView.face_text(_data, true)
+	live.text = CardView.face_text(_data, true, true)
 	live.fit_content = true
 	live.scroll_active = false
 	live.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
