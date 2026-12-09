@@ -1019,6 +1019,8 @@ func _keywords_of(c: Card) -> Array:
 		ids.append("discard")
 	if c.damage_per_discarded > 0 or c.block_per_discarded > 0:
 		ids.append("hoard")   # Nick, 2026-12-08: the bonus gets its own word
+	if c.block_per_play > 0:
+		ids.append("reinforce")   # Nick, 2026-12-09
 	if c.hits_all_enemies:
 		ids.append("cleave")
 	if c.topdeck != "" or c.shuffle_in != "" or c.tutor != "":

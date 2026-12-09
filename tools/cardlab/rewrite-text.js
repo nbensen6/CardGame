@@ -67,7 +67,6 @@ function describe(c, cards) {
 
   const blkScale = [];
   if (n(c, "block_per_exhausted") > 0) blkScale.push(`${n(c, "block_per_exhausted")} per card burned`);
-  if (n(c, "block_per_play") > 0) blkScale.push(`${n(c, "block_per_play")} per earlier play this fight`);
 
   // Both-hunters effects are one clause, not the same sentence twice.
   const blk = n(c, "block"), ablk = n(c, "ally_block");
@@ -76,6 +75,7 @@ function describe(c, cards) {
     if (blk > 0) out.push(withScaling(`Gain ${blk} Block`, blkScale) + ".");
     if (ablk > 0) out.push(`Ally gains ${ablk} Block.`);
   }
+  if (n(c, "block_per_play") > 0) out.push(`Reinforce ${n(c, "block_per_play")}.`);
 
   const gripScale = [];
   if (n(c, "grip_per_rhythm") > 0) gripScale.push(`${n(c, "grip_per_rhythm")} per Rhythm`);

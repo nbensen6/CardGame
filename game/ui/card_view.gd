@@ -2819,7 +2819,6 @@ static func _per_bits(fx: Dictionary, what: String, kw: Array, rich: bool) -> Pa
 			add.call(int(fx.get("damage_per_exhausted", 0)), "card burned")
 			add.call(int(fx.get("damage_per_light", 0)), _kw("Light", "light", kw, rich))
 		"block":
-			add.call(int(fx.get("block_per_play", 0)), "earlier play this fight")
 			add.call(int(fx.get("block_per_exhausted", 0)), "card burned")
 		"climb":
 			add.call(int(fx.get("grip_per_rhythm", 0)), _kw("Rhythm", "rhythm", kw, rich))
@@ -2926,6 +2925,9 @@ static func _face_text(data: Dictionary, rich: bool = false) -> String:
 		out.append(b + ".")
 	if int(fx.get("block_per_discarded", 0)) > 0:
 		out.append("%s%s." % [_kw("Hoard", "hoard", kw, rich), " Block" if both_hoard else ""])
+	# Grows each time it is played this fight (Nick, 2026-12-09: "Reinforce").
+	if int(fx.get("block_per_play", 0)) > 0:
+		out.append("%s %d." % [_kw("Reinforce", "reinforce", kw, rich), int(fx["block_per_play"])])
 
 	var climb := int(pv.get("grip", 0))
 	var ally_climb := int(pv.get("ally_grip", 0))

@@ -61,6 +61,10 @@
       "name": "Energy",
       "text": "Spent to play cards. You get 3 each round. Unspent energy is lost."
     },
+    "reinforce": {
+      "name": "Reinforce",
+      "text": "Gains this much extra Block for each time you already played it this fight."
+    },
     "build": {
       "name": "Build",
       "text": "Puts a new card straight into your hand."

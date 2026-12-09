@@ -821,7 +821,7 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 				dmg_steps.append({"op": "-", "n": str(boss.block), "label": "Beast Block"})
 	var blk_steps: Array = []
 	if blk > 0:
-		var bterms := [[card.block, "Base Block"], [card.block_per_play * prior, "Plays"],
+		var bterms := [[card.block, "Base Block"], [card.block_per_play * prior, "Reinforce"],
 			[card.block_per_exhausted * exhausted, "Burned"], [card.block_per_x * x, "X"],
 			[hoard if card.block_per_discarded > 0 else 0, "Hoard"],
 			[int(card.timed_block * scale) if hit else 0, "Timing"]]

@@ -33154,7 +33154,7 @@ func _test_per_x_bonuses_show_on_the_card_face() -> void:
 		"summit_strike": "Deal 2 damage. +2 per Height, yours and your ally's.",
 		"rope_team": "Deal 4 damage. +4 per your ally's Height.",
 		"scrap_drive": "Deal 3 damage. +3 per card burned.",
-		"build_mech": "Gain 2 Block. +2 per earlier play this fight.",
+		"build_mech": "Gain 2 Block. Reinforce 2.",
 		"encore": "Deal 3 damage. +3 per Expose.",
 	}
 	for id in want:
