@@ -2748,7 +2748,9 @@ func _draw_gauge() -> void:
 func _on_circle_resolved(quality: int) -> void:
 	if _circle_index < 0:
 		return
-	Sfx.play("nail" if quality > Combat.TIMING_MISS else "slip")
+	Sfx.play("card_play")   # every play sounds the same (Nick, 2026-12-09)
+	if quality <= Combat.TIMING_MISS:
+		Sfx.play("slip")
 	_client.play_card(_circle_index, quality > Combat.TIMING_MISS, _cmd_slot(), -1, -1, quality)
 	_circle_index = -1
 
@@ -13185,7 +13187,9 @@ func _render_hand() -> void:
 		cv.timing_resolved.connect(func(quality: int) -> void:
 			# The clip is still binary (nailed it / missed it) — a "good" vs.
 			# "perfect" distinction is the display half (backlog #34), not this one.
-			Sfx.play("nail" if quality > Combat.TIMING_MISS else "slip")
+			Sfx.play("card_play")   # every play sounds the same (Nick, 2026-12-09)
+			if quality <= Combat.TIMING_MISS:
+				Sfx.play("slip")
 			_client.play_card(idx, quality > Combat.TIMING_MISS, _cmd_slot(), -1, -1, quality))
 	var players: Array = _client.shared.get("players", [])
 	var me: Dictionary = players[_me()] if _me() < players.size() else {}
