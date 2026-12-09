@@ -80,7 +80,7 @@
     "bloomburst": {"name": "Bloomburst", "rarity": "rare", "type": "attack", "icon": "fire", "cost": 3, "damage": 5, "damage_per_wound": 4, "wound": 2, "target": "enemy", "text": "Deal 5 damage. +4 per Poison. Poison 2."},
     "summit_push": {"name": "Summit Push", "rarity": "rare", "type": "attack", "icon": "peak", "cost": 3, "damage": 5, "damage_per_ally_foothold": 3, "grip": 2, "ally_grip": 2, "target": "ally", "text": "Deal 5 damage. +3 per your ally's Height. All players climb 2."},
     "overload_engine": {"name": "Overload Engine", "rarity": "rare", "type": "attack", "icon": "bomb", "cost": 3, "damage": 10, "timed": true, "timed_hits": 2, "timed_damage": 16, "target": "enemy", "text": "Deal 10 damage."},
-    "last_stand": {"name": "Last Stand", "rarity": "rare", "type": "skill", "icon": "taunt", "cost": 3, "block": 10, "ally_block": 10, "taunt": true, "target": "self", "text": "All players gain 10 Block. Taunt."},
+    "last_stand": {"name": "Last Stand", "rarity": "rare", "type": "skill", "icon": "taunt", "cost": 3, "block": 15, "taunt": true, "target": "self", "text": "Gain 15 Block. Taunt."},
 
     "metronome": {"name": "Metronome", "rarity": "common", "type": "skill", "icon": "shield", "cost": 1, "rhythm": 3, "block": 3, "target": "self", "text": "Gain 3 Block. Rhythm 3."},
     "bounce": {"name": "Bounce", "rarity": "common", "type": "skill", "icon": "rope", "cost": 0, "grip": 1, "ally_grip": 1, "rhythm": 1, "target": "ally", "text": "All players climb 1. Rhythm 1."},
