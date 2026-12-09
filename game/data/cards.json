@@ -91,7 +91,7 @@
     "springboard": {"name": "Springboard", "rarity": "uncommon", "type": "skill", "icon": "lift", "cost": 1, "ally_grip": 3, "rhythm": 1, "target": "ally", "text": "Ally climbs 3. Rhythm 1."},
     "long_jump": {"name": "Long Jump", "rarity": "uncommon", "type": "skill", "icon": "rhythm", "cost": 2, "grip": 2, "timed": true, "timed_grip": 2, "target": "enemy", "text": "Climb 2."},
     "snap_volley": {"name": "Snap Volley", "rarity": "uncommon", "type": "attack", "icon": "volley", "cost": 2, "damage": 2, "hits": 3, "target": "enemy", "text": "Deal 2 damage 3 times."},
-    "crescendo": {"name": "Crescendo", "rarity": "rare", "type": "skill", "icon": "rhythm", "cost": 2, "target": "self", "text": "Rhythm 5.", "rhythm": 5},
+    "crescendo": {"name": "Crescendo", "rarity": "rare", "type": "skill", "icon": "rhythm", "cost": 3, "target": "self", "text": "Rhythm 5.", "rhythm": 5},
 
     "pollen_drift": {"name": "Pollen Drift", "rarity": "common", "type": "skill", "icon": "skull", "cost": 0, "wound": 2, "target": "enemy", "text": "Poison 2."},
     "seedling": {"name": "Seedling", "rarity": "common", "type": "skill", "icon": "climb", "cost": 0, "wound": 1, "grip": 1, "target": "enemy", "text": "Climb 1. Poison 1."},
