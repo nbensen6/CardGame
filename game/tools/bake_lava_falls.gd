@@ -116,6 +116,9 @@ func _fall(st: SurfaceTool, d: Vector3, s0: float, y0: float, w0: float, seed: f
 		# Keep the crack where it is.
 		sm[0] = rows[0]
 		rows = sm
+		# Smoothing cuts corners into the stone: put the path back outside.
+		for r in rows.size():
+			rows[r][0] = (rows[r][0] as Vector3) + d * _out(rows[r][0], d)
 	# A rounded stream: five strands across, the middle standing proud.
 	const KS := [-1.0, -0.5, 0.0, 0.5, 1.0]
 	var col := Color(seed, 0.0, 0.0, 1.0)
@@ -138,6 +141,19 @@ func _fall(st: SurfaceTool, d: Vector3, s0: float, y0: float, w0: float, seed: f
 			pts.append(pr + across * k * wr * 0.5 + nr * bulge)
 			nrs.append((nr + across * k * 1.1).normalized())
 		grid.append([pts, nrs, dist_acc])
+	# Nothing of the stream may sit inside the rock (Nick, 2026-12-09: "my
+	# main goal is to have the lava not go inside the rocks"). Each strand is
+	# pushed out along the side's facing by as much as any point near it
+	# needs, so the push is smooth and also covers the span between rows.
+	for k in KS.size():
+		var need: Array[float] = []
+		for r in grid.size():
+			need.append(_out(grid[r][0][k], d))
+		for r in grid.size():
+			var m := 0.0
+			for o in range(-3, 4):
+				m = maxf(m, need[clampi(r + o, 0, grid.size() - 1)])
+			grid[r][0][k] = (grid[r][0][k] as Vector3) + d * m
 	for r in grid.size() - 1:
 		var A: Array = grid[r]
 		var B: Array = grid[r + 1]
@@ -164,6 +180,18 @@ func _fall(st: SurfaceTool, d: Vector3, s0: float, y0: float, w0: float, seed: f
 		_v(st, c, Vector2(0.5, 0.5), pc)
 		_v(st, c + Vector3(q0.x, 0, q0.y) * r0, q0 * 0.5 + Vector2(0.5, 0.5), pc)
 		_v(st, c + Vector3(q1.x, 0, q1.y) * r0, q1 * 0.5 + Vector2(0.5, 0.5), pc)
+
+
+## How far p must move along d to stand clear of the rock: a ray from well
+## outside, back along -d at p's own height, finds the face in front of p; if
+## that face is at or past p, p is in the stone.
+func _out(p: Vector3, d: Vector3) -> float:
+	var from := p + d * 3.0
+	var h := tm.intersect_ray(from, -d)
+	if h.is_empty():
+		return 0.0
+	var ahead: float = ((h["position"] as Vector3) - p).dot(d)
+	return maxf(0.0, ahead + LIFT * 2.0)
 
 
 func _v(st: SurfaceTool, p: Vector3, uv: Vector2, c: Color, n := Vector3.UP) -> void:
