@@ -8236,8 +8236,8 @@ func _test_backlog86_archetype_tags_recognise_taunt_cards() -> void:
 		"Draw Aggro (taunt AND block) is tagged both taunt and block, not masked by the block branch [tags=%s]"
 			% [draw_aggro_tags])
 	var last_stand_tags: Array = Content.card_tags("last_stand")
-	_expect(last_stand_tags.has("taunt") and last_stand_tags.has("block") and last_stand_tags.has("ally"),
-		"Last Stand (taunt, block AND ally_block) is tagged taunt alongside block and ally [tags=%s]"
+	_expect(last_stand_tags.has("taunt") and last_stand_tags.has("block") and not last_stand_tags.has("ally"),
+		"Last Stand (taunt and block; no ally Block since Nick's 2026-12-08 Card Lab edit) is tagged taunt alongside block [tags=%s]"
 			% [last_stand_tags])
 
 	# reward-lean end to end, same shape as the reach/scry/draw/build/cleave
