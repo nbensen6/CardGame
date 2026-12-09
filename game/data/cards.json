@@ -16,7 +16,7 @@
     "depot": {"name": "Depot", "icon": "stack", "rarity": "common", "type": "skill", "cost": 1, "block": 3, "shuffle_in": "grip", "target": "self", "text": "Gain 3 Block. Shuffle a Grip into your draw pile."},
     "recon": {"name": "Recon", "icon": "stack", "rarity": "uncommon", "type": "skill", "cost": 1, "tutor": "cleave", "text": "Search your draw pile for a Cleave and pull it into your hand."},
     "cover": {"name": "Cover", "icon": "support", "rarity": "uncommon", "type": "skill", "cost": 1, "ally_block": 6, "target": "ally", "text": "Ally gains 6 Block.", "rule_upgrade": {"retain": true, "text": "Ally gains 6 Block. Retain."}},
-    "rally": {"name": "Rally", "rarity": "common", "type": "skill", "icon": "rally", "cost": 1, "ally_energy": 1, "target": "ally", "text": "Ally gains 1 Energy."},
+    "rally": {"name": "Rally", "rarity": "common", "type": "skill", "icon": "rally", "cost": 0, "ally_energy": 1, "target": "ally", "text": "Ally gains 1 Energy."},
     "expose": {"name": "Expose", "icon": "expose", "rarity": "common", "type": "skill", "cost": 1, "vulnerable": 2, "target": "enemy", "text": "Expose 2."},
     "draw_aggro": {"name": "Draw Aggro", "icon": "taunt", "rarity": "common", "type": "skill", "cost": 1, "taunt": true, "block": 6, "target": "self", "text": "Gain 6 Block. Taunt. If your ally is hanging, gain 4 more Block.", "condition": {"type": "ally_hanging"}, "condition_bonus": {"block": 4}},
     "harpoon": {"name": "Harpoon", "rarity": "uncommon", "type": "attack", "icon": "bomb", "cost": 2, "damage": 8, "vulnerable": 1, "text": "Deal 8 damage. Expose 1. Above the sigil, deal 4 more.", "condition": {"type": "above_sigil"}, "condition_bonus": {"damage": 4}},
