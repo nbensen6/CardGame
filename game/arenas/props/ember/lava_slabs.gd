@@ -13,46 +13,66 @@ extends Node3D
 ## a chipped rim and columnar sides, a thin crack of melt between neighbours,
 ## and the odd cell left out as an open pool.
 ##
-## Built from a seed when the scene loads (also in the editor), so nothing
-## big is saved. Drag the node to move the field; `size` is the patch it
-## fills, `cell` the slab size, `seed` a different layout.
+## Built when the scene loads (also in the editor), so nothing big is saved.
+## Two ways to say where the slabs go:
+## - painted: select this node and paint on the lake with the prop brush
+##   (addons/prop_brush; Shift erases). Each painted point is one slab.
+## - use_painted off: a jittered grid fills `size`, with pools left open.
+##   The first brush stroke copies that grid into the painted list.
+## `cell` is the slab size, `seed` a different look.
 
 @export var size := Vector2(90.0, 56.0):
 	set(v):
 		size = v
-		_rebuild()
+		_queue()
 ## Average slab width, metres.
 @export var cell := 3.6:
 	set(v):
 		cell = v
-		_rebuild()
+		_queue()
 @export var seed := 7:
 	set(v):
 		seed = v
-		_rebuild()
+		_queue()
 ## Width of the melt crack between neighbouring slabs, metres.
 @export var crack := 0.45:
 	set(v):
 		crack = v
-		_rebuild()
+		_queue()
 ## How much of the patch is open melt instead of slabs (0..1).
 @export var open := 0.22:
 	set(v):
 		open = v
-		_rebuild()
+		_queue()
 ## How far a slab's top stands above the lava surface (this node's y = 0),
 ## min and max, metres.
 @export var freeboard := Vector2(0.55, 1.15):
 	set(v):
 		freeboard = v
-		_rebuild()
+		_queue()
 
 ## Circles left free of slabs (x, z, radius in this node's space): the
 ## hunters' rocks.
 @export var keep_clear := PackedVector3Array([Vector3(-6.5, 22.3, 5.0), Vector3(13.5, 21.0, 5.0)]):
 	set(v):
 		keep_clear = v
-		_rebuild()
+		_queue()
+
+## On once the brush has touched this field: the slabs are `painted`, not
+## the grid.
+@export var use_painted := false:
+	set(v):
+		use_painted = v
+		_queue()
+## Slab centres in this node's x/z, set by the prop brush.
+@export var painted := PackedVector2Array():
+	set(v):
+		painted = v
+		_queue()
+## Brush size for the prop brush, metres.
+@export var brush_radius := 6.0
+## The brush paints on this node's flat plane (the lake), not on colliders.
+var brush_flat := true
 
 const SHADER := preload("res://arenas/props/ember/lava_slab.gdshader")
 const DEPTH := 1.4   # how far the walls go down under the melt
@@ -64,7 +84,19 @@ func _ready() -> void:
 	_rebuild()
 
 
+var _queued := false
+
+
+## Rebuild once at the end of the frame, however many settings changed.
+func _queue() -> void:
+	if _queued or not is_inside_tree():
+		return
+	_queued = true
+	_rebuild.call_deferred()
+
+
 func _rebuild() -> void:
+	_queued = false
 	if not is_inside_tree():
 		return
 	for c in get_children():
@@ -73,38 +105,18 @@ func _rebuild() -> void:
 	if _mat == null:
 		_mat = ShaderMaterial.new()
 		_mat.shader = SHADER
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
-	var pools := FastNoiseLite.new()
-	pools.seed = seed
-	pools.frequency = 0.045
-	# Jittered grid of cell centres.
-	var nx := maxi(1, int(size.x / cell))
-	var nz := maxi(1, int(size.y / cell))
-	var pts: Array[Vector2] = []
-	for iz in nz:
-		for ix in nx:
-			var p := Vector2((ix + 0.5) * cell - size.x * 0.5, (iz + 0.5) * cell - size.y * 0.5)
-			p += Vector2(rng.randf_range(-0.42, 0.42), rng.randf_range(-0.42, 0.42)) * cell
-			pts.append(p)
+	var pts := points()
+	# No slab reaches past this, so a missing neighbour leaves a pool.
+	var reach := cell * 0.68
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var any := false
+	var rng := RandomNumberGenerator.new()
 	for i in pts.size():
 		var p := pts[i]
-		# Thin out toward the patch edge so it ends raggedly, and leave pools.
-		var edge := maxf(absf(p.x) / (size.x * 0.5), absf(p.y) / (size.y * 0.5))
-		var keep := 1.0 - smoothstep(0.7, 1.0, edge)
-		var pool := pools.get_noise_2d(p.x, p.y) * 0.5 + 0.5
-		if pool > 1.0 - open * 1.6 or rng.randf() > keep:
-			continue
-		var blocked := false
-		for k in keep_clear:
-			if p.distance_to(Vector2(k.x, k.y)) < k.z + cell * 0.5:
-				blocked = true
-		if blocked:
-			continue
-		var poly := _cell(pts, i)
+		# Each slab its own dice, so painting one never reshuffles the rest.
+		rng.seed = hash(Vector2i(roundi(p.x * 100.0), roundi(p.y * 100.0))) ^ seed
+		var poly := _cell(pts, i, reach, rng)
 		if poly.size() < 3:
 			continue
 		poly = _inset(poly, p, crack * rng.randf_range(0.35, 0.65))
@@ -123,12 +135,82 @@ func _rebuild() -> void:
 	add_child(mi)
 
 
-## The Voronoi cell of pts[i], clipped from a square round it by the
-## bisectors of its near neighbours.
-func _cell(pts: Array[Vector2], i: int) -> PackedVector2Array:
+## The slab centres in use: the painted ones, or the grid.
+func points() -> PackedVector2Array:
+	if use_painted:
+		return painted
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var pools := FastNoiseLite.new()
+	pools.seed = seed
+	pools.frequency = 0.045
+	var nx := maxi(1, int(size.x / cell))
+	var nz := maxi(1, int(size.y / cell))
+	var out := PackedVector2Array()
+	for iz in nz:
+		for ix in nx:
+			var p := Vector2((ix + 0.5) * cell - size.x * 0.5, (iz + 0.5) * cell - size.y * 0.5)
+			p += Vector2(rng.randf_range(-0.42, 0.42), rng.randf_range(-0.42, 0.42)) * cell
+			# Thin out toward the patch edge so it ends raggedly, and leave pools.
+			var edge := maxf(absf(p.x) / (size.x * 0.5), absf(p.y) / (size.y * 0.5))
+			var keep := 1.0 - smoothstep(0.7, 1.0, edge)
+			var pool := pools.get_noise_2d(p.x, p.y) * 0.5 + 0.5
+			if pool > 1.0 - open * 1.6 or rng.randf() > keep:
+				continue
+			var blocked := false
+			for k in keep_clear:
+				if p.distance_to(Vector2(k.x, k.y)) < k.z + cell * 0.5:
+					blocked = true
+			if not blocked:
+				out.append(p)
+	return out
+
+
+# --- The prop brush (addons/prop_brush) calls these. -----------------------
+
+## The properties a stroke changes, for undo.
+func brush_properties() -> Array[StringName]:
+	return [&"painted", &"use_painted"]
+
+
+## One dab of the brush at a world position: add slabs in the circle, or
+## with erase take them out.
+func brush_dab(world: Vector3, _normal: Vector3, erase: bool, _probe: Callable = Callable()) -> void:
+	var l := to_local(world)
+	var c := Vector2(l.x, l.z)
+	var pts := points()
+	if erase:
+		var kept := PackedVector2Array()
+		for p in pts:
+			if p.distance_to(c) > brush_radius:
+				kept.append(p)
+		painted = kept
+		use_painted = true
+		return
+	var tries := int(brush_radius * brush_radius / (cell * cell) * 3.0) + 4
+	for t in tries:
+		var a := randf() * TAU
+		var p := c + Vector2(cos(a), sin(a)) * sqrt(randf()) * brush_radius
+		var ok := true
+		for q in pts:
+			if q.distance_squared_to(p) < cell * cell * 0.72:
+				ok = false
+				break
+		if ok:
+			pts.append(p)
+	painted = pts
+	use_painted = true
+
+
+## The Voronoi cell of pts[i], clipped from a ragged octagon of radius r
+## round it by the bisectors of its near neighbours.
+func _cell(pts: PackedVector2Array, i: int, r: float, rng: RandomNumberGenerator) -> PackedVector2Array:
 	var p := pts[i]
-	var r := cell * 1.6
-	var poly := PackedVector2Array([p + Vector2(-r, -r), p + Vector2(r, -r), p + Vector2(r, r), p + Vector2(-r, r)])
+	var poly := PackedVector2Array()
+	var a0 := rng.randf() * TAU
+	for k in 8:
+		var a := a0 - TAU * float(k) / 8.0
+		poly.append(p + Vector2(cos(a), sin(a)) * r * rng.randf_range(0.85, 1.1))
 	for j in pts.size():
 		if j == i:
 			continue
