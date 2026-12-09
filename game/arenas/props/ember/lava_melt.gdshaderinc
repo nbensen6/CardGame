@@ -81,7 +81,11 @@ vec3 lm_voronoi(vec2 p) {
 // How hot the lava is at `p`: x across the flow and y down it, in metres.
 // `cool` 0 fresh melt .. 1 nearly set; `crust` how much skin it carries.
 // Returns 0 (black crust) .. 1 (white hot); `height` 0 (crack) .. 1 (plate top).
-float lava_temp(vec2 p, float time, float speed, float cool, float crust, float seed, out float height) {
+// lava_temp with the size of a pixel (in `p` units) given, not measured.
+// fwidth is one value per 2x2 pixel block, so on a surface seen nearly edge-on
+// (the lava lake) the far fade stepped in blocks; the lake works its pixel
+// size out smoothly from distance and angle instead (2026-12-08).
+float lava_temp_px(vec2 p, float time, float speed, float cool, float crust, float seed, float px, out float height) {
 	vec2 q = vec2(p.x, p.y - time * speed) + seed * 17.0;
 	// The melt: streaky along the flow, warped so the streaks wander.
 	vec2 warp = vec2(lm_fbm(q * vec2(1.6, 0.7)), lm_fbm(q * vec2(1.6, 0.7) + 5.3)) - 0.5;
@@ -112,13 +116,17 @@ float lava_temp(vec2 p, float time, float speed, float cool, float crust, float 
 	// fade it to what it averages out to, melt dimmed by its share of crust.
 	// Also where the surface turns away and squeezes the pattern (the sides
 	// of a strand): the larger of the two screen directions decides.
-	vec2 fw = fwidth(q);
-	float cells_px = max(fw.x, fw.y) * 3.8;
+	float cells_px = px * 3.8;
 	float far = smoothstep(0.035, 0.12, cells_px);
 	float avg = mix(hot_melt - cool * 0.12, 0.42, chance * 0.75);
 	t = mix(t, avg, far);
 	height *= 1.0 - far;
 	return clamp(t, 0.0, 1.0);
+}
+
+float lava_temp(vec2 p, float time, float speed, float cool, float crust, float seed, out float height) {
+	vec2 fw = fwidth(p);
+	return lava_temp_px(p, time, speed, cool, crust, seed, max(fw.x, fw.y), height);
 }
 
 // Temperature to colour: black crust, deep red, the pillar's hot, its core,
