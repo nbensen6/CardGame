@@ -199,7 +199,7 @@
     "hardshell": {"name": "Hardshell", "icon": "plated_armour", "rarity": "uncommon", "type": "skill", "cost": 2, "plated_armour": 3, "target": "self", "text": "Plated Armour 3."},
 
     "quick_purge": {"name": "Quick Purge", "icon": "draw", "rarity": "common", "type": "skill", "cost": 0, "discard": 2, "draw": 1, "target": "self", "text": "Discard 2 cards. Draw 1."},
-    "trash_strike": {"name": "Trash Strike", "icon": "sword", "rarity": "uncommon", "type": "attack", "cost": 1, "damage": 1, "damage_per_discarded": 1, "target": "enemy", "text": "Deal 2 damage. Hoard."},
+    "trash_strike": {"name": "Trash Strike", "icon": "sword", "rarity": "uncommon", "type": "attack", "cost": 1, "damage": 1, "damage_per_discarded": 1, "target": "enemy", "text": "Deal 1 damage. Hoard."},
     "refuse_wall": {"name": "Refuse Wall", "icon": "shield", "rarity": "uncommon", "type": "skill", "cost": 1, "block": 2, "block_per_discarded": 1, "target": "self", "text": "Gain 2 Block. Hoard."},
     "cull_the_deck": {"name": "Cull the Deck", "icon": "sword", "rarity": "uncommon", "type": "attack", "cost": 1, "discard": 1, "damage": 3, "damage_per_discarded": 1, "target": "enemy", "text": "Discard a card. Deal 3 damage. Hoard."},
     "landfill": {"name": "Landfill", "icon": "shield", "rarity": "uncommon", "type": "skill", "cost": 2, "discard": 1, "block": 3, "block_per_discarded": 1, "target": "self", "text": "Discard a card. Gain 3 Block. Hoard."},
