@@ -38,7 +38,23 @@ const FILE_ONLY := ["fireball", "fire_hit", "hurt", "roar", "hurt_frog", "hurt_g
 # Per-event loudness, dB (Nick, 2026-12-09: "the roar is too loud").
 const VOLUME_DB := {"roar": -14.0, "card_select": -12.0, "fire_hit": -4.0, "fireball": -3.0}
 
+# The three volume sliders in Settings > Audio (Nick, 2026-12-09).
+const GROUPS := ["battle", "card", "menu"]
+const GROUP_NAMES := {"battle": "Battle Sounds", "card": "Card Sounds", "menu": "Menus"}
+const CARD_EVENTS := ["card", "card_play", "card_select", "nail", "slip"]
+const MENU_EVENTS := ["end_turn", "reward", "lock", "win", "lose"]
+# What a slider plays when you let go of it, so you hear the new level.
+const GROUP_SAMPLE := {"battle": "attack", "card": "card_play", "menu": "end_turn"}
+
+# A card's own effect sounds (the chop on the beast, the climb, the sigil)
+# stay quiet just after you play it: one card, one sound (Nick, 2026-12-09:
+# "please have one sound for a card being played").
+const CARD_EFFECTS := ["attack", "strike_weakpoint", "climb", "reach_sigil", "block"]
+const CARD_QUIET_MS := 1500
+
 static var _players: Array = []
+static var _vol := {}
+static var _card_ms := -100000
 static var _sounds: Dictionary = {}
 static var _idx := 0
 
@@ -47,11 +63,40 @@ static func play(event: String) -> void:
 	_ensure()
 	if _players.is_empty() or not _sounds.has(event):
 		return
+	var now := Time.get_ticks_msec()
+	if event == "card_play":
+		_card_ms = now
+	elif event in CARD_EFFECTS and now - _card_ms < CARD_QUIET_MS:
+		return
+	var level := group_volume(group_of(event))
+	if level <= 0.001:
+		return
 	var p: AudioStreamPlayer = _players[_idx]
 	_idx = (_idx + 1) % _players.size()
 	p.stream = _sounds[event]
-	p.volume_db = float(VOLUME_DB.get(event, 0.0))
+	p.volume_db = float(VOLUME_DB.get(event, 0.0)) + linear_to_db(level)
 	p.play()
+
+
+## Which slider an event answers to.
+static func group_of(event: String) -> String:
+	if event in CARD_EVENTS:
+		return "card"
+	if event in MENU_EVENTS:
+		return "menu"
+	return "battle"
+
+
+## A group's volume, 0..1, as saved in Settings > Audio.
+static func group_volume(group: String) -> float:
+	if not _vol.has(group):
+		_vol[group] = Progress.volume(group)
+	return float(_vol[group])
+
+
+static func set_group_volume(group: String, level: float) -> void:
+	_vol[group] = clampf(level, 0.0, 1.0)
+	Progress.set_volume(group, float(_vol[group]))
 
 
 ## Whether `event` has a sound to play.

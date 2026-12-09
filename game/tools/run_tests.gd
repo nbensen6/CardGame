@@ -2448,6 +2448,7 @@ func _init() -> void:
 	_test_a_hunter_can_take_back_an_ended_turn()
 	_test_jackal_breathes_fire_with_its_jaw()
 	_test_finale_shows_each_hit()
+	_test_sound_groups_and_one_sound_per_card()
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
 	_test_lava_drips_and_motes_glow()
@@ -33396,3 +33397,15 @@ func _test_finale_shows_each_hit() -> void:
 		"the same blow sent again shows once, as its total")
 	_expect(Combat3D.split_hits([6, 6], 3, 2, 9) == [9],
 		"hits that do not add up to the damage taken fall back to the total")
+
+
+## Settings > Audio (Nick, 2026-12-09): every sound answers to one slider, and
+## a card play is one sound, its own effect sounds held back for a moment.
+func _test_sound_groups_and_one_sound_per_card() -> void:
+	_expect(Sfx.group_of("card_play") == "card" and Sfx.group_of("attack") == "battle"
+		and Sfx.group_of("end_turn") == "menu" and Sfx.group_of("roar") == "battle",
+		"each sound belongs to Battle, Card or Menus")
+	for ev in Sfx.CARD_EFFECTS:
+		_expect(Sfx.group_of(String(ev)) == "battle", "%s is a battle sound" % ev)
+	_expect(Sfx.GROUP_SAMPLE.size() == Sfx.GROUPS.size() and Sfx.GROUP_NAMES.size() == Sfx.GROUPS.size(),
+		"every slider has a name and a sample sound")

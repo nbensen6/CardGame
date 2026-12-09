@@ -10827,6 +10827,39 @@ func _show_hunter(slot: int) -> void:
 		get_viewport().get_visible_rect().size))
 
 
+## Settings > Audio: one slider per sound group, plus the music switch.
+func _audio_settings() -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.name = "AudioTab"
+	box.add_theme_constant_override("separation", 6)
+	for group: String in Sfx.GROUPS:
+		var row := HBoxContainer.new()
+		var name_l := _detail_label(String(Sfx.GROUP_NAMES[group]), 13, Color(1, 0.94, 0.8))
+		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name_l)
+		var pct := _detail_label("", 13, Color(0.72, 0.68, 0.6))
+		pct.custom_minimum_size = Vector2(44, 0)
+		pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(pct)
+		box.add_child(row)
+		var slider := HSlider.new()
+		slider.name = "Volume_" + group
+		slider.min_value = 0
+		slider.max_value = 100
+		slider.step = 5
+		slider.focus_mode = Control.FOCUS_NONE
+		slider.custom_minimum_size = Vector2(284, 24)
+		slider.value = roundf(Sfx.group_volume(group) * 100.0)
+		pct.text = "%d%%" % int(slider.value)
+		slider.value_changed.connect(func(v: float) -> void:
+			pct.text = "%d%%" % int(v)
+			Sfx.set_group_volume(group, v / 100.0))
+		slider.drag_ended.connect(func(_changed: bool) -> void:
+			Sfx.play(String(Sfx.GROUP_SAMPLE[group])))
+		box.add_child(slider)
+	return box
+
+
 func _open_settings() -> void:
 	_close_overlay()
 	_detail = ColorRect.new()
@@ -10880,6 +10913,22 @@ func _open_settings() -> void:
 	fit.call_deferred()
 	col.add_child(_detail_label("Settings", 20, Color(1, 0.94, 0.8)))
 	col.add_child(_detail_rule())
+	# Two tabs (Nick, 2026-12-09: "add an audio tab where you can edit sound
+	# volumes"): everything that was here is General; Audio holds the sliders.
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	col.add_child(tabs)
+	var tab_general := Button.new()
+	var tab_audio := Button.new()
+	for tb: Button in [tab_general, tab_audio]:
+		tb.toggle_mode = true
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.custom_minimum_size = Vector2(0, 34)
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tabs.add_child(tb)
+	tab_general.text = "General"
+	tab_audio.text = "Audio"
+	var general_from := col.get_child_count()
 
 	var music := Button.new()
 	music.custom_minimum_size = Vector2(0, 42)
@@ -10969,6 +11018,24 @@ func _open_settings() -> void:
 		for id: String in _rebind_btns:
 			(_rebind_btns[id] as Button).text = _key_name(Progress.keybind(id)))
 	col.add_child(reset)
+	var general: Array = []
+	for i in range(general_from, col.get_child_count()):
+		general.append(col.get_child(i))
+	var audio := _audio_settings()
+	col.add_child(audio)
+	# Music lives with the other sound settings.
+	general.erase(music)
+	music.reparent(audio)
+	audio.move_child(music, 0)
+	var show_tab := func(on_audio: bool) -> void:
+		for n: Control in general:
+			n.visible = not on_audio
+		audio.visible = on_audio
+		tab_general.set_pressed_no_signal(not on_audio)
+		tab_audio.set_pressed_no_signal(on_audio)
+	tab_general.pressed.connect(show_tab.bind(false))
+	tab_audio.pressed.connect(show_tab.bind(true))
+	show_tab.call(false)
 
 	col.add_child(_detail_rule())
 	var quit := Button.new()

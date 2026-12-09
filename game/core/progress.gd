@@ -63,6 +63,21 @@ static func set_hints_enabled(on: bool) -> void:
 	cfg.save(path)
 
 
+## A sound group's volume, 0..1 (Settings > Audio): "battle", "card", "menu".
+static func volume(group: String) -> float:
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return 1.0
+	return clampf(float(cfg.get_value(SECTION, "volume_" + group, 1.0)), 0.0, 1.0)
+
+
+static func set_volume(group: String, level: float) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value(SECTION, "volume_" + group, clampf(level, 0.0, 1.0))
+	cfg.save(path)
+
+
 ## Music on/off. Stored beside the tips flag so both survive a run and a restart.
 static func music_enabled() -> bool:
 	var cfg := ConfigFile.new()
