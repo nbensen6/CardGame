@@ -12956,6 +12956,14 @@ static func live_hand_cards(row: Node) -> Array:
 
 
 func _layout_hand() -> void:
+	# The gold pick ring follows the hovered card (Nick, 2026-12-09).
+	# Not on the card doing the picking: tapping that one cancels.
+	var glow_on: Control = _hand_hover if not _selecting.is_empty() and is_instance_valid(_hand_hover) \
+		and not (_hand_hover as CardView).disabled \
+		and int(_hand_hover.get_meta("hand_index", -1)) != int(_selecting.get("play_index", -1)) else null
+	var glow_at: Control = _pick_glow.get_parent() as Control if _pick_glow != null and is_instance_valid(_pick_glow) else null
+	if glow_on != glow_at:
+		_set_pick_glow(glow_on)
 	if _hand_row == null:
 		return
 	# Only live cards. Anything already on its way out must not take a slot in
@@ -13141,6 +13149,7 @@ func _render_hand() -> void:
 		var cv := CardView.new()
 		_hand_row.add_child(cv)
 		var idx := int(card["index"])
+		cv.set_meta("hand_index", idx)
 		# while picking, EVERY card is tappable — the pick is the point — except
 		# the ones already spoken for
 		var playable: bool = bool(card["playable"])
@@ -13186,6 +13195,7 @@ func _render_hand() -> void:
 	# always runs, regardless of selecting" is something a test can pin down.
 	var outcome := render_hand_status(selecting)
 	_status.text = _selection_prompt() if selecting else ""
+	_sync_pick_overlay(selecting)
 	_status.visible = bool(outcome["status_visible"])   # a transient instruction, not an identity
 	_render_energy(me)
 	_retint_seat_panels()
@@ -13346,21 +13356,94 @@ func _sync_scry() -> void:
 
 
 func _selection_prompt() -> String:
+	# Plain words (Nick, 2026-12-09: "condensed plain english to quickly make
+	# the user understand they are burning a card").
 	var mode := String(_selecting.get("mode", "exhaust"))
 	var step := int(_selecting.get("step", 0))
 	var nm := String(_selecting.get("name", "card"))
-	var cancel := "   (tap %s again to cancel)" % nm
+	var cancel := "\nTap %s again to cancel" % nm
 	match mode:
 		"meld":
-			return "%s — tap the %s card to meld%s" % [nm, "FIRST" if step == 0 else "SECOND", cancel]
+			return "Pick the %s card to meld%s" % ["first" if step == 0 else "second", cancel]
 		"exhaust_cheapen":
 			if step == 0:
-				return "%s — tap a card to SACRIFICE%s" % [nm, cancel]
-			return "%s — tap a card to make CHEAPER" % nm
+				return "Pick a card to Burn%s" % cancel
+			return "Pick a card to make cheaper"
 		"cheapen":
-			return "%s — tap a card to make CHEAPER%s" % [nm, cancel]
+			return "Pick a card to make cheaper%s" % cancel
 		_:
-			return "%s — tap a card to SACRIFICE%s" % [nm, cancel]
+			return "Pick a card to Burn%s" % cancel
+
+
+## While a card is being picked (Nick, 2026-12-09): the screen behind the hand
+## dims, and the prompt sits in a pill just above the hand, clear of the HUD.
+var _pick_dim: ColorRect = null
+var _pick_glow: Panel = null
+const PICK_GOLD := Color(1.0, 0.8, 0.35)
+
+func _sync_pick_overlay(selecting: bool) -> void:
+	if selecting and _pick_dim == null:
+		_pick_dim = ColorRect.new()
+		_pick_dim.name = "PickDim"
+		_pick_dim.color = Color(0, 0, 0, 0.5)
+		_pick_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hud.add_child(_pick_dim)
+		_pick_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var hand_band := _hand_row.get_parent() as Control
+		_hud.move_child(_pick_dim, hand_band.get_index())
+		_hud.move_child(_status, _pick_dim.get_index() + 1)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.07, 0.05, 0.05, 0.9)
+		sb.border_color = Color(PICK_GOLD, 0.7)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(14)
+		sb.content_margin_left = 22
+		sb.content_margin_right = 22
+		sb.content_margin_top = 8
+		sb.content_margin_bottom = 10
+		_status.add_theme_stylebox_override("normal", sb)
+		_status.add_theme_font_size_override("font_size", 20)
+		_status.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_status.anchor_left = 0.5
+		_status.anchor_right = 0.5
+		_status.anchor_top = 1.0
+		_status.anchor_bottom = 1.0
+		_status.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_status.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_status.offset_left = 0
+		_status.offset_right = 0
+		_status.offset_bottom = -340
+		_status.offset_top = -340
+	if _pick_dim != null:
+		_pick_dim.visible = selecting
+	if not selecting:
+		_set_pick_glow(null)
+
+
+## A gold ring round the card under the pointer while picking.
+func _set_pick_glow(cv: Control) -> void:
+	if _pick_glow != null and is_instance_valid(_pick_glow):
+		_pick_glow.queue_free()
+	_pick_glow = null
+	if cv == null or _selecting.is_empty():
+		return
+	_pick_glow = Panel.new()
+	_pick_glow.name = "PickGlow"
+	_pick_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.border_color = PICK_GOLD
+	sb.set_border_width_all(5)
+	sb.set_corner_radius_all(16)
+	sb.shadow_color = Color(PICK_GOLD, 0.55)
+	sb.shadow_size = 14
+	_pick_glow.add_theme_stylebox_override("panel", sb)
+	cv.add_child(_pick_glow)
+	_pick_glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pick_glow.offset_left = -5
+	_pick_glow.offset_top = -5
+	_pick_glow.offset_right = 5
+	_pick_glow.offset_bottom = 5
 
 
 ## Derives the selection mode/pick-count for a card that needs a hand-card tap
