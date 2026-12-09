@@ -14,6 +14,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_back, shadows_disabled;
 
 #include "res://arenas/props/ember/lava_melt.gdshaderinc"
+#include "res://arenas/props/ember/lava_swell.gdshaderinc"
 
 uniform vec4 hot_color : source_color = vec4(1.0, 0.38, 0.05, 1.0);
 uniform vec4 core_color : source_color = vec4(1.0, 0.75, 0.3, 1.0);
@@ -24,7 +25,7 @@ uniform float glow = 1.6;
 uniform float mirror = 0.6;
 // Slabs per metre (before lm_voronoi's cells), drift in metres per second.
 uniform float slab_scale = 0.13;
-uniform float flow = 0.05;
+uniform float flow = 0.35;
 uniform vec2 flow_dir = vec2(0.3, 1.0);
 // Slab thickness in metres, and the gap of melt between slabs (in cells).
 uniform float thickness = 0.4;
@@ -37,11 +38,21 @@ uniform float fade_near = 12.0;
 uniform float fade_far = 45.0;
 uniform float ripple = 0.25;
 uniform float ripple_scale = 0.45;
+// The swells (lava_swell.gdshaderinc): 1 is full height, 0 a flat sheet.
+uniform float swell = 1.0;
 
 varying vec3 wpos;
+varying vec2 swell_grad;
+varying float swell_h;
 
 void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec2 g;
+	float h = lava_swell(w.xz, TIME, flow_dir, swell, g);
+	VERTEX.y += h;
+	swell_grad = g;
+	swell_h = h;
+	wpos = w + vec3(0.0, h, 0.0);
 }
 
 // The slab field at a world xz: x how far inside a slab (edge distance in
@@ -63,6 +74,8 @@ vec3 slab_at(vec2 xz, float t) {
 
 // The open melt: bright bands swirling round slowly.
 float melt_at(vec2 xz, float t) {
+	// Carried along with the crust, so the whole lake moves as one.
+	xz -= normalize(flow_dir) * t * flow;
 	vec2 q = xz * 0.18;
 	vec2 warp = vec2(lm_fbm(q + vec2(t * 0.03, 0.0)), lm_fbm(q + vec2(5.2, -t * 0.025))) - 0.5;
 	float swirl = lm_fbm(q * 1.3 + warp * 2.5);
@@ -88,7 +101,8 @@ void fragment() {
 	// Melt between and round the slabs: hottest right at their feet.
 	float m = melt_at(wpos.xz, t);
 	float feet = 1.0 - smoothstep(0.0, 0.12, -min(base.x, 0.0) + 0.02);
-	m = clamp(m + feet * 0.18 * (1.0 - base.z), 0.0, 1.0);
+	// Swell crests skin over and cool; the troughs between them run hot.
+	m = clamp(m + feet * 0.18 * (1.0 - base.z) - swell_h * 0.35, 0.0, 1.0);
 	vec3 melt_c = lava_ramp(m, hot_color.rgb, core_color.rgb);
 	vec3 c;
 	vec3 emit;
@@ -131,7 +145,7 @@ void fragment() {
 	float hx = lm_noise(r + vec2(e, 0.0) + vec2(t * 0.3, 0.0)) + lm_noise((r + vec2(e, 0.0)) * 1.7 - vec2(0.0, t * 0.25));
 	float hz = lm_noise(r + vec2(0.0, e) + vec2(t * 0.3, 0.0)) + lm_noise((r + vec2(0.0, e)) * 1.7 - vec2(0.0, t * 0.25));
 	float rp = ripple * 0.1 * on_melt;
-	vec3 n = normalize(vec3(-(hx - h0) / e * rp, 1.0, -(hz - h0) / e * rp));
+	vec3 n = normalize(vec3(-(hx - h0) / e * rp - swell_grad.x, 1.0, -(hz - h0) / e * rp - swell_grad.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
 	ALBEDO = c;

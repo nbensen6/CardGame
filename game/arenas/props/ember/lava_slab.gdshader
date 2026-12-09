@@ -5,6 +5,12 @@ shader_type spatial;
 // 1 the top, 0 the foot (lava_slabs.gd writes it).
 render_mode diffuse_burley, specular_schlick_ggx;
 
+#include "res://arenas/props/ember/lava_swell.gdshaderinc"
+
+// The same swells as the lake (lava_lake.gdshader), so the slabs ride them.
+uniform vec2 flow_dir = vec2(0.3, 1.0);
+uniform float swell = 1.0;
+
 uniform vec4 top_color : source_color = vec4(0.5, 0.4, 0.33, 1.0);
 uniform vec4 side_color : source_color = vec4(0.1, 0.085, 0.08, 1.0);
 uniform vec4 glow_color : source_color = vec4(1.0, 0.42, 0.08, 1.0);
@@ -13,7 +19,11 @@ uniform float glow = 2.4;
 varying vec3 wpos;
 
 void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec2 g;
+	float h = lava_swell(w.xz, TIME, flow_dir, swell, g);
+	VERTEX.y += h;
+	wpos = w + vec3(0.0, h, 0.0);
 }
 
 float hash(vec2 p) {
