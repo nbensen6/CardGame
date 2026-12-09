@@ -13059,6 +13059,11 @@ func _on_card_tapped(card: Dictionary, cv: CardView) -> void:
 		var mate_slot := 1 - me_slot
 		if ppl.size() > 1 and me_slot >= 0 and me_slot < ppl.size():
 			var mate: Dictionary = ppl[mate_slot]
+			if int(mate.get("foothold", 0)) <= int((ppl[me_slot] as Dictionary).get("foothold", 0)):
+				# Ally level or below: going is only upward, so bringing is the one way.
+				Sfx.play("card")
+				_client.play_card(index, true, _cmd_slot(), -1, -1, Combat.TIMING_PERFECT, -1, "ally")
+				return
 			var gc: ColorRect = load("res://ui/grapple_choice.gd").open(_overlay_root(), String(card.get("name", "")),
 				glass_short_name(Content.character_name(String(mate.get("character", "")))),
 				int((ppl[me_slot] as Dictionary).get("foothold", 0)), int(mate.get("foothold", 0)))

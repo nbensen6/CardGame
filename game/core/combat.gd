@@ -1267,7 +1267,9 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 		if gap2 == 0 or absi(gap2) > card.pull_ally:
 			_log("%s plays %s — no ally in grapple range." % [who, card.name])
 		else:
-			var go_self := build == "self" or (build != "ally" and gap2 < 0)
+			# Going is only ever UP to a higher ally (Nick, 2026-12-08: "Only
+			# upward"); bringing works either way.
+			var go_self := gap2 < 0 and build != "ally"
 			if go_self:
 				var me_before := ps.foothold
 				ps.foothold = mate_ps.foothold

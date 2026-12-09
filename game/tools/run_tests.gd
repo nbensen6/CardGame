@@ -33227,6 +33227,12 @@ func _test_grappling_arm_goes_either_way() -> void:
 	down.players[1].foothold = 2
 	down.play_card(0, 0)
 	_expect(down.players[1].foothold == 4, "no pick still brings a lower ally up")
+	var below := _new_combat([_deck_of(func() -> Card: return Content.make_card("grappling_arm"), 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	below.players[0].foothold = 4
+	below.players[1].foothold = 2
+	below.play_card(0, 0, true, -1, -1, -1, Combat.TIMING_PERFECT, -1, "self")
+	_expect(below.players[0].foothold == 4 and below.players[1].foothold == 4,
+		"going is only upward: a lower ally is brought up instead [me=%d mate=%d]" % [below.players[0].foothold, below.players[1].foothold])
 
 ## Unending a turn (Nick, 2026-12-08: "add a way to unend your turn if you
 ## switch back to the characters"). Ending only marks the hunter until both
