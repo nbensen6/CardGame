@@ -6522,12 +6522,22 @@ const PLAYER_ORBIT_DRAG := 0.006   # radians per pixel of drag
 const PLAYER_ORBIT_KEYS := 1.8     # radians per second while Q / E is held
 var _orbit_off := 0.0
 var _orbit_drag := false
+## The wheel's zoom (Nick, 2026-12-10): a scale on the lens's distance from the
+## hunter. 1 is the built shot; Z resets it with the turn.
+const PLAYER_ZOOM_MIN := 0.45
+const PLAYER_ZOOM_MAX := 2.2
+const PLAYER_ZOOM_STEP := 0.9
+var _zoom := 1.0
+var _zoom_target := 1.0
 
 
 func _player_orbit_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.button_index == MOUSE_BUTTON_RIGHT:
 		_orbit_drag = mb.pressed
+		return
+	if mb != null and mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_zoom_target = player_zoom_after(_zoom_target, mb.button_index == MOUSE_BUTTON_WHEEL_UP)
 		return
 	var mm := event as InputEventMouseMotion
 	if mm != null and _orbit_drag:
@@ -6539,6 +6549,13 @@ func _player_orbit_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_Z:
 		_orbit_off = 0.0
+		_zoom_target = 1.0
+
+
+## One wheel notch: in multiplies the distance by PLAYER_ZOOM_STEP, out divides.
+static func player_zoom_after(zoom: float, zoom_in: bool) -> float:
+	return clampf(zoom * (PLAYER_ZOOM_STEP if zoom_in else 1.0 / PLAYER_ZOOM_STEP),
+		PLAYER_ZOOM_MIN, PLAYER_ZOOM_MAX)
 
 
 ## The turn kept in (-PI, PI], so it never winds up past a full circle.
@@ -6559,6 +6576,9 @@ func _player_orbit_keys(delta: float) -> void:
 		turn -= 1.0
 	if turn != 0.0:
 		_orbit_off = player_orbit_after(_orbit_off, turn * PLAYER_ORBIT_KEYS * delta)
+	# The wheel sets a target; the lens glides to it.
+	_zoom = _zoom_target if absf(_zoom - _zoom_target) < 0.002 \
+		else lerpf(_zoom, _zoom_target, 1.0 - exp(-delta * 10.0))
 
 
 ## Walk the camera, on the keys, wherever you want it.
@@ -7564,13 +7584,16 @@ func _apply_orbit() -> void:
 ## round a vertical line through the followed hunter, so the hunter keeps its
 ## place in the frame from any side. Pulled in short of any rock in the way.
 func _turn_round_hunter() -> void:
-	if absf(_orbit_off) < 0.0001 or _free_cam_engaged or _hunters.is_empty() or _cam == null:
+	if (absf(_orbit_off) < 0.0001 and absf(_zoom - 1.0) < 0.001) or _free_cam_engaged \
+			or _hunters.is_empty() or _cam == null:
 		return
 	var slot: int = lock_slot_for(_lock_slot, _hunters.size(), _me())
 	if slot < 0 or slot >= _hunters.size():
 		return
 	var t := player_orbit_transform(_cam.transform, _follow_pos(slot), _orbit_off)
 	var head := _follow_pos(slot) + Vector3.UP * HUNTER_HEIGHT * 0.6
+	# Zoom along the line from the hunter to the lens.
+	t.origin = head + (t.origin - head) * _zoom
 	if is_inside_tree():
 		var q := PhysicsRayQueryParameters3D.create(head, t.origin)
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
@@ -11050,7 +11073,7 @@ func _open_settings() -> void:
 	col.add_child(_detail_rule())
 	col.add_child(_detail_label("Camera", 14, Color(1, 0.86, 0.5)))
 	var cam_help := _detail_label(
-		"Right-drag, or hold Q / E, to turn the camera round your hunter.  Z puts it back behind them.
+		"Right-drag, or hold Q / E, to turn the camera round your hunter.  Wheel to zoom.  Z puts it back.
 "
 		+ "Dev camera: W A S D move, E / Q raise and lower, drag to look, right-drag to slide, wheel to zoom.",
 		11, Color(0.72, 0.68, 0.6), true)

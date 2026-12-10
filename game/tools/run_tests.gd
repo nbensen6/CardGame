@@ -33475,3 +33475,5 @@ func _test_player_camera_turns_round_the_hunter() -> void:
 	_expect(Vector2(cam.origin.x - hunter.x, cam.origin.z - hunter.z).length()
 		- Vector2(half.origin.x - hunter.x, half.origin.z - hunter.z).length() < 0.001, "same distance away")
 	_expect(absf(Combat3D.player_orbit_after(3.0, 0.5) - (3.5 - TAU)) < 0.001, "the turn wraps instead of winding up")
+	_expect(Combat3D.player_zoom_after(1.0, true) < 1.0 and Combat3D.player_zoom_after(1.0, false) > 1.0, "the wheel zooms in and out")
+	_expect(Combat3D.player_zoom_after(Combat3D.PLAYER_ZOOM_MIN, true) == Combat3D.PLAYER_ZOOM_MIN, "and stops at its limit")
