@@ -3546,6 +3546,7 @@ func _process(delta: float) -> void:
 	if _sigil != null and _sigil.visible:
 		_sigil.scale = Vector3.ONE * _sigil_scale * (1.0 + sin(_time * 3.0) * 0.14)
 	_fly(delta)
+	_player_orbit_keys(delta)
 	_track_climb(delta)
 	if _coach_left > 0.0:
 		_coach_left -= delta
@@ -6513,6 +6514,53 @@ func _frame_beast() -> void:
 	_apply_orbit()
 
 
+## The player's own camera turn (Nick, 2026-12-10: "make the player be able to
+## rotate the camera"): right-drag on the scene, or hold Q / E, swings the shot
+## round the hunter. It stays on the hunter and keeps its height; Z puts it
+## back behind them. The dev free camera has its own controls.
+const PLAYER_ORBIT_DRAG := 0.006   # radians per pixel of drag
+const PLAYER_ORBIT_KEYS := 1.8     # radians per second while Q / E is held
+var _orbit_off := 0.0
+var _orbit_drag := false
+
+
+func _player_orbit_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb != null and mb.button_index == MOUSE_BUTTON_RIGHT:
+		_orbit_drag = mb.pressed
+		return
+	var mm := event as InputEventMouseMotion
+	if mm != null and _orbit_drag:
+		if not (mm.button_mask & MOUSE_BUTTON_MASK_RIGHT):
+			_orbit_drag = false
+			return
+		_orbit_off = player_orbit_after(_orbit_off, -mm.relative.x * PLAYER_ORBIT_DRAG)
+		return
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_Z:
+		_orbit_off = 0.0
+
+
+## The turn kept in (-PI, PI], so it never winds up past a full circle.
+static func player_orbit_after(off: float, by: float) -> float:
+	return wrapf(off + by, -PI, PI)
+
+
+## Q / E held: turn at a steady rate. In _process, beside _fly.
+func _player_orbit_keys(delta: float) -> void:
+	if free_camera_allowed(OS.is_debug_build(), Progress.dev_camera_enabled()):
+		return
+	if _rebinding != "" or DevConsole.open or (_detail != null and is_instance_valid(_detail)):
+		return
+	var turn := 0.0
+	if Input.is_key_pressed(KEY_Q):
+		turn += 1.0
+	if Input.is_key_pressed(KEY_E):
+		turn -= 1.0
+	if turn != 0.0:
+		_orbit_off = player_orbit_after(_orbit_off, turn * PLAYER_ORBIT_KEYS * delta)
+
+
 ## Walk the camera, on the keys, wherever you want it.
 ##
 ## The orbit could always TURN, and right-drag could slide it, but it stayed tied
@@ -7509,6 +7557,35 @@ func _apply_orbit() -> void:
 	_cam.v_offset = -lift
 	# An arena that owns the camera overrides all of the above (keep_built_camera off).
 	_apply_shot()
+	_turn_round_hunter()
+
+
+## The player's turn, applied to the finished shot: the whole camera swings
+## round a vertical line through the followed hunter, so the hunter keeps its
+## place in the frame from any side. Pulled in short of any rock in the way.
+func _turn_round_hunter() -> void:
+	if absf(_orbit_off) < 0.0001 or _free_cam_engaged or _hunters.is_empty() or _cam == null:
+		return
+	var slot: int = lock_slot_for(_lock_slot, _hunters.size(), _me())
+	if slot < 0 or slot >= _hunters.size():
+		return
+	var t := player_orbit_transform(_cam.transform, _follow_pos(slot), _orbit_off)
+	var head := _follow_pos(slot) + Vector3.UP * HUNTER_HEIGHT * 0.6
+	if is_inside_tree():
+		var q := PhysicsRayQueryParameters3D.create(head, t.origin)
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			var p: Vector3 = hit["position"]
+			t.origin = p + (head - p).normalized() * 0.4
+	_cam.transform = t
+	_cam_home = t.origin
+
+
+## `cam` swung `angle` radians round the vertical line through `about`.
+static func player_orbit_transform(cam: Transform3D, about: Vector3, angle: float) -> Transform3D:
+	var r := Basis(Vector3.UP, angle)
+	var o := about + r * (cam.origin - about)
+	return Transform3D(r * cam.basis, o)
 
 
 ## Drag anywhere the HUD didn't already claim. Cards and buttons are Controls, so
@@ -7649,6 +7726,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	## check _user_framed) — so gating the input is what actually locks the
 	## camera, not a change to the follow logic itself.
 	if not free_camera_allowed(OS.is_debug_build(), Progress.dev_camera_enabled()):
+		_player_orbit_input(event)
 		return
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
@@ -10972,11 +11050,9 @@ func _open_settings() -> void:
 	col.add_child(_detail_rule())
 	col.add_child(_detail_label("Camera", 14, Color(1, 0.86, 0.5)))
 	var cam_help := _detail_label(
-		"W A S D  move the camera.  E / Q raise and lower it.
+		"Right-drag, or hold Q / E, to turn the camera round your hunter.  Z puts it back behind them.
 "
-		+ "Drag to look around.  Right-drag to slide.  Wheel to zoom.
-"
-		+ "Picking a hunter puts the camera back on them.",
+		+ "Dev camera: W A S D move, E / Q raise and lower, drag to look, right-drag to slide, wheel to zoom.",
 		11, Color(0.72, 0.68, 0.6), true)
 	cam_help.custom_minimum_size = Vector2(284, 0)
 	col.add_child(cam_help)

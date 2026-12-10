@@ -2451,6 +2451,7 @@ func _init() -> void:
 	_test_finale_shows_each_hit()
 	_test_sound_groups_and_one_sound_per_card()
 	_test_log_reads_clearly()
+	_test_player_camera_turns_round_the_hunter()
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
 	_test_lava_drips_and_motes_glow()
@@ -33462,3 +33463,15 @@ func _test_log_reads_clearly() -> void:
 	rt.text = bb
 	_expect(rt.get_parsed_text().contains("The Frog plays Finale"), "the markup parses back to the words [%s]" % rt.get_parsed_text().left(80))
 	rt.free()
+
+
+## The player can turn the camera round their hunter (Nick, 2026-12-10).
+func _test_player_camera_turns_round_the_hunter() -> void:
+	var hunter := Vector3(2, 0, 5)
+	var cam := Transform3D(Basis(), Vector3(2, 3, 11))
+	var half := Combat3D.player_orbit_transform(cam, hunter, PI)
+	_expect(half.origin.distance_to(Vector3(2, 3, -1)) < 0.001, "half a turn puts the lens on the far side [%s]" % half.origin)
+	_expect((-half.basis.z).dot(Vector3(0, 0, 1)) > 0.99, "and it still looks at the hunter")
+	_expect(Vector2(cam.origin.x - hunter.x, cam.origin.z - hunter.z).length()
+		- Vector2(half.origin.x - hunter.x, half.origin.z - hunter.z).length() < 0.001, "same distance away")
+	_expect(absf(Combat3D.player_orbit_after(3.0, 0.5) - (3.5 - TAU)) < 0.001, "the turn wraps instead of winding up")
