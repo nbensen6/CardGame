@@ -112,11 +112,25 @@ func _rebuild() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var any := false
 	var rng := RandomNumberGenerator.new()
+	# Neighbours by grid square, so a ring of two thousand slabs does not test
+	# every slab against every other one.
+	var grid := {}
+	var g := cell * 3.0
+	for i in pts.size():
+		var key := Vector2i(floori(pts[i].x / g), floori(pts[i].y / g))
+		if not grid.has(key):
+			grid[key] = PackedInt32Array()
+		(grid[key] as PackedInt32Array).append(i)
 	for i in pts.size():
 		var p := pts[i]
+		var near := PackedInt32Array()
+		var home := Vector2i(floori(p.x / g), floori(p.y / g))
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				near.append_array(grid.get(home + Vector2i(dx, dz), PackedInt32Array()))
 		# Each slab its own dice, so painting one never reshuffles the rest.
 		rng.seed = hash(Vector2i(roundi(p.x * 100.0), roundi(p.y * 100.0))) ^ seed
-		var poly := _cell(pts, i, reach, rng)
+		var poly := _cell(pts, i, near, reach, rng)
 		if poly.size() < 3:
 			continue
 		poly = _inset(poly, p, crack * rng.randf_range(0.35, 0.65))
@@ -230,14 +244,14 @@ func brush_dab(world: Vector3, _normal: Vector3, erase: bool, _probe: Callable =
 
 ## The Voronoi cell of pts[i], clipped from a ragged octagon of radius r
 ## round it by the bisectors of its near neighbours.
-func _cell(pts: PackedVector2Array, i: int, r: float, rng: RandomNumberGenerator) -> PackedVector2Array:
+func _cell(pts: PackedVector2Array, i: int, near: PackedInt32Array, r: float, rng: RandomNumberGenerator) -> PackedVector2Array:
 	var p := pts[i]
 	var poly := PackedVector2Array()
 	var a0 := rng.randf() * TAU
 	for k in 8:
 		var a := a0 - TAU * float(k) / 8.0
 		poly.append(p + Vector2(cos(a), sin(a)) * r * rng.randf_range(0.85, 1.1))
-	for j in pts.size():
+	for j in near:
 		if j == i:
 			continue
 		var q := pts[j]
