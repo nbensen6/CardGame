@@ -353,7 +353,8 @@ func can_play(pi: int, ci: int) -> bool:
 		# Two-way (pull_choice): either hunter may be the higher one, only the
 		# distance counts.
 		var reach_gap := absi(gap) if card.pull_choice else gap
-		if (reach_gap <= 0 or reach_gap > card.pull_ally) and pull_is_whole_card:
+		# Grappling Arm reaches anywhere (Nick, 2026-12-10: "no limit, let it reach them anywhere").
+		if (reach_gap <= 0 or (reach_gap > card.pull_ally and not card.pull_choice)) and pull_is_whole_card:
 			return false
 	if card.light_cost > ps.light:  # the Lightbearer's own currency — a second cost on top of energy (backlog #47)
 		return false
@@ -1355,7 +1356,7 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 		# can: bring a lower ally up; otherwise go up to a higher one.
 		var mate_ps: PlayerState = players[ally_index(pi)]
 		var gap2: int = foothold_before_climb - ally_foothold_before_play
-		if gap2 == 0 or absi(gap2) > card.pull_ally:
+		if gap2 == 0:
 			_log("%s plays %s — no ally in grapple range." % [who, card.name])
 		else:
 			# Going is only ever UP to a higher ally (Nick, 2026-12-08: "Only

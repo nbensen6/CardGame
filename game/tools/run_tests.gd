@@ -33343,8 +33343,12 @@ func _test_grappling_arm_goes_either_way() -> void:
 				"'bring' pulls your ally to you [me=%d mate=%d]" % [me.foothold, mate.foothold])
 	var far := _new_combat([_deck_of(func() -> Card: return Content.make_card("grappling_arm"), 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
 	far.players[0].foothold = 0
-	far.players[1].foothold = 4
-	_expect(not far.can_play(0, 0), "an ally 4 away is out of reach")
+	far.players[1].foothold = 9
+	_expect(far.can_play(0, 0), "an ally 9 above is still in reach (no limit)")
+	far.play_card(0, 0, true, -1, -1, -1, Combat.TIMING_PERFECT, -1, "self")
+	_expect(far.players[0].foothold == 9, "and going takes you all the way up [me=%d]" % far.players[0].foothold)
+	var level := _new_combat([_deck_of(func() -> Card: return Content.make_card("grappling_arm"), 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	_expect(not level.can_play(0, 0), "at the same Height there is no one to grapple")
 	var down := _new_combat([_deck_of(func() -> Card: return Content.make_card("grappling_arm"), 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
 	down.players[0].foothold = 4
 	down.players[1].foothold = 2
