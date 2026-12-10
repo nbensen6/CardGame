@@ -36,7 +36,7 @@ const DEFS := {
 const FILE_ONLY := ["fireball", "fire_hit", "hurt", "roar", "hurt_frog", "hurt_goblin_mech", "card_select", "card_play"]
 
 # Per-event loudness, dB (Nick, 2026-12-09: "the roar is too loud").
-const VOLUME_DB := {"roar": -14.0, "card_select": -12.0, "fire_hit": -4.0, "fireball": -3.0}
+const VOLUME_DB := {"roar": -14.0, "card_select": -12.0, "card": -9.0, "nail": -9.0, "fire_hit": -4.0, "fireball": -3.0}
 
 # The three volume sliders in Settings > Audio (Nick, 2026-12-09).
 const GROUPS := ["battle", "card", "menu"]
