@@ -64,18 +64,22 @@ void vertex() {
 }
 
 void fragment() {
-	// x across (-1..1), y along: 0 at the head (the quad's +Y, the way it
-	// flies; QuadMesh UV.y is 0 at its +Y edge), 1 at the tail.
-	float x = abs(UV.x - 0.5) * 2.0;
-	float y = UV.y;
-	// The streak's width tapers from a round head to a point at the tail.
-	float w = body * mix(1.0, 0.15, smoothstep(0.25, 1.0, y));
-	// Round off the head end.
-	float head_cut = smoothstep(0.0, 0.18, y) + step(stretch, 1.001);
-	float core = (1.0 - smoothstep(w * 0.45, w, x)) * clamp(head_cut, 0.0, 1.0);
-	core *= 1.0 - smoothstep(0.7, 1.0, y);
-	float r = length(vec2(x, (y - 0.4) * 1.6));
-	float glow = exp(-pow(r / max(body + halo, 0.05), 2.0) * 2.5) * 0.3;
+	// Nick, 2026-12-10: the sparks "look 2D and have flat edges". The streak
+	// was a hard-edged bar with its head cut square. Now it is a soft capsule:
+	// distance to a line from head to tail, measured in even units across and
+	// along the quad, with a gaussian falloff, so every edge is round and soft
+	// and the glow fades out well inside the quad.
+	float len = max(stretch, 1.0);
+	// Across: -1..1. Along: 0 (head, the way it flies) .. 2*len (tail).
+	vec2 p = vec2((UV.x - 0.5) * 2.0, UV.y * 2.0 * len);
+	float head = 1.0;
+	float tail = max(head, 2.0 * len - 1.0);
+	float h = tail > head ? clamp((p.y - head) / (tail - head), 0.0, 1.0) : 0.0;
+	float d = length(p - vec2(0.0, mix(head, tail, h)));
+	// Fat at the head, thinning down the tail.
+	float rad = body * mix(1.0, 0.3, smoothstep(0.0, 1.0, h));
+	float core = exp(-pow(d / max(rad, 0.02), 2.0) * 1.4);
+	float glow = exp(-pow(d / max(body + halo, 0.05), 2.0) * 1.6) * 0.35;
 	float tw = 1.0 - flicker + flicker * (0.5 + 0.5 * sin(TIME * (6.0 + v_seed * 11.0) + v_seed * 40.0));
 	tw = max(tw, v_flare * 1.4);
 	// Hot at the head, cooling down the tail: yellow, deep orange, then red.
@@ -84,11 +88,12 @@ void fragment() {
 	vec4 cc = COLOR * tint;
 	vec3 c = cc.rgb / max(max(cc.r, cc.g), 1e-3);
 	c = vec3(1.0, c.g * 0.6, c.b * 0.25);
-	vec3 hot = mix(c, vec3(1.0, 0.78, 0.3), white);
+	vec3 hot = mix(c, vec3(1.0, 0.82, 0.4), white * core);
 	vec3 cool = vec3(0.85, 0.16, 0.04);
-	vec3 col = mix(hot, mix(c, cool, 0.6), smoothstep(0.15, 0.95, y));
+	vec3 col = mix(hot, mix(c, cool, 0.6), smoothstep(0.1, 1.0, h));
 	// The halo is the deep orange, never the head colour.
 	col = mix(col, c * vec3(1.0, 0.7, 0.6), clamp(glow * 2.0 - core, 0.0, 1.0));
 	ALBEDO = col * heat * (1.0 + v_flare * 0.6);
-	ALPHA = clamp(core + glow * (1.0 - y * 0.5), 0.0, 1.0) * cc.a * tw;
+	// The tail fades out as well as thinning.
+	ALPHA = clamp(core * (1.0 - h * 0.45) + glow, 0.0, 1.0) * cc.a * tw;
 }

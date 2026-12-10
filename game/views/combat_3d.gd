@@ -6206,11 +6206,13 @@ func _add_embers(beast_id: String) -> void:
 	# The rising field: off the lava ring only (ember_band), never the rock
 	# the hunters stand on. Preprocessed so a still frame already has it full.
 	var band := ember_band(String(BEAST_BIOME.get(beast_id, "crag")))
-	var air := _mote_particles(maxf(r * 0.03, 0.07))
+	# Nick, 2026-12-10: "make them less common and not go as high": fewer,
+	# smaller, slower and shorter-lived, so they fade out low over the lava.
+	var air := _mote_particles(maxf(r * 0.024, 0.06))
 	air.name = "Rising"
-	air.amount = 360
-	air.lifetime = 7.0
-	air.preprocess = 7.0
+	air.amount = 130
+	air.lifetime = 4.0
+	air.preprocess = 4.0
 	air.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	air.emission_ring_axis = Vector3.UP
 	air.emission_ring_radius = band.y * r
@@ -6219,17 +6221,17 @@ func _add_embers(beast_id: String) -> void:
 	air.position.y = 0.05 * r
 	air.direction = Vector3(0, 1, 0)
 	air.spread = 20.0
-	air.gravity = Vector3(0.02, 0.02, 0) * r
-	air.initial_velocity_min = 0.06 * r
-	air.initial_velocity_max = 0.16 * r
+	air.gravity = Vector3(0.015, -0.004, 0) * r
+	air.initial_velocity_min = 0.035 * r
+	air.initial_velocity_max = 0.08 * r
 	_ember_field.add_child(air)
 	# A sparser second layer: bigger, dimmer, slower glows, so the air has
 	# depth instead of one even size of dot.
 	var glow := _mote_particles(maxf(r * 0.07, 0.16), 0.22, false)
 	glow.name = "RisingGlow"
-	glow.amount = 60
-	glow.lifetime = 9.0
-	glow.preprocess = 9.0
+	glow.amount = 24
+	glow.lifetime = 5.0
+	glow.preprocess = 5.0
 	glow.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	glow.emission_ring_axis = Vector3.UP
 	glow.emission_ring_radius = band.y * r
@@ -6238,9 +6240,9 @@ func _add_embers(beast_id: String) -> void:
 	glow.position.y = 0.05 * r
 	glow.direction = Vector3(0, 1, 0)
 	glow.spread = 25.0
-	glow.gravity = Vector3(0.015, 0.012, 0) * r
-	glow.initial_velocity_min = 0.03 * r
-	glow.initial_velocity_max = 0.08 * r
+	glow.gravity = Vector3(0.012, -0.002, 0) * r
+	glow.initial_velocity_min = 0.02 * r
+	glow.initial_velocity_max = 0.05 * r
 	_ember_field.add_child(glow)
 	for p in seam_points(SEAMS):
 		var at := p * r
