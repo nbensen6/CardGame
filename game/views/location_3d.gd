@@ -431,10 +431,29 @@ static func _bounds(node: Node3D) -> AABB:
 	var first := true
 	for m in _meshes(node):
 		var mi: MeshInstance3D = m
-		var b: AABB = _relative_xform(mi, node) * mi.get_aabb()
+		var b: AABB = _mesh_xform(mi, node) * mi.get_aabb()
 		box = b if first else box.merge(b)
 		first = false
 	return box
+
+
+## Where a mesh is actually drawn, relative to `to`. A skinned mesh is drawn
+## through its skeleton's bind, not its node: goblin_mech_ai.glb's mesh sits under
+## a 0.01-scaled Armature whose bones are in centimetres, so the node chain
+## measured it 1 cm tall, _fit_height scaled it ~150x, and the character select
+## showed a giant green wall in the corner instead of a Goblin. Same rule as
+## combat_3d.mesh_xform, in local terms so it still works off-tree.
+static func _mesh_xform(mi: MeshInstance3D, to: Node3D) -> Transform3D:
+	if mi.skin != null and mi.skin.get_bind_count() > 0:
+		var sk := mi.get_node_or_null(mi.skeleton) as Skeleton3D
+		if sk != null:
+			var bone := mi.skin.get_bind_bone(0)
+			if bone < 0:
+				bone = sk.find_bone(String(mi.skin.get_bind_name(0)))
+			if bone >= 0:
+				return _relative_xform(sk, to) * sk.get_bone_global_rest(bone) \
+					* mi.skin.get_bind_pose(0)
+	return _relative_xform(mi, to)
 
 
 ## The same bounds seen by the node's PARENT — so it includes the node's own
