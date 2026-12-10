@@ -21,6 +21,13 @@ extends Node3D
 ## meshes is drawn as one batch per mesh (MultiMesh), so hundreds cost little;
 ## one with lights, particles or scripts is placed as real copies instead.
 ##
+## Fixing one copy (Nick, 2026-12-09: "when i paint an object can i edit its
+## position?"):
+## - Alt-drag moves the copy nearest the mouse; Alt + wheel turns it.
+## - Tick `edit_as_nodes` to turn every copy into an ordinary node in the
+##   Scene panel (move, turn, scale, duplicate or delete them with Godot's own
+##   tools), then untick it to pack them back into the fast batch.
+##
 ## The painting itself is addons/prop_brush/plugin.gd.
 
 ## The prop to paint.
@@ -54,6 +61,18 @@ extends Node3D
 @export_range(0.0, 45.0) var wall_turn := 10.0
 ## Wall: random step in or out of the line, as a share of the prop's depth.
 @export_range(0.0, 1.0) var wall_wobble := 0.12
+## On: every copy is a real node under this one, to edit by hand. Off: they
+## are packed back into `items` and drawn as a batch.
+@export var edit_as_nodes := false:
+	set(v):
+		if v == edit_as_nodes:
+			return
+		edit_as_nodes = v
+		if is_inside_tree():
+			if v:
+				_unpack()
+			else:
+				_pack()
 ## Where the copies are, in this node's space. Written by the brush.
 @export var items: Array[Transform3D] = []:
 	set(v):
@@ -87,7 +106,7 @@ func _rebuild() -> void:
 	for c in get_children():
 		if c.has_meta("prop_brush"):
 			c.free()
-	if scene == null or items.is_empty():
+	if scene == null or items.is_empty() or edit_as_nodes:
 		return
 	_load_parts()
 	if _mesh_only:
@@ -155,6 +174,36 @@ func _walk(n: Node, parent: Transform3D, root: Node) -> void:
 		_walk(c, t, root)
 
 
+## Edit as nodes: one real, saved node per copy.
+func _unpack() -> void:
+	if scene == null:
+		return
+	var keeper := owner if owner != null else (get_tree().edited_scene_root if Engine.is_editor_hint() else null)
+	var k := 0
+	for t in items:
+		k += 1
+		var n := scene.instantiate()
+		n.name = "Copy_%d" % k
+		n.set_meta("prop_brush_copy", true)
+		if n is Node3D:
+			(n as Node3D).transform = t
+		add_child(n)
+		if keeper != null:
+			n.owner = keeper
+	_rebuild()
+
+
+## Back to the batch: every copy node's place goes into items.
+func _pack() -> void:
+	var out: Array[Transform3D] = []
+	for c in get_children():
+		if c is Node3D and (c.has_meta("prop_brush_copy") or (scene != null and c.scene_file_path == scene.resource_path)):
+			out.append((c as Node3D).transform)
+			remove_child(c)
+			c.free()
+	items = out
+
+
 # --- The prop brush plugin calls these. ------------------------------------
 
 ## The properties a stroke changes, for undo.
@@ -197,6 +246,49 @@ func brush_dab(world: Vector3, _normal: Vector3, erase: bool, probe: Callable = 
 		if not ok:
 			continue
 		out.append(inv * _copy(hit, deg_to_rad(randf_range(-turn, turn))))
+	items = out
+
+
+## The copy nearest a world point (within the brush or the copy's own size),
+## or -1.
+func brush_pick(world: Vector3) -> int:
+	var c := to_local(world)
+	var best := -1
+	var best_d := INF
+	for i in items.size():
+		var t := items[i]
+		var reach := maxf(brush_radius, maxf(_size.x, _size.z) * t.basis.get_scale().x * 0.6)
+		var d := Vector2(t.origin.x - c.x, t.origin.z - c.z).length()
+		if d < reach and d < best_d:
+			best = i
+			best_d = d
+	return best
+
+
+## Move copy i to stand on the ground under a world point.
+func brush_move(i: int, world: Vector3, probe: Callable = Callable()) -> void:
+	if i < 0 or i >= items.size():
+		return
+	var hit := _ground(world, probe)
+	if hit.is_empty():
+		return
+	var out: Array[Transform3D] = items.duplicate()
+	var t := out[i]
+	var up := t.basis.y.normalized()
+	var s := t.basis.get_scale().x
+	var g := Transform3D(global_transform.basis * t.basis, (hit["position"] as Vector3) - up * sink * s)
+	out[i] = global_transform.affine_inverse() * g
+	items = out
+
+
+## Turn copy i about its own upright by angle radians.
+func brush_turn(i: int, angle: float) -> void:
+	if i < 0 or i >= items.size():
+		return
+	var out: Array[Transform3D] = items.duplicate()
+	var t := out[i]
+	t.basis = Basis(Vector3.UP, angle) * t.basis
+	out[i] = t
 	items = out
 
 

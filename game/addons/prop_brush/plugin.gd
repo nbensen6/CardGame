@@ -2,8 +2,9 @@
 extends EditorPlugin
 ## The brush for PropBrush and LavaSlabs nodes (anything with brush_dab and
 ## brush_properties). Select one, keep "Paint" on in the 3D toolbar:
-## drag to paint, Shift-drag to erase, Ctrl + wheel to resize, Ctrl+Z undoes
-## a stroke. Turn "Paint" off to click-select things in the view again.
+## drag to paint, Shift-drag to erase, Ctrl + wheel to resize, Alt-drag to
+## move the painted thing nearest the mouse, Alt + wheel to turn it, Ctrl+Z
+## undoes a stroke, move or turn. Turn "Paint" off to click-select things in the view again.
 
 var _target: Node3D
 var _toggle: Button
@@ -12,6 +13,8 @@ var _painting := false
 var _erase := false
 var _before := {}
 var _last := Vector3.INF
+var _moving := -1          # Alt-drag: the index of the copy being moved
+var _stroke_name := ""
 
 
 func _enter_tree() -> void:
@@ -61,6 +64,9 @@ func _handles(object: Object) -> bool:
 func _edit(object: Object) -> void:
 	if _painting:
 		_end_stroke()
+	if _moving >= 0:
+		_moving = -1
+		_commit("Move prop")
 	_drop_ring()
 	_target = object as Node3D
 
@@ -74,6 +80,8 @@ func _make_visible(visible: bool) -> void:
 func _forward_3d_gui_input(camera: Camera3D, event: InputEvent) -> int:
 	if _target == null or not is_instance_valid(_target) or not _toggle.button_pressed:
 		return AFTER_GUI_INPUT_PASS
+	if _target.get("edit_as_nodes") == true:
+		return AFTER_GUI_INPUT_PASS
 	if not (event is InputEventMouse):
 		return AFTER_GUI_INPUT_PASS
 	var hit := _pick(camera, (event as InputEventMouse).position)
@@ -85,7 +93,27 @@ func _forward_3d_gui_input(camera: Camera3D, event: InputEvent) -> int:
 			_target.set("brush_radius", clampf(r * (1.1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.1), 0.5, 200.0))
 			_show_ring(hit, mb.shift_pressed)
 			return AFTER_GUI_INPUT_STOP
+		# Alt + wheel: turn the copy nearest the mouse.
+		if mb.alt_pressed and mb.pressed and not hit.is_empty() and _target.has_method("brush_turn") \
+				and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			var i: int = _target.brush_pick(hit["position"])
+			if i >= 0:
+				_snapshot()
+				_target.brush_turn(i, deg_to_rad(10.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else -10.0))
+				_commit("Turn prop")
+			return AFTER_GUI_INPUT_STOP
 		if mb.button_index == MOUSE_BUTTON_LEFT:
+			# Alt-drag: move the copy nearest the mouse.
+			if mb.pressed and mb.alt_pressed and not hit.is_empty() and _target.has_method("brush_pick"):
+				var i: int = _target.brush_pick(hit["position"])
+				if i >= 0:
+					_snapshot()
+					_moving = i
+				return AFTER_GUI_INPUT_STOP
+			if not mb.pressed and _moving >= 0:
+				_moving = -1
+				_commit("Move prop")
+				return AFTER_GUI_INPUT_STOP
 			if mb.pressed and not hit.is_empty():
 				_begin_stroke(mb.shift_pressed)
 				_dab(hit)
@@ -93,6 +121,10 @@ func _forward_3d_gui_input(camera: Camera3D, event: InputEvent) -> int:
 			if not mb.pressed and _painting:
 				_end_stroke()
 				return AFTER_GUI_INPUT_STOP
+	elif event is InputEventMouseMotion and _moving >= 0:
+		if not hit.is_empty():
+			_target.brush_move(_moving, hit["position"], _probe.bind(_target.get_world_3d()))
+		return AFTER_GUI_INPUT_STOP
 	elif event is InputEventMouseMotion and _painting:
 		if not hit.is_empty():
 			var r: float = _target.get("brush_radius")
@@ -108,10 +140,27 @@ func _begin_stroke(erase: bool) -> void:
 	_painting = true
 	_erase = erase
 	_last = Vector3.INF
+	_snapshot()
+
+
+## Remember the brush's data before a change, for undo.
+func _snapshot() -> void:
 	_before.clear()
 	for p in _target.brush_properties():
 		var v: Variant = _target.get(p)
 		_before[p] = v.duplicate() if (v is Array or v is PackedVector2Array) else v
+
+
+## One undo step from the snapshot to now.
+func _commit(name: String) -> void:
+	if _target == null or not is_instance_valid(_target):
+		return
+	var ur := get_undo_redo()
+	ur.create_action(name, UndoRedo.MERGE_DISABLE, _target)
+	for p in _before:
+		ur.add_do_property(_target, p, _target.get(p))
+		ur.add_undo_property(_target, p, _before[p])
+	ur.commit_action(false)
 
 
 func _dab(hit: Dictionary) -> void:

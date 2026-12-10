@@ -173,6 +173,32 @@ func brush_properties() -> Array[StringName]:
 	return [&"painted", &"use_painted"]
 
 
+## The slab nearest a world point (within the brush), or -1.
+func brush_pick(world: Vector3) -> int:
+	var l := to_local(world)
+	var c := Vector2(l.x, l.z)
+	var pts := points()
+	var best := -1
+	var best_d := INF
+	for i in pts.size():
+		var d := pts[i].distance_to(c)
+		if d < maxf(brush_radius, cell) and d < best_d:
+			best = i
+			best_d = d
+	return best
+
+
+## Move slab i under a world point. The first move copies the grid over.
+func brush_move(i: int, world: Vector3, _probe: Callable = Callable()) -> void:
+	var pts := points()
+	if i < 0 or i >= pts.size():
+		return
+	var l := to_local(world)
+	pts[i] = Vector2(l.x, l.z)
+	painted = pts
+	use_painted = true
+
+
 ## One dab of the brush at a world position: add slabs in the circle, or
 ## with erase take them out.
 func brush_dab(world: Vector3, _normal: Vector3, erase: bool, _probe: Callable = Callable()) -> void:
