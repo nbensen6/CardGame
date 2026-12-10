@@ -103,6 +103,8 @@ func _forward_3d_gui_input(camera: Camera3D, event: InputEvent) -> int:
 
 
 func _begin_stroke(erase: bool) -> void:
+	if _target.has_method("brush_stroke_begin"):
+		_target.brush_stroke_begin()
 	_painting = true
 	_erase = erase
 	_last = Vector3.INF

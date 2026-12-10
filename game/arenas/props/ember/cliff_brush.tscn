@@ -12,3 +12,4 @@ per_dab = 1
 scale_range = Vector2(18, 32)
 lean = 2.0
 sink = 0.6
+mode = 1

@@ -10,6 +10,12 @@ extends Node3D
 ## - Shift-drag to erase them,
 ## - Ctrl + mouse wheel to resize the brush,
 ## - Ctrl+Z undoes a whole stroke.
+## Two modes:
+## - Scatter: copies land at random inside the brush circle, `spacing` apart.
+## - Wall: copies are laid edge to edge along the stroke, turned to follow it,
+##   their fronts facing this node's origin (the arena's middle), so a drag
+##   draws one unbroken wall (Nick, 2026-12-09: "are you able to make the walls
+##   a continous string?").
 ## Each copy gets a random turn, size and lean. Only where they are is saved
 ## (`items`); the copies are rebuilt when the scene loads. A scene made only of
 ## meshes is drawn as one batch per mesh (MultiMesh), so hundreds cost little;
@@ -39,6 +45,15 @@ extends Node3D
 @export var sink := 0.0
 ## 0 stands every copy upright; 1 tips it to the slope under it.
 @export_range(0.0, 1.0) var follow_slope := 0.0
+## Scatter: random copies in the circle. Wall: an unbroken line along the stroke.
+@export_enum("Scatter", "Wall") var mode := 0
+## Wall: how far along the stroke each copy is from the last, as a share of
+## the prop's width (under 1 overlaps them, so no gaps show).
+@export_range(0.3, 1.2) var wall_overlap := 0.62
+## Wall: random turn either way off the stroke, degrees.
+@export_range(0.0, 45.0) var wall_turn := 10.0
+## Wall: random step in or out of the line, as a share of the prop's depth.
+@export_range(0.0, 1.0) var wall_wobble := 0.12
 ## Where the copies are, in this node's space. Written by the brush.
 @export var items: Array[Transform3D] = []:
 	set(v):
@@ -49,6 +64,9 @@ var _queued := false
 var _parts_for: PackedScene
 var _parts: Array = []      # [mesh, transform, material_override, cast_shadow]
 var _mesh_only := true
+var _size := Vector3.ONE    # the prop's own bounding size
+var _line_last = null       # Wall: where the stroke's last copy stands (global)
+var _line_first := false    # Wall: the stroke's start still wants its copy
 
 
 func _ready() -> void:
@@ -105,6 +123,11 @@ func _load_parts() -> void:
 	var root := scene.instantiate()
 	_walk(root, Transform3D.IDENTITY, root)
 	root.free()
+	var box := AABB()
+	for i in _parts.size():
+		var b: AABB = (_parts[i][1] as Transform3D) * ((_parts[i][0] as Mesh).get_aabb())
+		box = b if i == 0 else box.merge(b)
+	_size = box.size if box.size.length() > 0.0 else Vector3.ONE
 
 
 func _walk(n: Node, parent: Transform3D, root: Node) -> void:
@@ -153,17 +176,18 @@ func brush_dab(world: Vector3, _normal: Vector3, erase: bool, probe: Callable = 
 		return
 	if scene == null:
 		return
+	_load_parts()
+	if mode == 1:
+		_wall_dab(world, probe)
+		return
 	var out: Array[Transform3D] = items.duplicate()
 	var inv := global_transform.affine_inverse()
 	for k in per_dab:
 		var a := randf() * TAU
 		var gp := world + Vector3(cos(a), 0.0, sin(a)) * sqrt(randf()) * r
-		var hit := {"position": gp, "normal": Vector3.UP}
-		if probe.is_valid():
-			var h: Dictionary = probe.call(gp)
-			if h.is_empty():
-				continue
-			hit = h
+		var hit := _ground(gp, probe)
+		if hit.is_empty():
+			continue
 		var lp: Vector3 = inv * (hit["position"] as Vector3)
 		var ok := true
 		for t in out:
@@ -172,13 +196,71 @@ func brush_dab(world: Vector3, _normal: Vector3, erase: bool, probe: Callable = 
 				break
 		if not ok:
 			continue
-		var up := Vector3.UP.slerp((hit["normal"] as Vector3).normalized(), follow_slope).normalized()
-		var s := randf_range(scale_range.x, scale_range.y)
-		var b := Basis(Quaternion(Vector3.UP, up))
-		b = b * Basis(Vector3.UP, deg_to_rad(randf_range(-turn, turn)))
-		var lean_axis := Vector3(cos(randf() * TAU), 0.0, sin(randf() * TAU)).normalized()
-		b = b * Basis(lean_axis, deg_to_rad(randf_range(0.0, lean)))
-		b = b.scaled(Vector3(s, s, s))
-		var g := Transform3D(b, (hit["position"] as Vector3) - up * sink * s)
-		out.append(inv * g)
+		out.append(inv * _copy(hit, deg_to_rad(randf_range(-turn, turn))))
 	items = out
+
+
+## The plugin calls this when a stroke starts, so a wall starts afresh.
+func brush_stroke_begin() -> void:
+	_line_last = null
+	_line_first = false
+
+
+## Wall: lay copies from the last one toward the mouse, a prop's width apart.
+func _wall_dab(world: Vector3, probe: Callable) -> void:
+	var out: Array[Transform3D] = items.duplicate()
+	var inv := global_transform.affine_inverse()
+	if _line_last == null:
+		_line_last = world
+		_line_first = true
+		return
+	var last: Vector3 = _line_last
+	var flat := Vector3(world.x - last.x, 0.0, world.z - last.z)
+	var s_mid := (scale_range.x + scale_range.y) * 0.5
+	var step := maxf(_size.x * s_mid * wall_overlap, 0.1)
+	var placed := false
+	var first_step := step
+	if _line_first and flat.length() >= step * 0.25:
+		# The start gets its copy once the stroke shows which way it runs.
+		first_step = 0.0
+		_line_first = false
+	while flat.length() >= maxf(first_step, 0.001):
+		var dir := flat.normalized()
+		var at := last + dir * first_step
+		first_step = step
+		# Face the arena's middle: the side of the stroke toward this node.
+		var n := Vector3(-dir.z, 0.0, dir.x)
+		var to_mid := global_position - at
+		if n.dot(Vector3(to_mid.x, 0.0, to_mid.z)) < 0.0:
+			n = -n
+		var spot := at - n * randf_range(-wall_wobble, wall_wobble) * _size.z * s_mid
+		var hit := _ground(spot, probe)
+		if not hit.is_empty():
+			var yaw := atan2(n.x, n.z) + deg_to_rad(randf_range(-wall_turn, wall_turn))
+			out.append(inv * _copy(hit, yaw))
+			placed = true
+		last = at
+		flat = Vector3(world.x - last.x, 0.0, world.z - last.z)
+	_line_last = last
+	if placed:
+		items = out
+
+
+## The ground under a world point: the probe's, else the point itself.
+func _ground(gp: Vector3, probe: Callable) -> Dictionary:
+	if probe.is_valid():
+		return probe.call(gp)
+	return {"position": gp, "normal": Vector3.UP}
+
+
+## One copy standing on hit, turned yaw radians (world), with a random size
+## and lean. Global transform.
+func _copy(hit: Dictionary, yaw: float) -> Transform3D:
+	var up := Vector3.UP.slerp((hit["normal"] as Vector3).normalized(), follow_slope).normalized()
+	var s := randf_range(scale_range.x, scale_range.y)
+	var b := Basis(Quaternion(Vector3.UP, up))
+	b = b * Basis(Vector3.UP, yaw)
+	var lean_axis := Vector3(cos(randf() * TAU), 0.0, sin(randf() * TAU)).normalized()
+	b = b * Basis(lean_axis, deg_to_rad(randf_range(0.0, lean)))
+	b = b.scaled(Vector3(s, s, s))
+	return Transform3D(b, (hit["position"] as Vector3) - up * sink * s)
