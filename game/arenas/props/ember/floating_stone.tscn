@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://assets/3d/env/floating_stone.glb" id="1_stone"]
 [ext_resource type="Script" path="res://arenas/props/ember/floating_stone.gd" id="2_spin"]
-[ext_resource type="Shader" path="res://arenas/props/ember/heat_haze.gdshader" id="3_haze"]
+[ext_resource type="Shader" path="res://arenas/props/ember/stone_haze.gdshader" id="3_haze"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_haze"]
 render_priority = 1

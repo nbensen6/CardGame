@@ -3,7 +3,7 @@ extends Node3D
 ## part and also spin? with the air below it blurry to give the illusion the
 ## heat is making it float"). The slab turns slowly on the spot, each stone
 ## at its own pace and way round, picked from where it stands so it is the
-## same every run; the shimmer under it is heat_haze.gdshader. Only the
+## same every run; the shimmer under it is stone_haze.gdshader. Only the
 ## Model turns: arena.gd places this node and its column turn.
 
 ## Turns a minute, before each stone's own variation.
