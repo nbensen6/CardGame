@@ -2449,6 +2449,7 @@ func _init() -> void:
 	_test_jackal_breathes_fire_with_its_jaw()
 	_test_finale_shows_each_hit()
 	_test_sound_groups_and_one_sound_per_card()
+	_test_log_reads_clearly()
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
 	_test_lava_drips_and_motes_glow()
@@ -33420,3 +33421,22 @@ func _test_sound_groups_and_one_sound_per_card() -> void:
 		_expect(Sfx.group_of(String(ev)) == "battle", "%s is a battle sound" % ev)
 	_expect(Sfx.GROUP_SAMPLE.size() == Sfx.GROUPS.size() and Sfx.GROUP_NAMES.size() == Sfx.GROUPS.size(),
 		"every slider has a name and a sample sound")
+
+
+## The log reads at a glance (Nick, 2026-12-09): rounds are headers, names are
+## coloured, and a card name can't break the markup.
+func _test_log_reads_clearly() -> void:
+	var who := {"The Frog": "#9fd975", "The Cinder Jackal": "#ff7a5c"}
+	var bb := Combat3D.log_bbcode(["— Round 1 —", "The Frog plays Finale — 2 damage x2 (ARMORED).",
+		"The Cinder Jackal attacks The Frog for 6.", "— Round 2 —", "The Frog plays [odd] — +5 block."], who)
+	_expect(bb.contains("ROUND 1") and bb.contains("ROUND 2"), "each round gets a header")
+	_expect(bb.contains("[color=#9fd975][b]The Frog[/b][/color]"), "the hunter's name wears its colour")
+	_expect(bb.contains("[color=#ff7a5c][b]The Cinder Jackal[/b][/color]"), "so does the beast's")
+	_expect(bb.contains("[color=#ff8a6a]2 damage x2[/color]") and bb.contains("[color=#ff8a6a]for 6[/color]"),
+		"damage stands out")
+	_expect(bb.contains("[lb]odd]"), "a bracket in a name is escaped, not read as markup")
+	var rt := RichTextLabel.new()
+	rt.bbcode_enabled = true
+	rt.text = bb
+	_expect(rt.get_parsed_text().contains("The Frog plays Finale"), "the markup parses back to the words [%s]" % rt.get_parsed_text().left(80))
+	rt.free()

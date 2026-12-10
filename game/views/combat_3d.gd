@@ -14153,14 +14153,114 @@ func _dismiss_coach() -> void:
 	_coach.visible = false
 
 
+## The log, readable (Nick, 2026-12-09: "edit the game log to be more clear
+## and scrollable"): the whole fight in a scrolling box, a header per round,
+## each name in its own colour, the numbers that matter picked out.
+const LOG_W := 360.0
+const LOG_MAX_H := 330.0
+const LOG_HUNTER_TINTS := ["#9fd975", "#f2ac5e"]
+const LOG_BEAST_TINT := "#ff7a5c"
+const LOG_ROUND_TINT := "#e8c27a"
+const LOG_DIM_TINT := "#a39886"
+var _log_rich: RichTextLabel
+var _log_scroll: ScrollContainer
+var _log_count := -1
+
+
+func _ensure_log_view() -> void:
+	if _log_rich != null:
+		return
+	_log_label.visible = false
+	_log_scroll = ScrollContainer.new()
+	_log_scroll.name = "LogScroll"
+	_log_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_log_scroll.custom_minimum_size = Vector2(LOG_W, 0)
+	_log_panel.add_child(_log_scroll)
+	_log_rich = RichTextLabel.new()
+	_log_rich.name = "LogText"
+	_log_rich.bbcode_enabled = true
+	_log_rich.fit_content = true
+	_log_rich.scroll_active = false
+	_log_rich.mouse_filter = Control.MOUSE_FILTER_PASS
+	_log_rich.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_log_rich.custom_minimum_size = Vector2(LOG_W - 14.0, 0)
+	_log_rich.add_theme_font_size_override("normal_font_size", 13)
+	_log_rich.add_theme_font_size_override("bold_font_size", 13)
+	_log_rich.add_theme_color_override("default_color", Color(0.86, 0.82, 0.74))
+	_log_rich.add_theme_constant_override("line_separation", 3)
+	_log_scroll.add_child(_log_rich)
+
+
+## Size the box to its text up to LOG_MAX_H, then scroll; new lines land in view.
+func _fit_log(to_end: bool) -> void:
+	if _log_rich == null or not is_instance_valid(_log_scroll):
+		return
+	_log_scroll.custom_minimum_size.y = minf(_log_rich.get_content_height(), LOG_MAX_H)
+	if to_end:
+		await get_tree().process_frame
+		if is_instance_valid(_log_scroll):
+			_log_scroll.scroll_vertical = int(_log_scroll.get_v_scroll_bar().max_value)
+
+
+## The log's lines as BBCode. `who` maps a name to its colour.
+static func log_bbcode(entries: Array, who: Dictionary) -> String:
+	var round_re := RegEx.create_from_string("^— Round (\\d+) —$")
+	var dmg_re := RegEx.create_from_string("(\\d+ damage(?: x\\d+)?|for \\d+)")
+	var blk_re := RegEx.create_from_string("([+]\\d+ [Bb]lock)")
+	var up_re := RegEx.create_from_string("([+]\\d+ Height|climbs [+]\\d+)")
+	var aside_re := RegEx.create_from_string("(\\([^()]*\\))")
+	var names: Array = who.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
+	var out: PackedStringArray = []
+	for e in entries:
+		var line := String(e).replace("[", "[lb]")
+		var m := round_re.search(line)
+		if m != null:
+			if not out.is_empty():
+				out.append("")
+			out.append("[color=%s][b]ROUND %s[/b][/color]" % [LOG_ROUND_TINT, m.get_string(1)])
+			continue
+		var cut := line.find(" — ")
+		var head := line if cut < 0 else line.substr(0, cut)
+		var tail := "" if cut < 0 else line.substr(cut + 3)
+		if tail != "":
+			tail = dmg_re.sub(tail, "[color=#ff8a6a]$1[/color]", true)
+			tail = blk_re.sub(tail, "[color=#8cc4ff]$1[/color]", true)
+			tail = up_re.sub(tail, "[color=#9fd975]$1[/color]", true)
+			tail = aside_re.sub(tail, "[color=%s]$1[/color]" % LOG_DIM_TINT, true)
+		else:
+			head = dmg_re.sub(head, "[color=#ff8a6a]$1[/color]", true)
+			head = up_re.sub(head, "[color=#9fd975]$1[/color]", true)
+		# "X plays Card": the card in bold.
+		var plays := head.find(" plays ")
+		if plays >= 0:
+			head = head.substr(0, plays + 7) + "[b]" + head.substr(plays + 7) + "[/b]"
+		for n: String in names:
+			if n != "" and head.begins_with(n):
+				head = "[color=%s][b]%s[/b][/color]%s" % [String(who[n]), n, head.substr(n.length())]
+				break
+		out.append(head if tail == "" else "%s  [color=%s]·[/color]  %s" % [head, LOG_DIM_TINT, tail])
+	return "\n".join(out)
+
+
 ## What just happened, in words. The 3D scene shows the blow landing but not
 ## WHY it was small — the armoured-hide flag that explains a chipped hit only
 ## exists here, which is exactly the confusion the log was added to fix.
 func _render_log(s: Dictionary) -> void:
 	var entries: Array = s.get("log", [])
-	var n := 16 if _log_expanded else 4
-	_log_label.text = "
-".join(entries.slice(maxi(entries.size() - n, 0)))
+	_ensure_log_view()
+	if entries.size() != _log_count:
+		_log_count = entries.size()
+		var who := {}
+		var pl: Array = s.get("players", [])
+		for i in pl.size():
+			who[String((pl[i] as Dictionary).get("name", ""))] = LOG_HUNTER_TINTS[i % LOG_HUNTER_TINTS.size()]
+		var boss: Dictionary = s.get("boss", {})
+		who[String(boss.get("name", ""))] = LOG_BEAST_TINT
+		for a in boss.get("adds", []):
+			who[String((a as Dictionary).get("name", ""))] = LOG_BEAST_TINT
+		_log_rich.text = log_bbcode(entries, who)
+		_fit_log.call_deferred(true)
 	# Collapsed by default: Slay the Spire shows no combat log at all, and a panel
 	# reading "— Round 1 —" beside the beast is pure noise. The toggle stays, so the
 	# history is one tap away when something surprising happens.
