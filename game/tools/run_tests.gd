@@ -33195,6 +33195,12 @@ func _test_card_shows_how_its_damage_is_reached() -> void:
 	var want := "[%d (Base Damage) + 3 (Hoard)] × ¼ (Below weak point) = %d" % [Content.make_card("trash_strike").damage, int(pv["damage_after_mods"])]
 	_expect(lines.size() == 1 and String(lines[0][0]) == "Damage calculation" and String(lines[0][1]) == want,
 		"the popup reads Damage calculation: %s [lines=%s]" % [want, lines])
+	var quarter := [{"op": "", "n": "6", "label": "Base Damage"}, {"op": "x", "n": "1/4", "label": "Below weak point"}]
+	_expect(CardView.math_result(quarter, 1) == "1.5, rounded down to 1", "a dropped fraction says so: " + CardView.math_result(quarter, 1))
+	quarter[0]["n"] = "2"
+	_expect(CardView.math_result(quarter, 1) == "0.5, raised to the minimum of 1", "the 1-damage floor says so: " + CardView.math_result(quarter, 1))
+	quarter[0]["n"] = "8"
+	_expect(CardView.math_result(quarter, 2) == "2", "an exact answer is just the number")
 	var climber := Card.from_dict({"id": "t_climb", "name": "T", "type": "skill", "grip": 2})
 	ps.rhythm = 2
 	ps.rhythm_bonus = true

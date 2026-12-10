@@ -3280,8 +3280,32 @@ static func math_lines(data: Dictionary) -> Array:
 			["climb_steps", "Climb calculation", int(pv.get("grip", 0))]]:
 		var steps: Array = pv.get(row[0], [])
 		if steps.size() > 1:
-			out.append([row[1], "%s = %d" % [math_sum(steps), row[2]]])
+			out.append([row[1], "%s = %s" % [math_sum(steps), math_result(steps, int(row[2]))]])
 	return out
+
+
+## The answer, saying when it was rounded (Nick, 2026-12-09: "why does the
+## damage = 1 if its 6*1/4?" ... "yes show the rounding"). The game drops
+## fractions, and a hit below the weak point always does at least 1.
+static func math_result(steps: Array, final: int) -> String:
+	var exact := 0.0
+	for st in steps:
+		var d: Dictionary = st
+		var n := String(d.get("n", "0"))
+		var v := float(n.get_slice("/", 0)) / float(n.get_slice("/", 1)) if n.contains("/") else float(n)
+		match String(d.get("op", "")):
+			"": exact = v
+			"+": exact += v
+			"-": exact -= v
+			"x": exact *= v
+	if is_equal_approx(exact, float(final)) or is_equal_approx(exact, roundf(exact)):
+		return str(final)
+	var shown := String.num(exact, 2)
+	if final == floori(exact):
+		return "%s, rounded down to %d" % [shown, final]
+	if final > exact:
+		return "%s, raised to the minimum of %d" % [shown, final]
+	return str(final)
 
 
 ## One calculation in plain arithmetic: "2 (Base Damage) + 1 (Hoard)", with
