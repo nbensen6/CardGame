@@ -2360,7 +2360,6 @@ var _prev_round := -1
 var _glow_mats: Array = []          # [ShaderMaterial, uniform name, base value]
 var _low_beast := 0.0               # 1 while the beast is under LOW_HP_FRAC; _step_low_health reads it
 var _low_beast_shown := 0.0
-var _beast_stream: CPUParticles3D
 # slot -> {g: remaining 0..1, target: the Height that ends the climb}. Solo
 # tracks BOTH hunters, since you can switch while a timer runs.
 var _climb: Dictionary = {}
@@ -11980,8 +11979,8 @@ func _rig_glow() -> void:
 
 
 ## Low health (queue item "Low health shows on screen", 2026-09-29). The beast
-## under LOW_HP_FRAC streams embers, breathes its cracks faster and glows
-## hotter. The hunter's red heartbeat vignette is gone (Nick, 2026-09-30).
+## under LOW_HP_FRAC breathes its cracks faster and glows hotter (its ember
+## stream was removed 2026-12-09). The hunter's red heartbeat vignette is gone (Nick, 2026-09-30).
 const LOW_HP_FRAC := 0.3
 const LOW_BEAST_GLOW := 1.5         # extra crack glow when low, x the beast's own
 const LOW_BEAST_BREATH_HZ := 2.4    # a fast breath
@@ -12001,55 +12000,9 @@ static func beast_low_glow(low: float, t: float) -> float:
 func _update_low_health(s: Dictionary) -> void:
 	var boss: Dictionary = s.get("boss", {})
 	_low_beast = 1.0 if is_low_hp(int(boss.get("hp", 0)), int(boss.get("max_hp", 0))) else 0.0
-	if _low_beast > 0.0 and _beast_stream == null and _beast != null:
-		_beast_stream = CPUParticles3D.new()
-		_beast_stream.name = "LowHpEmbers"
-		_beast_stream.amount = 160
-		_beast_stream.lifetime = 2.0
-		_beast_stream.preprocess = 2.0
-		_beast_stream.local_coords = false
-		var quad := QuadMesh.new()
-		var mat3 := StandardMaterial3D.new()
-		mat3.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat3.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		mat3.vertex_color_use_as_albedo = true
-		mat3.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat3.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		mat3.disable_fog = true
-		# A soft round spark, not a square.
-		var dot := GradientTexture2D.new()
-		dot.fill = GradientTexture2D.FILL_RADIAL
-		dot.fill_from = Vector2(0.5, 0.5)
-		dot.fill_to = Vector2(1.0, 0.5)
-		var fall := Gradient.new()
-		fall.set_color(0, Color(1, 1, 1, 1))
-		fall.set_color(1, Color(1, 1, 1, 0))
-		dot.gradient = fall
-		mat3.albedo_texture = dot
-		quad.material = mat3
-		_beast_stream.mesh = quad
-		_beast_stream.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		_beast_stream.direction = Vector3(0, 1, 0)
-		_beast_stream.spread = 20.0
-		_beast_stream.gravity = Vector3(0, 0.5, 0)
-		var ramp := Gradient.new()
-		ramp.set_color(0, Color(1.0, 0.9, 0.5, 1.0))
-		ramp.set_color(1, Color(1.0, 0.25, 0.02, 0.0))
-		ramp.add_point(0.5, Color(1.0, 0.55, 0.1, 0.9))
-		_beast_stream.color_ramp = ramp
-		add_child(_beast_stream)
-	if _beast_stream != null:
-		_beast_stream.emitting = _low_beast > 0.0
-		if _beast != null:
-			var c := _beast_box.get_center()
-			var sz := _beast_box.size
-			_beast_stream.position = c
-			_beast_stream.emission_box_extents = sz * Vector3(0.4, 0.45, 0.4)
-			var reach := maxf(sz.y, 1.0)
-			_beast_stream.initial_velocity_min = reach * 0.4
-			_beast_stream.initial_velocity_max = reach * 0.9
-			(_beast_stream.mesh as QuadMesh).size = Vector2.ONE * reach * 0.07
-
+	# The ember stream that used to pour off a low beast is gone (Nick,
+	# 2026-12-09: "remove these embers that pop up when the jackal is
+	# enraged"); the hotter, faster-breathing cracks still show it.
 
 func _step_low_health(delta: float) -> void:
 	var k := 1.0 - exp(-delta * 5.0)
