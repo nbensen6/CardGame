@@ -44,10 +44,89 @@ CUT = 0.24
 import bmesh
 bm = bmesh.new()
 bm.from_mesh(me.data)
+# Meshy's mesh is split at every texture seam, so the cut made hundreds of
+# open scraps that would not fill and the slab read hollow from below (Nick,
+# 2026-12-10: "currently they look hollow"). Weld it first; the face corners
+# keep their own texture coordinates.
+bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4)
 geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
 res = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, -CUT), plane_no=(0, 0, 1), clear_inner=True)
-edges = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
-bmesh.ops.holes_fill(bm, edges=edges, sides=0)
+# Meshy's mesh has too many holes for the cut to close into loops, so the
+# bottom is built from the cut's outline instead: a fan from the middle out
+# to the furthest cut point in each of N directions.
+import math
+N = 160
+ring = [v for v in bm.verts if abs(v.co.z + CUT) < 1e-4]
+cx = sum(v.co.x for v in ring) / len(ring)
+cy = sum(v.co.y for v in ring) / len(ring)
+far = [None] * N
+for v in ring:
+    a = math.atan2(v.co.y - cy, v.co.x - cx)
+    k = int((a + math.pi) / (2 * math.pi) * N) % N
+    r = math.hypot(v.co.x - cx, v.co.y - cy)
+    if far[k] is None or r > far[k][0]:
+        far[k] = (r, v)
+known = [k for k in range(N) if far[k] is not None]
+uv = bm.loops.layers.uv.active
+def uv_of(v):
+    for l in v.link_loops:
+        return l[uv].uv.copy()
+    return None
+# The rock texture under each point: the top face's, straight above, so the
+# bottom carries the same hex cracks and stone colour (borrowing the rim's
+# drew the glowing seams out into an orange smear).
+from mathutils import kdtree
+tops = [v for v in bm.verts if v.co.z > -0.03 and v.link_loops]
+tree = kdtree.KDTree(len(tops))
+for i, v in enumerate(tops):
+    tree.insert((v.co.x, v.co.y, 0.0), i)
+tree.balance()
+def top_uv(x, y):
+    return tops[tree.find((x, y, 0.0))[1]].link_loops[0][uv].uv.copy()
+RINGS = 14
+radius = []
+for k in range(N):
+    if far[k] is None:
+        near = min(known, key=lambda j: min((j - k) % N, (k - j) % N))
+        radius.append(far[near][0])
+    else:
+        radius.append(far[k][0])
+rows = []
+for j in range(1, RINGS + 1):
+    t = j / RINGS
+    row = []
+    for k in range(N):
+        a = (k + 0.5) / N * 2 * math.pi - math.pi
+        x, y = cx + math.cos(a) * radius[k] * t, cy + math.sin(a) * radius[k] * t
+        row.append(bm.verts.new((x, y, -CUT)))
+    rows.append(row)
+mid = bm.verts.new((cx, cy, -CUT))
+caps = []
+def face(vs):
+    f = bm.faces.new(vs)
+    if f.normal.z > 0:
+        f.normal_flip()
+    for l in f.loops:
+        l[uv].uv = top_uv(l.vert.co.x, l.vert.co.y)
+    caps.append(f)
+for k in range(N):
+    face((mid, rows[0][(k + 1) % N], rows[0][k]))
+for j in range(RINGS - 1):
+    for k in range(N):
+        k2 = (k + 1) % N
+        face((rows[j][k], rows[j][k2], rows[j + 1][k2], rows[j + 1][k]))
+# Its own plain dark basalt: Meshy's texture glows along every seam, and
+# any patch of it copied underneath came out a smeared orange.
+under = bpy.data.materials.new("Underside")
+under.use_nodes = True
+bsdf = under.node_tree.nodes["Principled BSDF"]
+bsdf.inputs["Base Color"].default_value = (0.075, 0.062, 0.055, 1.0)
+bsdf.inputs["Roughness"].default_value = 0.92
+me.data.materials.append(under)
+slot = len(me.data.materials) - 1
+for f in caps:
+    f.material_index = slot
+print("CAP", len(caps), "faces")
 bm.to_mesh(me.data)
 bm.free()
 
