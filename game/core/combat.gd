@@ -408,7 +408,7 @@ func _meld_cards(a: Card, b: Card) -> Card:
 		"ally_grip_per_rhythm": a.ally_grip_per_rhythm + b.ally_grip_per_rhythm,
 		"pull_ally": maxi(a.pull_ally, b.pull_ally), "pull_choice": a.pull_choice or b.pull_choice,
 		"sac_ally_grip": a.sac_ally_grip + b.sac_ally_grip,
-		"exhaust_pick": a.exhaust_pick or b.exhaust_pick,
+		"exhaust_pick": a.exhaust_pick or b.exhaust_pick, "discard_pick": a.discard_pick or b.discard_pick,
 		"cheapen_pick": a.cheapen_pick or b.cheapen_pick,
 		"cheapen_amount": maxi(a.cheapen_amount, b.cheapen_amount),
 		"prepare": a.prepare if a.prepare != "" else b.prepare,
@@ -1043,7 +1043,7 @@ func incoming_for(pi: int) -> Dictionary:
 ## is a needs-a-screen follow-up, same split item #25 drew for hold-targeting).
 func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, target_index: int = -1,
 		hold_target: int = -1, timing_quality: int = TIMING_PERFECT, enemy_index: int = -1,
-		build: String = "") -> bool:
+		build: String = "", discards: Array = []) -> bool:
 	if not can_play(pi, ci):
 		return false
 	var ps: PlayerState = players[pi]
@@ -1062,6 +1062,14 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 	var sac_card: Card = null
 	if (card.exhaust_pick or card.meld) and sac_index >= 0 and sac_index < ps.hand.size() and sac_index != ci:
 		sac_card = ps.hand[sac_index]
+	# The cards a discard_pick card was told to toss (Quick Purge), by reference.
+	var discard_cards: Array = []
+	if card.discard_pick:
+		for di in discards:
+			var dix := int(di)
+			if dix >= 0 and dix < ps.hand.size() and dix != ci and not discard_cards.has(ps.hand[dix]) \
+					and discard_cards.size() < card.discard:
+				discard_cards.append(ps.hand[dix])
 	var cheapen_card: Card = null
 	if (card.cheapen_pick or card.meld) and target_index >= 0 and target_index < ps.hand.size() \
 			and target_index != ci and target_index != sac_index:
@@ -1460,7 +1468,14 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 		# follow-up the same way exhaust_pick's face waited on one). Resolved BEFORE `draw`
 		# below so a card that both discards and draws (Quick Purge) doesn't risk tossing the
 		# very card it just drew — discard from what you're already holding, then refill.
-		var tossed := _discard_random(ps, card.discard)
+		var tossed := 0
+		for dc in discard_cards:   # the player's own picks first
+			if ps.hand.has(dc):
+				ps.hand.erase(dc)
+				ps.discard_pile.append(dc)
+				tossed += 1
+		if discard_cards.is_empty():   # no picks sent (a test, an old client): random as before
+			tossed = _discard_random(ps, card.discard)
 		if tossed > 0:
 			_log("%s plays %s — discards %d card(s)." % [who, card.name, tossed])
 	if card.draw > 0:

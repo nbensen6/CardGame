@@ -701,6 +701,7 @@ func _init() -> void:
 	_test_card_shows_how_its_damage_is_reached()
 	_test_landfill_discards_before_its_hoard()
 	_test_hunter_panel_says_perks_and_piles()
+	_test_quick_purge_discards_the_cards_you_pick()
 	_test_cull_the_deck_does_not_count_its_own_forced_discard()
 	_test_discard_and_scaling_cards_survive_mid_combat_save_and_load()
 	# More than one thing to fight at once (backlog #63)
@@ -33232,6 +33233,27 @@ func _test_landfill_discards_before_its_hoard() -> void:
 	ps2.energy = 3
 	_expect(int(alone.preview(0, ps2.hand[0])["block"]) == 3,
 		"with nothing else in hand there is nothing to discard, so no extra Hoard")
+
+
+## Quick Purge lets you choose what to discard (Nick, 2026-12-09: "quick
+## purge should let you decide what cards you want to discard").
+func _test_quick_purge_discards_the_cards_you_pick() -> void:
+	var combat := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	var ps: PlayerState = combat.players[0]
+	ps.hand = [Content.make_card("quick_purge"), Content.make_card("brace"), _slash(), Content.make_card("hop")]
+	ps.energy = 3
+	var brace: Card = ps.hand[1]
+	var hop: Card = ps.hand[3]
+	_expect(combat.play_card(0, 0, true, -1, -1, -1, Combat.TIMING_PERFECT, -1, "", [1, 3]), "Quick Purge plays with two picks")
+	_expect(ps.discard_pile.has(brace) and ps.discard_pile.has(hop) and not ps.hand.has(brace) and not ps.hand.has(hop),
+		"the two picked cards are the ones discarded")
+	var sel := {"play_index": 0, "mode": "discard", "picks": 2, "step": 0, "discards": []}
+	var r1: Dictionary = load("res://views/combat_3d.gd").next_selection_state(sel, 2)
+	_expect(String(r1["action"]) == "continue" and (r1["selecting"]["discards"] as Array) == [2], "the first tap chooses a card")
+	var r2: Dictionary = load("res://views/combat_3d.gd").next_selection_state(r1["selecting"], 2)
+	_expect(String(r2["action"]) == "continue" and (r2["selecting"]["discards"] as Array).is_empty(), "tapping it again puts it back")
+	var r3: Dictionary = load("res://views/combat_3d.gd").next_selection_state(r1["selecting"], 3)
+	_expect(String(r3["action"]) == "fire" and (r3["discards"] as Array) == [2, 3], "the second choice plays the card")
 
 
 ## Tapping a party portrait shows that hunter's perks and piles (Nick,

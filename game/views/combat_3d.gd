@@ -13045,6 +13045,17 @@ func _layout_hand() -> void:
 		_set_pick_glow(glow_on)
 	if _hand_row == null:
 		return
+	# Cards already chosen to discard keep a gold ring of their own.
+	for hc in _hand_row.get_children():
+		if hc is Control and bool((hc as Control).get_meta("picked", false)) and hc.get_node_or_null("PickedRing") == null:
+			var ring := _gold_ring()
+			ring.name = "PickedRing"
+			hc.add_child(ring)
+			ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			ring.offset_left = -5
+			ring.offset_top = -5
+			ring.offset_right = 5
+			ring.offset_bottom = 5
 	# Only live cards. Anything already on its way out must not take a slot in
 	# the fan (see _render_hand).
 	var cards: Array = live_hand_cards(_hand_row)
@@ -13234,6 +13245,10 @@ func _render_hand() -> void:
 		var playable: bool = bool(card["playable"])
 		if selecting:
 			playable = idx != int(_selecting.get("sac", -1))
+			# A card already chosen to discard stays tappable (tap again to put it
+			# back) and wears the gold ring.
+			if (_selecting.get("discards", []) as Array).has(idx):
+				cv.set_meta("picked", true)
 		# Portrait form along the bottom (Nick, 2026-08-15). The left rail was
 		# chosen in Aug to keep the 3D scene clear; with the camera pulled back and
 		# the beasts scaled up, the bottom strip is affordable again and the cards
@@ -13406,7 +13421,7 @@ func _on_card_tapped(card: Dictionary, cv: CardView) -> void:
 			Sfx.play("card_play")
 			_client.play_card(index, true, _cmd_slot(), -1, -1, Combat.TIMING_PERFECT, -1, id))
 		return
-	if bool(card.get("exhaust_pick", false)) or bool(card.get("cheapen_pick", false)) 			or bool(card.get("meld", false)):
+	if bool(card.get("exhaust_pick", false)) or bool(card.get("cheapen_pick", false)) 			or bool(card.get("meld", false)) or bool(card.get("discard_pick", false)):
 		# Nothing else in hand to pick: play it as it stands rather than open
 		# a pick that can never be answered.
 		if (_my_private().get("hand", []) as Array).size() <= 1:
@@ -13455,6 +13470,10 @@ func _selection_prompt() -> String:
 			return "Pick a card to make cheaper"
 		"cheapen":
 			return "Pick a card to make cheaper%s" % cancel
+		"discard":
+			var want := int(_selecting.get("picks", 1))
+			return "Pick %s to discard (%d of %d)\nTap a chosen card to put it back · tap %s to cancel" % [
+				"a card" if want == 1 else "%d cards" % want, step + 1, want, nm]
 		_:
 			return "Pick a card to Burn%s" % cancel
 
@@ -13520,15 +13539,10 @@ func _sync_pick_overlay(selecting: bool) -> void:
 
 
 ## A gold ring round the card under the pointer while picking.
-func _set_pick_glow(cv: Control) -> void:
-	if _pick_glow != null and is_instance_valid(_pick_glow):
-		_pick_glow.queue_free()
-	_pick_glow = null
-	if cv == null or _selecting.is_empty():
-		return
-	_pick_glow = Panel.new()
-	_pick_glow.name = "PickGlow"
-	_pick_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+## The gold ring a pickable card wears.
+static func _gold_ring() -> Panel:
+	var p := Panel.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
 	sb.draw_center = false
 	sb.border_color = PICK_GOLD
@@ -13536,7 +13550,18 @@ func _set_pick_glow(cv: Control) -> void:
 	sb.set_corner_radius_all(16)
 	sb.shadow_color = Color(PICK_GOLD, 0.55)
 	sb.shadow_size = 14
-	_pick_glow.add_theme_stylebox_override("panel", sb)
+	p.add_theme_stylebox_override("panel", sb)
+	return p
+
+
+func _set_pick_glow(cv: Control) -> void:
+	if _pick_glow != null and is_instance_valid(_pick_glow):
+		_pick_glow.queue_free()
+	_pick_glow = null
+	if cv == null or _selecting.is_empty():
+		return
+	_pick_glow = _gold_ring()
+	_pick_glow.name = "PickGlow"
 	cv.add_child(_pick_glow)
 	_pick_glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_pick_glow.offset_left = -5
@@ -13555,6 +13580,8 @@ func _set_pick_glow(cv: Control) -> void:
 ## too, which would have asked for two picks and filed the only one that
 ## mattered as "sac" instead of "target" (backlog #86 duty 3).
 static func selection_mode_for(card: Dictionary) -> Dictionary:
+	if bool(card.get("discard_pick", false)):   # Quick Purge: choose what to toss
+		return {"mode": "discard", "picks": maxi(1, int(card.get("discard", 1)))}
 	var meld: bool = bool(card.get("meld", false))
 	var needs_sac: bool = meld or bool(card.get("exhaust_pick", false))
 	var needs_target: bool = meld or bool(card.get("cheapen_pick", false))
@@ -13570,7 +13597,8 @@ static func selection_mode_for(card: Dictionary) -> Dictionary:
 func _start_selection(card: Dictionary) -> void:
 	var sel := selection_mode_for(card)
 	_selecting = {"play_index": int(card["index"]), "name": String(card.get("name", "card")),
-		"mode": String(sel["mode"]), "picks": int(sel["picks"]), "step": 0, "sac": -1, "target": -1}
+		"mode": String(sel["mode"]), "picks": int(sel["picks"]), "step": 0, "sac": -1, "target": -1,
+		"discards": []}
 	Sfx.play("card")
 	_render_hand()
 
@@ -13586,7 +13614,20 @@ func _start_selection(card: Dictionary) -> void:
 static func next_selection_state(selecting: Dictionary, idx: int) -> Dictionary:
 	if idx == int(selecting.get("play_index", -1)):
 		return {"action": "cancel"}
-	var next: Dictionary = selecting.duplicate()
+	var next: Dictionary = selecting.duplicate(true)
+	if String(selecting.get("mode", "")) == "discard":
+		# Tap cards to choose them; tap a chosen one again to put it back.
+		var picked: Array = next.get("discards", [])
+		if picked.has(idx):
+			picked.erase(idx)
+		else:
+			picked.append(idx)
+		next["discards"] = picked
+		next["step"] = picked.size()
+		if picked.size() >= int(selecting.get("picks", 1)):
+			return {"action": "fire", "play_index": int(selecting.get("play_index", -1)),
+				"sac": -1, "target": -1, "discards": picked}
+		return {"action": "continue", "selecting": next}
 	if int(selecting.get("step", 0)) == 0:
 		if String(selecting.get("mode", "exhaust")) == "cheapen":
 			next["target"] = idx
@@ -13617,7 +13658,8 @@ func _pick_for_selection(idx: int) -> void:
 			var target := int(result["target"])
 			_selecting = {}
 			Sfx.play("card_play")
-			_client.play_card(play_index, true, _cmd_slot(), sac, target)
+			_client.play_card(play_index, true, _cmd_slot(), sac, target, Combat.TIMING_PERFECT, -1, "",
+				result.get("discards", []) as Array)
 		"continue":
 			_selecting = result["selecting"]
 			# Nothing left to pick (Burn Coal with one other card: you burn it and
@@ -13626,13 +13668,15 @@ func _pick_for_selection(idx: int) -> void:
 			var left := 0
 			for hc in _my_private().get("hand", []):
 				var hi := int((hc as Dictionary)["index"])
-				if hi != int(_selecting["play_index"]) and hi != int(_selecting["sac"]):
+				if hi != int(_selecting["play_index"]) and hi != int(_selecting["sac"]) \
+						and not (_selecting.get("discards", []) as Array).has(hi):
 					left += 1
 			if left == 0:
 				var fire: Dictionary = _selecting
 				_selecting = {}
 				Sfx.play("card_play")
-				_client.play_card(int(fire["play_index"]), true, _cmd_slot(), int(fire["sac"]), -1)
+				_client.play_card(int(fire["play_index"]), true, _cmd_slot(), int(fire["sac"]), -1,
+					Combat.TIMING_PERFECT, -1, "", fire.get("discards", []) as Array)
 				return
 			_render_hand()
 

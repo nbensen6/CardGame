@@ -60,6 +60,7 @@ var block_per_play: int # extra Block for each earlier time you've played this c
 var damage_per_exhausted: int # bonus damage per card burned to the exhaust pile this fight (Goblin)
 var block_per_exhausted: int  # bonus Block per card burned to the exhaust pile this fight (Goblin)
 var prepare: String    # arms a delayed effect that resolves at the start of your next turn
+var discard_pick: bool # you choose which cards `discard` tosses (Quick Purge; Nick, 2026-12-09)
 var exhaust_pick: bool # requires picking a card from your hand to EXHAUST (gone for the fight)
 var cheapen_pick: bool # requires picking a card from your hand to permanently cut its cost
 var cheapen_amount: int # how much cheapen_pick reduces the chosen card's cost (default 1)
@@ -188,6 +189,7 @@ static func from_dict(d: Dictionary) -> Card:
 	c.damage_per_exhausted = int(d.get("damage_per_exhausted", 0))
 	c.block_per_exhausted = int(d.get("block_per_exhausted", 0))
 	c.prepare = String(d.get("prepare", ""))
+	c.discard_pick = bool(d.get("discard_pick", false))
 	c.exhaust_pick = bool(d.get("exhaust_pick", false))
 	c.cheapen_pick = bool(d.get("cheapen_pick", false))
 	c.cheapen_amount = int(d.get("cheapen_amount", 1))
@@ -250,7 +252,7 @@ func to_dict() -> Dictionary:
 		"ally_energy": ally_energy, "vulnerable": vulnerable, "taunt": taunt,
 		"grip": grip, "targets_hold": targets_hold, "ally_grip": ally_grip,
 		"ally_grip_per_rhythm": ally_grip_per_rhythm, "pull_ally": pull_ally, "pull_choice": pull_choice,
-		"sac_ally_grip": sac_ally_grip, "exhaust_pick": exhaust_pick,
+		"sac_ally_grip": sac_ally_grip, "exhaust_pick": exhaust_pick, "discard_pick": discard_pick,
 		"cheapen_pick": cheapen_pick, "cheapen_amount": cheapen_amount, "meld": meld,
 		"prepare": prepare, "create": create, "create_pool": create_pool,
 		"create_offer": create_offer, "create_burn": create_burn, "burn": burn,

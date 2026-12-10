@@ -45,9 +45,11 @@ func select_character(character_id: String, slot: int = -1) -> void:
 ## tap-an-add UI passed in. #79 still owns building that UI; this only makes
 ## the pipe it will use actually connect end to end.
 func play_card(index: int, timing_hit: bool = true, slot: int = -1, sac: int = -1, target: int = -1,
-		quality: int = Combat.TIMING_PERFECT, enemy_index: int = -1, build: String = "") -> void:
+		quality: int = Combat.TIMING_PERFECT, enemy_index: int = -1, build: String = "",
+		discards: Array = []) -> void:
 	_send({"type": "play_card", "index": index, "timing": timing_hit, "slot": slot,
-		"sac": sac, "target": target, "quality": quality, "enemy": enemy_index, "build": build})
+		"sac": sac, "target": target, "quality": quality, "enemy": enemy_index, "build": build,
+		"discards": discards})
 
 func end_turn(slot: int = -1) -> void:
 	_send({"type": "end_turn", "slot": slot})

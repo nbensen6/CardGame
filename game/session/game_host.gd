@@ -114,7 +114,7 @@ func _on_command(peer_id: int, command: Dictionary) -> void:
 				_run.combat.play_card(ps0, int(command.get("index", -1)), bool(command.get("timing", true)),
 					int(command.get("sac", -1)), int(command.get("target", -1)), -1,
 					int(command.get("quality", Combat.TIMING_PERFECT)), int(command.get("enemy", -1)),
-					String(command.get("build", ""))))
+					String(command.get("build", "")), command.get("discards", []) as Array))
 		"end_turn":
 			var ps1 := _acting_slot(peer_id, command)
 			_in_combat_action(ps1, func() -> void:
@@ -808,6 +808,7 @@ func _slot_private(pi: int) -> Dictionary:
 				"id": c.id, "type": c.type, "foil": c.foil, "borderless": c.borderless,
 				"text": c.text, "icon": _card_icon(c), "timed": c.timed, "timed_hits": c.timed_hits,
 				"exhaust_pick": c.exhaust_pick, "cheapen_pick": c.cheapen_pick, "meld": c.meld,
+				"discard_pick": c.discard_pick, "discard": c.discard,
 				"playable": _run.combat.can_play(pi, i),
 				"rarity": c.rarity, "keywords": _keywords_of(c),
 				# backlog #86 duty 2: the "Wide" enchant ("A much wider timing window
@@ -1015,7 +1016,7 @@ func _keywords_of(c: Card) -> Array:
 		ids.append("power")
 	if c.scry > 0:
 		ids.append("scry")
-	if c.discard > 0:
+	if c.discard > 0 or c.discard_pick:
 		ids.append("discard")
 	if c.damage_per_discarded > 0 or c.block_per_discarded > 0:
 		ids.append("hoard")   # Nick, 2026-12-08: the bonus gets its own word
@@ -1184,7 +1185,7 @@ static func _card_fx(c: Card) -> Dictionary:
 		"create": c.create, "prepare": c.prepare, "meld": c.meld,
 		"burn": c.burn, "create_burn": c.create_burn,
 		"create_pool": c.create_pool, "create_offer": c.create_offer,
-		"exhaust_pick": c.exhaust_pick, "cheapen_pick": c.cheapen_pick,
+		"exhaust_pick": c.exhaust_pick, "cheapen_pick": c.cheapen_pick, "discard_pick": c.discard_pick,
 		"cheapen_amount": c.cheapen_amount,
 		"pull_ally": c.pull_ally, "sac_ally_grip": c.sac_ally_grip, "pull_choice": c.pull_choice,
 		"hits": c.hits, "light_gain": c.light_gain, "ally_energy": c.ally_energy,
