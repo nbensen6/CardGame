@@ -15,7 +15,7 @@
 [ext_resource type="Material" path="res://arenas/props/ember/lava_lake.tres" id="13_lake"]
 [ext_resource type="Script" uid="uid://csgn3qq3xifhs" path="res://arenas/props/ember/lava_slabs.gd" id="14_slabs"]
 [ext_resource type="Script" uid="uid://djixgn8bwx533" path="res://arenas/props/ember/lava_bubbles.gd" id="15_bubbles"]
-[ext_resource type="PackedScene" path="res://arenas/props/ember/basalt_cliff.tscn" id="16_basalt"]
+[ext_resource type="PackedScene" path="res://arenas/props/ember/cliff_brush.tscn" id="17_cliffbrush"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_27omr"]
 shader = ExtResource("2_q4gfk")
@@ -127,14 +127,9 @@ painted = PackedVector2Array(3.1371717, -25.265167, 10.7079935, -24.792643, 20.2
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -0.35, 15)
 script = ExtResource("15_bubbles")
 
-[node name="BasaltCliff_1" parent="Props/EmberSet" unique_id=1840273370 instance=ExtResource("16_basalt")]
-transform = Transform3D(24.4237, 0, -8.9153, 0, 26, 0, 8.9153, 0, 24.4237, -48, -1, -88)
-
-[node name="BasaltCliff_2" parent="Props/EmberSet" unique_id=1840273371 instance=ExtResource("16_basalt")]
-transform = Transform3D(28.6601, 0, 8.8656, 0, 30, 0, -8.8656, 0, 28.6601, 38, -1, -92)
-
-[node name="BasaltCliff_3" parent="Props/EmberSet" unique_id=1840273372 instance=ExtResource("16_basalt")]
-transform = Transform3D(14.9186, 0, -18.7998, 0, 24, 0, 18.7998, 0, 14.9186, -78, -1, -48)
+[node name="CliffBrush" parent="Props/EmberSet" unique_id=1840273380 instance=ExtResource("17_cliffbrush")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+items = Array[Transform3D]([Transform3D(24.4237, 0, -8.9153, 0, 26, 0, 8.9153, 0, 24.4237, -48, 0, -88), Transform3D(28.6601, 0, 8.8656, 0, 30, 0, -8.8656, 0, 28.6601, 38, 0, -92), Transform3D(14.9186, 0, -18.7998, 0, 24, 0, 18.7998, 0, 14.9186, -78, 0, -48)])
 
 [node name="EmberGlow" parent="Props/EmberSet" unique_id=2129473695 instance=ExtResource("12_glow")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, -22)
