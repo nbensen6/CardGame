@@ -1,14 +1,32 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://assets/3d/env/floating_stone.glb" id="1_stone"]
+[ext_resource type="Script" path="res://arenas/props/ember/floating_stone.gd" id="2_spin"]
+[ext_resource type="Shader" path="res://arenas/props/ember/heat_haze.gdshader" id="3_haze"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_haze"]
+render_priority = 1
+shader = ExtResource("3_haze")
+
+[sub_resource type="QuadMesh" id="QuadMesh_haze"]
+material = SubResource("ShaderMaterial_haze")
+size = Vector2(1, 1)
+center_offset = Vector3(0, -0.5, 0)
 
 [node name="FloatingStone" type="Node3D"]
+script = ExtResource("2_spin")
 
 [node name="Model" parent="." instance=ExtResource("1_stone")]
 transform = Transform3D(5.2, 0, 0, 0, 5.2, 0, 0, 0, 5.2, 0, 0, 0)
 
+[node name="HeatHaze" type="MeshInstance3D" parent="."]
+transform = Transform3D(5.6, 0, 0, 0, 7.5, 0, 0, 0, 1, 0, -1.1, 0)
+cast_shadow = 0
+extra_cull_margin = 8.0
+mesh = SubResource("QuadMesh_haze")
+
 [node name="Underglow" type="OmniLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.2, 0)
 light_color = Color(1, 0.45, 0.15, 1)
 light_energy = 1.6
 omni_range = 6.0

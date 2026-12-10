@@ -1,5 +1,5 @@
 """Make Meshy's floating stepping stone (design/files/meshy/env/floating_stone/
-model.glb, 2026-12-10) fit for the climb: about 25 k faces, textures to 1024,
+model.glb, 2026-12-10) fit for the climb: only its top slab, about 25 k faces, textures to 1024,
 one unit wide, centred, with its walkable top at z = 0 so the origin is where a
 hunter's feet stand. Nick, 2026-12-10: "generate a new stone to jump to and it
 floats in the air", replacing the climb's cut-out slab pictures.
@@ -37,6 +37,19 @@ for v in vs:
     v.co.x = (v.co.x - cx) / width
     v.co.y = (v.co.y - cy) / width
     v.co.z = (v.co.z - z_walk) / width
+
+# Only the top slab (Nick, 2026-12-10: "only have the top part"): cut the
+# tapering underside off CUT below the walkable top and close the cut.
+CUT = 0.24
+import bmesh
+bm = bmesh.new()
+bm.from_mesh(me.data)
+geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+res = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, -CUT), plane_no=(0, 0, 1), clear_inner=True)
+edges = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+bmesh.ops.holes_fill(bm, edges=edges, sides=0)
+bm.to_mesh(me.data)
+bm.free()
 
 for img in bpy.data.images:
     if img.size[0] > 1024:
