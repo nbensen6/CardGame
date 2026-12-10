@@ -404,7 +404,7 @@ func _broadcast_state() -> void:
 		for pid in _peers:
 			var sh := {"waiting": true, "phase": "select", "solo": _solo,
 				"joined": _peers.size(), "required": _required}
-			var pv := {"characters": Content.list_characters()}
+			var pv := {"characters": Content.playable_characters()}
 			if _solo:
 				sh["selections"] = _solo_selections()
 				sh["current_slot"] = _first_unpicked_solo()

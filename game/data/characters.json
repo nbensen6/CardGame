@@ -98,6 +98,7 @@
       ]
     },
     "vine_weaver": {
+      "hidden": true,
       "name": "The Vine-Weaver",
       "desc": "Poison feeds the vines — every Wound lifts the ally; strikes scale with poison.",
       "passive": {
@@ -185,6 +186,7 @@
       ]
     },
     "mountain_climbers": {
+      "hidden": true,
       "name": "The Mountain Climbers",
       "desc": "Roped — the ally climbs with you; strikes scale with both Heights.",
       "passive": {
@@ -348,6 +350,7 @@
       ]
     },
     "lightbearer": {
+      "hidden": true,
       "name": "The Lightbearer",
       "desc": "Banks Light instead of spending straight from energy — mends an ally, then cashes it in for a burst.",
       "passive": {

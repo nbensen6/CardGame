@@ -793,6 +793,10 @@ func _render_select(s: Dictionary) -> void:
 	var required := int(s.get("required", 1))
 	_subtitle.text = "Waiting for hunters — %d of %d here." % [joined, required] \
 		if joined < required else "Nobody climbs this alone. Pick who you'll be."
+	# The host is told where their friend should connect (Session.invite,
+	# from the menu's Host button) until the friend arrives.
+	if joined < required and Session.invite != "":
+		_subtitle.text += "\n" + Session.invite
 	_clear_ui()
 	_show_roster(roster)
 	# The roster SCROLLS sideways rather than trusting it to fit.

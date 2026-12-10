@@ -37,3 +37,29 @@ func _recv_command(command: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _recv_message(message: Dictionary) -> void:
 	message_arrived.emit(message)
+
+
+# --- same build check (Nick, 2026-12-10: playing with a friend) ------------
+
+## The host's answer to say_hello: whether the builds match, and its stamp.
+signal hello_answered(ok: bool, host_build: String)
+
+## Client, right after connecting: tell the host which build this is. The game
+## only joins once the host says the builds match.
+func say_hello(build: String) -> void:
+	_hello.rpc_id(1, build)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _hello(build: String) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	var ok := build == Build.stamp()
+	_welcome.rpc_id(who, ok, Build.stamp())
+	if not ok:
+		# Give the answer a moment to leave before the line is cut.
+		get_tree().create_timer(1.0).timeout.connect(func() -> void:
+			if multiplayer.multiplayer_peer != null and who in multiplayer.get_peers():
+				multiplayer.multiplayer_peer.disconnect_peer(who))
+
+@rpc("authority", "call_remote", "reliable")
+func _welcome(ok: bool, host_build: String) -> void:
+	hello_answered.emit(ok, host_build)

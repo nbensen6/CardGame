@@ -1,17 +1,22 @@
 ## Main menu / lobby (CLAUDE.md §7 build step 3B). Picks a networked transport —
-## host a game or join one by IP — wires up Session, then hands off to the combat
-## view. The view itself is transport-agnostic; only this screen knows about ENet.
+## host a game or join one by address — wires up Session, then hands off to the
+## combat view. The view itself is transport-agnostic; only this screen knows
+## about ENet.
+##
+## Dressed in the fight HUD's Ember Glass (Nick, 2026-12-10: "getting the main
+## menu up to date with the style of the hud"): the arena behind, one glass
+## panel, the orange End Turn face on the main button, Barlow throughout.
 ##
 ## One machine, two players (how to test locally): launch the game twice — one
-## window clicks Host, the other clicks Join with IP 127.0.0.1.
+## window clicks Host, the other joins 127.0.0.1.
 extends Control
 
-const PORT := 9999
-
-## The Frog stands in the menu in three dimensions, not as a 64px portrait.
-## She is the first thing in this game that is OURS rather than a Kenney
-## placeholder, so she should be the first thing you see, and she should move —
-## a still image of a model says nothing a painting could not.
+const PORT := PortOpener.PORT
+## How long Join waits for a host before giving up. ENet's own timeout is
+## about half a minute of a frozen-looking menu.
+const JOIN_TIMEOUT := 12.0
+## The hunters shown on the menu panel (the playable roster).
+const FACE := 54.0
 
 @onready var _ip: LineEdit = %IpEdit
 @onready var _status: Label = %Status
@@ -27,6 +32,9 @@ const PORT := 9999
 @onready var _asc_up: Button = %AscUp
 @onready var _reset_hints: Button = %ResetHints
 @onready var _tips_toggle: Button = %TipsToggle
+@onready var _version: Label = %Version
+
+var _joining := false
 
 ## Chosen difficulty tier. You may pick anything up to what you've unlocked;
 ## clearing a tier unlocks the next (see core/progress.gd).
@@ -34,10 +42,10 @@ var _ascension := 0
 
 
 func _ready() -> void:
-	Screen.fit(self)   # a phone gets a physically larger interface
 	Dev.boot()         # `-- borderless foil hand=...`, for looking at rare pulls
-	_compact_for_handheld()
+	PortOpener.close()   # back from a hosted game: give the router its port back
 	Session.reset()
+	_dress()
 	if Dev.fight != "":
 		# `fight=<beast>` skips this whole screen. Deliberately after reset() so
 		# it starts from the same clean slate the buttons below do, and DEFERRED
@@ -68,30 +76,6 @@ func _ready() -> void:
 	_join_btn.pressed.connect(_on_join)
 
 
-## This column is taller than a handheld's logical viewport, and a CenterContainer
-## that overflows clips BOTH ends — the title off the top and the buttons off the
-## bottom, with no way to reach either. Rather than let it scroll (a menu you have
-## to scroll to find "play" is a bad menu), it gives up the things a phone doesn't
-## need: the tagline, the local-network hint that assumes two windows on one
-## desktop, and some of the breathing room.
-func _compact_for_handheld() -> void:
-	if not Screen.is_handheld():
-		return
-	var box := get_node_or_null("Center/Box") as VBoxContainer
-	if box == null:
-		return
-	box.add_theme_constant_override("separation", 7)
-	var title := box.get_node_or_null("Title") as Label
-	if title != null:
-		title.add_theme_font_size_override("font_size", 30)
-	for hide_me in ["Subtitle", "Hint"]:
-		var n := box.get_node_or_null(hide_me) as Control
-		if n != null:
-			n.visible = false
-	for b in [_continue_btn, _solo_btn, _host_btn]:
-		b.custom_minimum_size = Vector2(300, 44)
-
-
 ## Continue only appears when there is something to continue, and it says WHICH
 ## run — "Act 2 · The Frog & The Goblin Engineer" — because the one thing you
 ## want to know before pressing it is whether it is the run you remember.
@@ -100,6 +84,7 @@ func _refresh_continue() -> void:
 	_continue_btn.visible = state["visible"]
 	_continue_btn.text = state["continue_text"]
 	_solo_btn.text = state["solo_text"]
+	_dress_main_buttons(bool(state["visible"]))
 
 
 ## Pure half of _refresh_continue, lifted out so it's testable headless and so
@@ -301,8 +286,23 @@ func _on_host() -> void:
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(PORT, 1)  # 1 remote client + the host = 2 players
 	if err != OK:
-		_status.text = "Could not host on port %d (in use?). Error %d." % [PORT, err]
+		_status.text = "Could not host on port %d (is another copy hosting?). Error %d." % [PORT, err]
 		return
+	# Ask the router to let a friend in. A few seconds of router chatter, so on
+	# a thread with the menu still drawing.
+	_set_busy("Opening your router for your friend…")
+	var th := Thread.new()
+	th.start(func() -> Dictionary: return PortOpener.open(PORT))
+	while th.is_alive():
+		await get_tree().process_frame
+	var opened: Dictionary = th.wait_to_finish()
+	var inv := PortOpener.invite(opened, PortOpener.lan_address(), PortOpener.tailscale_address())
+	if String(inv["copy"]) != "":
+		DisplayServer.clipboard_set(String(inv["copy"]))
+	Session.invite = String(inv["text"])
+	print("HOST port %d  router: %s  invite: %s" % [PORT,
+		"opened, public " + String(opened.get("external", "")) if opened.get("ok", false)
+			else String(opened.get("error", "")), String(inv["copy"])])
 	multiplayer.multiplayer_peer = peer
 	var link := _make_link()
 	var transport := EnetTransport.new(link, true)
@@ -314,18 +314,38 @@ func _on_host() -> void:
 
 
 func _on_join() -> void:
+	if _joining:
+		return
 	var ip := _ip.text.strip_edges()
 	if ip.is_empty():
 		ip = "127.0.0.1"
+	Progress.set_last_join_address(ip)
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(ip, PORT)
 	if err != OK:
-		_status.text = "Could not start client. Error %d." % err
+		_status.text = "Could not start the connection. Error %d." % err
 		return
 	multiplayer.multiplayer_peer = peer
 	var link := _make_link()
-	_set_busy("Connecting to %s:%d…" % [ip, PORT])
-	multiplayer.connected_to_server.connect(func() -> void:
+	_joining = true
+	_set_busy("Connecting to %s…" % ip)
+	var give_up := func(why: String) -> void:
+		if not _joining:
+			return
+		_joining = false
+		link.queue_free()
+		multiplayer.multiplayer_peer = null
+		_set_busy("", false)
+		_status.text = why
+	# Only once the host has checked the build does the game join.
+	link.hello_answered.connect(func(ok: bool, host_build: String) -> void:
+		if not _joining:
+			return
+		if not ok:
+			give_up.call("Your friend is on a different version (theirs: %s, yours: %s). " % [
+				host_build, Build.stamp()] + "Both of you need the same download.")
+			return
+		_joining = false
 		var transport := EnetTransport.new(link, false)
 		Session.transport = transport
 		Session.host = null
@@ -333,16 +353,23 @@ func _on_join() -> void:
 		Session.client.join()
 		_goto_combat()
 	, CONNECT_ONE_SHOT)
-	multiplayer.connection_failed.connect(func() -> void:
-		link.queue_free()
-		multiplayer.multiplayer_peer = null
-		_set_busy("", false)
-		_status.text = "Connection to %s failed." % ip
+	multiplayer.connected_to_server.connect(func() -> void:
+		link.say_hello(Build.stamp())
 	, CONNECT_ONE_SHOT)
+	multiplayer.connection_failed.connect(func() -> void:
+		give_up.call("Could not reach %s. Check the address, and that your friend is hosting." % ip)
+	, CONNECT_ONE_SHOT)
+	get_tree().create_timer(JOIN_TIMEOUT).timeout.connect(func() -> void:
+		give_up.call("No answer from %s. Check the address. Over the internet, the host's " % ip
+			+ "router may be blocking it: try Tailscale (see the guide)."))
 
 
 func _make_link() -> NetLink:
 	# Same node path on every peer so RPCs route: /root/NetLink.
+	var old := get_tree().root.get_node_or_null("NetLink")
+	if old != null:
+		old.name = "NetLinkOld"
+		old.queue_free()
 	var link := NetLink.new()
 	link.name = "NetLink"
 	get_tree().root.add_child(link)
@@ -357,4 +384,116 @@ func _set_busy(msg: String, busy: bool = true) -> void:
 	_status.text = msg
 	_host_btn.disabled = busy
 	_join_btn.disabled = busy
+	_solo_btn.disabled = busy
 
+
+# --- the look ----------------------------------------------------------------
+
+## Dress the scene's plain controls in the HUD's glass (GlassHud), so the menu
+## and the fight read as one game.
+func _dress() -> void:
+	var shade := get_node("Shade") as TextureRect
+	shade.texture = _shade_texture()
+	var panel := get_node("Panel") as PanelContainer
+	panel.add_theme_stylebox_override("panel", GlassHud.glass_style(18, 28, 24))
+	GlassHud.add_blur(panel, 18)
+	var box := get_node("Panel/Box") as VBoxContainer
+	var title := box.get_node("Title") as Label
+	_font(title, 40, GlassHud.EMBER_TEXT, 700, 3)
+	title.add_theme_color_override("font_shadow_color", Color(1.0, 0.45, 0.12, 0.45))
+	title.add_theme_constant_override("shadow_outline_size", 10)
+	title.add_theme_constant_override("shadow_offset_x", 0)
+	title.add_theme_constant_override("shadow_offset_y", 0)
+	_font(box.get_node("Subtitle") as Label, 14, Color(1, 1, 1, 0.72), 500)
+	_font(box.get_node("FriendHead") as Label, 12, Color(1, 1, 1, 0.55), 600, 2)
+	_font(_asc_label, 15, GlassHud.TEXT, 600)
+	_font(_asc_text, 12, Color(1, 1, 1, 0.6), 500)
+	_font(_status, 13, Color(1, 1, 1, 0.8), 500)
+	_font(_version, 12, Color(1, 1, 1, 0.45), 500)
+	_version.text = "build %s" % Build.stamp()
+	(box.get_node("FriendHead") as Label).add_theme_constant_override("line_spacing", 0)
+	var heads := box.get_node("Heroes") as HBoxContainer
+	for c in Content.playable_characters():
+		var id := String((c as Dictionary).get("id", ""))
+		var icon := Content.character_hud_icon(id)
+		var path := icon if icon != "" else Content.character_portrait(id)
+		if not ResourceLoader.exists(path):
+			continue
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 4)
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tile := GlassHud.face_tile(load(path), FACE, 12, true, 1.0 if icon != "" else 1.8)
+		tile.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(tile)
+		var name_l := GlassHud.label(String((c as Dictionary).get("name", id)), 12,
+			Color(1, 1, 1, 0.75), 500)
+		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(name_l)
+		heads.add_child(col)
+	for b: Button in [_host_btn, _join_btn, _asc_down, _asc_up]:
+		GlassHud.dress_glass_button(b, 12, 10.0, 0.0)
+		b.add_theme_font_override("font", GlassHud.font(600))
+		b.add_theme_font_size_override("font_size", 15)
+	for b: Button in [_tips_toggle, _reset_hints]:
+		b.add_theme_font_override("font", GlassHud.font(500))
+		b.add_theme_font_size_override("font_size", 13)
+		for k in ["font_color", "font_focus_color"]:
+			b.add_theme_color_override(k, Color(1, 1, 1, 0.55))
+		b.add_theme_color_override("font_hover_color", GlassHud.EMBER_TEXT)
+	_ip.text = Progress.last_join_address()
+	_ip.add_theme_stylebox_override("normal", GlassHud.glass_style(12, 14, 0))
+	var focus := GlassHud.glass_style(12, 14, 0)
+	focus.border_color = Color(GlassHud.EMBER_TEXT, 0.8)
+	_ip.add_theme_stylebox_override("focus", focus)
+	_ip.add_theme_font_override("font", GlassHud.font(500))
+	_ip.add_theme_font_size_override("font_size", 15)
+	_ip.add_theme_color_override("font_color", GlassHud.TEXT)
+	_ip.add_theme_color_override("font_placeholder_color", Color(1, 1, 1, 0.35))
+	_ip.text_submitted.connect(func(_t: String) -> void: _on_join())
+	_dress_main_buttons(false)
+
+
+## The orange face goes on whichever button starts play: Continue when there
+## is a run to continue, else Solo.
+func _dress_main_buttons(has_save: bool) -> void:
+	var main := _continue_btn if has_save else _solo_btn
+	var other := _solo_btn if has_save else _continue_btn
+	GlassHud.dress_end_turn(main)
+	main.custom_minimum_size = Vector2(0, 54)
+	for b: Button in [main, other]:
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # never widen the panel
+	main.add_theme_font_size_override("font_size", 18)
+	# Hidden, not freed: the face's resize hook stays connected to its button.
+	var on := main.get_node_or_null("EmberFace") as Control
+	if on != null:
+		on.visible = true
+	var face := other.get_node_or_null("EmberFace") as Control
+	if face != null:
+		face.visible = false
+	GlassHud.dress_glass_button(other, 12, 10.0, 0.0)
+	other.add_theme_font_override("font", GlassHud.font(600))
+	other.add_theme_font_size_override("font_size", 15)
+	other.custom_minimum_size = Vector2(0, 46)
+
+
+func _font(l: Label, size: int, color: Color, weight: int = 400, spacing: int = 0) -> void:
+	l.add_theme_font_override("font", GlassHud.font(weight, false, spacing))
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_constant_override("outline_size", 0)
+
+
+## Dark on the left behind the panel, clear on the right where the jackal
+## stands, and a little darker along the bottom.
+static func _shade_texture() -> GradientTexture2D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	g.colors = PackedColorArray([Color(0.05, 0.02, 0.03, 0.72), Color(0.05, 0.02, 0.03, 0.25),
+		Color(0.05, 0.02, 0.03, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = 256
+	t.height = 4
+	t.fill_from = Vector2(0, 0)
+	t.fill_to = Vector2(1, 0)
+	return t

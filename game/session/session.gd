@@ -9,6 +9,9 @@ extends RefCounted
 static var transport: Transport
 static var host: GameHost      # null on a pure client (joined a remote host)
 static var client: GameClient
+## What the host shows while waiting for a friend: the addresses to join
+## (PortOpener.invite). "" for solo and for the joining player.
+static var invite := ""
 
 ## Clear references (e.g. when returning to the menu). The NetLink node, if any,
 ## is owned by the scene tree and freed separately by the menu.
@@ -16,3 +19,4 @@ static func reset() -> void:
 	transport = null
 	host = null
 	client = null
+	invite = ""

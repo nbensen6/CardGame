@@ -273,3 +273,19 @@ static func run_history() -> Array:
 	if cfg.load(path) != OK:
 		return []
 	return (cfg.get_value(SECTION, "run_history", []) as Array).duplicate()
+
+
+## The last address typed into the menu's Join box, so a friend's address is
+## only typed once (Nick, 2026-12-10: getting ready to play with a friend).
+static func last_join_address() -> String:
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return ""
+	return String(cfg.get_value(SECTION, "last_join_address", ""))
+
+
+static func set_last_join_address(address: String) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value(SECTION, "last_join_address", address)
+	cfg.save(path)

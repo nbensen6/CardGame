@@ -275,6 +275,19 @@ static func _characters_from_db(db: Dictionary) -> Array:
 static func list_characters() -> Array:
 	return _characters_from_db(_read_json(CHARACTERS_PATH))
 
+
+## The hunters the lobby offers: every character not marked "hidden" in
+## characters.json (Nick, 2026-12-10: "hide all hunters except frog and
+## goblin" for playing with a friend). Hidden ones keep their data and tests;
+## remove the flag to bring one back.
+static func playable_characters() -> Array:
+	var chars: Dictionary = _read_json(CHARACTERS_PATH).get("characters", {})
+	var out: Array = []
+	for c in list_characters():
+		if not bool((chars.get(String(c["id"]), {}) as Dictionary).get("hidden", false)):
+			out.append(c)
+	return out
+
 ## Build a character's starter deck.
 static func character_deck(id: String) -> Array:
 	var chars: Dictionary = _read_json(CHARACTERS_PATH).get("characters", {})

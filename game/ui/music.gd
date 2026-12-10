@@ -36,6 +36,16 @@ static func play(track: String) -> void:
 	_current = track
 
 
+## Whether any track ships at all. The Kenney tracks were taken out (Nick,
+## 2026-12-10: "remove any music from kenny"); until our own music lands the
+## settings hide the Music switch rather than offer one that does nothing.
+static func has_tracks() -> bool:
+	for t in ["menu", "combat"]:
+		if ResourceLoader.exists(DIR + t + ".ogg"):
+			return true
+	return false
+
+
 static func stop() -> void:
 	_current = ""
 	if _player != null:

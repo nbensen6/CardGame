@@ -2452,6 +2452,7 @@ func _init() -> void:
 	_test_sound_groups_and_one_sound_per_card()
 	_test_log_reads_clearly()
 	_test_player_camera_turns_round_the_hunter()
+	_test_ready_to_play_with_a_friend()
 	_test_lab_card_is_round_and_rings_on_hover()
 	_test_party_hud_uses_the_card_style_icons()
 	_test_lava_drips_and_motes_glow()
@@ -33481,3 +33482,40 @@ func _test_player_camera_turns_round_the_hunter() -> void:
 	_expect(absf(Combat3D.player_orbit_after(3.0, 0.5) - (3.5 - TAU)) < 0.001, "the turn wraps instead of winding up")
 	_expect(Combat3D.player_zoom_after(1.0, true) < 1.0 and Combat3D.player_zoom_after(1.0, false) > 1.0, "the wheel zooms in and out")
 	_expect(Combat3D.player_zoom_after(Combat3D.PLAYER_ZOOM_MIN, true) == Combat3D.PLAYER_ZOOM_MIN, "and stops at its limit")
+
+
+## Nick, 2026-12-10: getting ready to play with a friend. Only the Frog and the
+## Goblin are offered; the router addresses are picked and explained right;
+## an editor run calls itself "dev"; the Kenney music is gone.
+func _test_ready_to_play_with_a_friend() -> void:
+	var ids: Array = []
+	for c in Content.playable_characters():
+		ids.append(String(c["id"]))
+	_expect(ids == ["frog", "goblin_mech"], "the lobby offers only the Frog and the Goblin -- got %s" % [ids])
+	_expect(Content.list_characters().size() > ids.size(), "the hidden hunters keep their data")
+	var host := GameHost.new(LocalTransport.new(), 0, 2, false)
+	var seen: Array = []
+	host._transport.message_received.connect(func(m: Dictionary) -> void:
+		seen.append_array((m.get("private", {}) as Dictionary).get("characters", [])))
+	host._on_command(1, {"type": "join"})
+	_expect(seen.size() == 2, "the lobby snapshot carries the two playable hunters (got %d)" % seen.size())
+
+	_expect(PortOpener.pick_lan(["127.0.0.1", "10.0.0.5", "192.168.1.20", "fe80::1"]) == "192.168.1.20",
+		"home Wi-Fi address picked over a 10.x adapter")
+	_expect(PortOpener.pick_lan(["127.0.0.1"]) == "", "no home address, none offered")
+	_expect(PortOpener.is_tailscale("100.101.5.6") and not PortOpener.is_tailscale("100.20.1.1"),
+		"Tailscale is 100.64-127.x only")
+	_expect(not PortOpener.reachable("100.70.1.2") and not PortOpener.reachable("192.168.0.2")
+		and PortOpener.reachable("73.12.4.5"), "a shared-provider address is not reachable")
+	var good := PortOpener.invite({"ok": true, "external": "73.12.4.5"}, "192.168.1.20", "")
+	_expect(String(good["copy"]) == "73.12.4.5" and String(good["text"]).contains("73.12.4.5"),
+		"an opened router hands out the public address")
+	var cg := PortOpener.invite({"ok": true, "external": "100.70.1.2"}, "192.168.1.20", "")
+	_expect(String(cg["copy"]) == "192.168.1.20" and String(cg["text"]).contains("Tailscale"),
+		"behind a shared address, fall back to Wi-Fi and point at Tailscale")
+	var ts := PortOpener.invite({"ok": false}, "192.168.1.20", "100.101.5.6")
+	_expect(String(ts["copy"]) == "100.101.5.6", "with Tailscale running, its address is the one copied")
+
+	_expect(Build.stamp() == "dev" or FileAccess.file_exists(Build.PATH), "an editor run is the dev build")
+	_expect(not Music.has_tracks(), "the Kenney music is gone")
+	_expect(not ResourceLoader.exists("res://assets/music/menu.ogg"), "menu.ogg removed")

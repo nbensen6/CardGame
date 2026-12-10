@@ -45,10 +45,13 @@ func _ready() -> void:
 	if _client == null:
 		return
 	_client.state_updated.connect(func(_s: Dictionary, _p: Dictionary) -> void: _sync())
+	if Session.transport != null:
+		Session.transport.server_lost.connect(_on_host_lost)
 	_sync()
 
 
 func _sync() -> void:
+	_show_paused(bool(_client.shared.get("paused", false)) and Session.host != null)
 	var phase := String(_client.shared.get("phase", ""))
 	if phase.is_empty():
 		return
@@ -96,3 +99,67 @@ static func holds_for_death(from: String, phase: String) -> bool:
 ## the two rather than needing an entry per phase the way SCENES does.
 static func music_for_phase(phase: String) -> String:
 	return MUSIC_COMBAT if phase == "combat" else MUSIC_AMBIENT
+
+
+# --- the connection (Nick, 2026-12-10: playing with a friend) ---------------
+
+var _notice: CanvasLayer
+
+
+## The friend's side: the host closed the game or the line dropped. Nothing
+## more will arrive, so say so and offer the way out.
+func _on_host_lost() -> void:
+	_notice_show("Lost the connection to the host's game.")
+
+
+## The host's side: the friend dropped mid-run. The host pauses the run and
+## keeps the seat; the friend gets it back by joining the same address.
+func _show_paused(on: bool) -> void:
+	if on:
+		_notice_show("Your friend dropped out. The run waits: they can join again with the same address.")
+	elif _notice != null and Session.host != null:
+		_notice.queue_free()
+		_notice = null
+
+
+func _notice_show(text: String) -> void:
+	if _notice != null:
+		(_notice.find_child("Text", true, false) as Label).text = text
+		return
+	_notice = CanvasLayer.new()
+	_notice.layer = 50
+	add_child(_notice)
+	var p := GlassHud.glass(16, 24, 16)
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	p.anchor_left = 0.5
+	p.anchor_right = 0.5
+	p.offset_left = -280
+	p.offset_right = 280
+	p.offset_top = 120
+	_notice.add_child(p)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	p.add_child(col)
+	var l := GlassHud.label(text, 16, GlassHud.TEXT, 600)
+	l.name = "Text"
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.custom_minimum_size = Vector2(500, 0)
+	col.add_child(l)
+	var b := Button.new()
+	b.text = "Back to the menu"
+	b.custom_minimum_size = Vector2(220, 44)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	GlassHud.dress_glass_button(b, 12, 10.0, 0.0)
+	b.pressed.connect(_back_to_menu)
+	col.add_child(b)
+
+
+func _back_to_menu() -> void:
+	multiplayer.multiplayer_peer = null
+	var link := get_tree().root.get_node_or_null("NetLink")
+	if link != null:
+		link.queue_free()
+	PortOpener.close()
+	Session.reset()
+	get_tree().change_scene_to_file("res://views/menu.tscn")

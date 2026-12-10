@@ -11045,6 +11045,7 @@ func _open_settings() -> void:
 		Music.refresh()   # audible on the tap, not at the next scene change
 		music.text = "Music:  %s" % ("On" if Progress.music_enabled() else "Off"))
 	col.add_child(music)
+	music.visible = Music.has_tracks()
 
 	var tips := Button.new()
 	tips.custom_minimum_size = Vector2(0, 42)
