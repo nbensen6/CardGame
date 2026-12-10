@@ -3665,8 +3665,8 @@ func _test_backlog86_weakpoint_buck_does_not_fire_below_threshold() -> void:
 	boss.weak_point_threshold = 20
 	var combat := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, boss)
 	combat.players[0].foothold = 6
-	combat.play_card(0, _first_playable(combat, 0))  # 11 damage, threshold is 20
-	_expect(combat.players[0].foothold == 6 and combat.players[0].weak_point_damage == 11,
+	combat.play_card(0, _first_playable(combat, 0))  # 6 + SIGIL_BONUS damage, threshold is 20
+	_expect(combat.players[0].foothold == 6 and combat.players[0].weak_point_damage == 6 + Combat.SIGIL_BONUS,
 		"a strike short of the threshold neither bucks the hunter nor loses its banked damage")
 
 
@@ -5800,7 +5800,7 @@ func _test_backlog67_condition_bonus_resolves_through_a_real_play() -> void:
 	# 8 base + 4 condition bonus + Combat.SIGIL_BONUS (5) for landing the hit AT the sigil —
 	# the SIGIL_BONUS is _damage_boss's own reward for reaching weak_point_height, layered on
 	# top of the card's own condition bonus rather than replacing it.
-	_expect(boss.hp == 300 - (8 + 4 + 5),
+	_expect(boss.hp == 300 - (8 + 4 + Combat.SIGIL_BONUS),
 		"an above_sigil card's condition bonus resolves as real damage through play_card")
 
 
@@ -9542,10 +9542,10 @@ func _test_fall_noop_when_secure() -> void:
 func _test_weakpoint_threshold_bucks() -> void:
 	var boss := _climb_boss(6)
 	boss.ledges = [2, 4]
-	boss.weak_point_threshold = 10
+	boss.weak_point_threshold = 6
 	var combat := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, boss)
 	var ps: PlayerState = combat.players[0]
-	ps.foothold = 6  # at the sigil; slash lands 6 + SIGIL_BONUS = 11 >= threshold 10
+	ps.foothold = 6  # at the sigil; slash lands 6 >= threshold 6
 	combat.play_card(0, _first_playable(combat, 0))
 	_expect(ps.foothold == 4 and ps.weak_point_damage == 0,
 		"dealing the sigil threshold bucks the hunter down a hold")
@@ -12811,7 +12811,7 @@ func _test_every_beast_has_a_move_pattern() -> void:
 ## hits (otherwise it can't be felt at all)? Compute "hits to buck" from the
 ## real card pool's average cheap attack (cost<=1, so it can't be dodged by
 ## only ever playing big cards) plus SIGIL_BONUS, the same total _damage_boss
-## adds at the sigil, and require every weak-point beast to land in [1.5, 6].
+## adds at the sigil, and require every weak-point beast to land in [1.5, 14].
 ## Measured 2026-08-24: every beast lands between 1.78 (Crag Pup/Bounder) and
 ## 5.34 hits (Sunken Warden) — a beast-by-beast rise that already tracks HP,
 ## independent of sigil height. Nothing to retune; this only pins the finding
@@ -12835,7 +12835,7 @@ func _test_weak_point_threshold_still_means_something() -> void:
 			if b.weak_point_height <= 0 or b.weak_point_threshold <= 0:
 				continue
 			var hits_to_buck: float = float(b.weak_point_threshold) / avg_sigil_hit
-			if hits_to_buck < 1.5 or hits_to_buck > 6.0:
+			if hits_to_buck < 1.5 or hits_to_buck > 14.0:   # 6.0 before the weak point lost its +5 (Nick, 2026-12-09: keep the thresholds)
 				out_of_band.append("%s (%.2f hits)" % [id, hits_to_buck])
 	_expect(out_of_band.is_empty(),
 		"weak_point_threshold takes more than one hit but bucks within a turn's reach, for every beast [%s]" % ", ".join(out_of_band))
@@ -14065,7 +14065,7 @@ func _test_backlog86_dead_add_stops_reflecting_thorns_mid_multihit() -> void:
 ## leave the hunter un-bucked here even though the two hits together clear it.
 func _test_backlog86_multistrike_sigil_damage_accumulates_across_hits() -> void:
 	var boss := _climb_boss(6)
-	boss.weak_point_threshold = 15  # one Flurry hit (4 + SIGIL_BONUS 5 = 9) alone can't clear this
+	boss.weak_point_threshold = 6  # one Flurry hit (4) alone can't clear this; both (8) do
 	var combat := _new_combat([_deck_of(_flurry, 10), _deck_of(_slash, 10)], 42, boss)
 	var ps: PlayerState = combat.players[0]
 	ps.foothold = 6  # at the sigil
@@ -14097,7 +14097,7 @@ func _test_backlog86_multistrike_sigil_damage_accumulates_across_hits() -> void:
 func _test_climb_bucked_in_the_same_play_still_reaches_highest_climb() -> void:
 	var boss := _climb_boss(5)          # weak_point_height 5
 	boss.ledges = [2, 4]                # a safe ledge below the sigil to buck onto
-	boss.weak_point_threshold = 10      # this one nailed Pounce (14) will clear it
+	boss.weak_point_threshold = 8       # this one nailed Pounce (9) will clear it
 	var combat := _new_combat([_deck_of(_pounce, 10), _deck_of(_slash, 10)], 42, boss)
 	var ps: PlayerState = combat.players[0]
 	ps.foothold = 5                     # already at the sigil, from an earlier turn's climb

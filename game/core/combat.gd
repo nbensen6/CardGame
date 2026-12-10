@@ -22,7 +22,7 @@ enum Phase { PLAYERS, ENEMY, OVER }
 const HAND_SIZE := 5
 const BASE_ENERGY := 3
 const VULN_BONUS := 4    # extra damage each "exposed" (vulnerable) stack adds to a hit
-const SIGIL_BONUS := 5   # extra damage on a hit once a hunter has climbed to the sigil
+const SIGIL_BONUS := 0   # no extra damage at the weak point (Nick, 2026-12-09: "remove the bonus from weak point on all cards"); a relic can still add some
 ## Cap on each hunter's climb (Height). Was 8, which the deeper climbs of
 ## 2026-08-16 would have clipped — the Sunken Warden's sigil is at 13.
 const FOOTHOLD_MAX := 16
@@ -803,7 +803,8 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 			[int(card.timed_damage * scale) if hit else 0, "Timing"]]
 		if card.type == "attack":
 			terms.append([ps.strength, "Strength"])
-			terms.append([_attack_bonus + ps.char_attack_bonus, "Bonus"])
+			terms.append([ps.char_attack_bonus, "Perk"])   # the Goblin's +2 on attacks (Nick: "say perk instead of bonus")
+			terms.append([_attack_bonus, "Relic bonus"])
 		if _condition_met(card.condition, ps, mate):
 			terms.append([int(card.condition_bonus.get("damage", 0)), cond_label])
 		terms.append([rhythm_add, "Rhythm"])
@@ -815,7 +816,7 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 			else:
 				if boss.vulnerable > 0:
 					dmg_steps.append({"op": "+", "n": str(VULN_BONUS + _mod("vuln_bonus")), "label": "Exposed"})
-				if boss.weak_point_height > 0:
+				if boss.weak_point_height > 0 and SIGIL_BONUS + _mod("sigil_bonus") > 0:
 					dmg_steps.append({"op": "+", "n": str(SIGIL_BONUS + _mod("sigil_bonus")), "label": "Weak point"})
 			if boss.block > 0:
 				dmg_steps.append({"op": "-", "n": str(boss.block), "label": "Beast Block"})
@@ -838,7 +839,7 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 	var climb_steps: Array = []
 	if climb > 0:
 		var cterms := [[card.grip, "Base Climb"], [int(card.timed_grip * scale) if hit else 0, "Timing"],
-			[ps.climb_bonus, "Hunter bonus"], [card.grip_per_rhythm * ps.rhythm, "Rhythm"]]
+			[ps.climb_bonus, "Perk"], [card.grip_per_rhythm * ps.rhythm, "Rhythm"]]
 		if _condition_met(card.condition, ps, mate):
 			cterms.append([int(card.condition_bonus.get("grip", 0)), cond_label])
 		cterms.append([rhythm_add, "Rhythm"])
