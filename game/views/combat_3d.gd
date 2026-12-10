@@ -10823,7 +10823,12 @@ func _show_hunter(slot: int) -> void:
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_detail.add_child(centre)
-	centre.add_child(load("res://ui/hunter_info.gd").panel(pl[slot], slot == _me(),
+	var info: GDScript = load("res://ui/hunter_info.gd")
+	# A card in a pile opens its full popup over the panel; closing it comes
+	# back to the panel.
+	info.set("on_card", func(face: Dictionary) -> void:
+		CardInspect.open(_overlay_root(), face))
+	centre.add_child(info.panel(pl[slot], slot == _me(),
 		get_viewport().get_visible_rect().size))
 
 

@@ -48,6 +48,9 @@ static func pile_line(names: Array) -> String:
 	return ", ".join(bits) if not bits.is_empty() else "empty"
 
 
+## What clicking a card in a pile does; the fight sets it to open the card popup.
+static var on_card: Callable
+
 static func panel(p: Dictionary, you: bool, vp: Vector2) -> PanelContainer:
 	var u := minf(vp.x / GlassHud.BASIS.x, vp.y / GlassHud.BASIS.y)
 	var w := minf(480.0 * u, vp.x * 0.92)
@@ -196,7 +199,16 @@ static func pile_section(title: String, faces: Array, width: float, u: float) ->
 static func _small_card(face: Dictionary) -> Control:
 	var full := CardView.BOX_DESKTOP_NORMAL
 	var holder := Control.new()
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Click a card for its full description (Nick, 2026-12-09). PASS, so the
+	# wheel still scrolls the panel over the cards.
+	holder.mouse_filter = Control.MOUSE_FILTER_PASS
+	holder.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	holder.gui_input.connect(func(e: InputEvent) -> void:
+		var mb := e as InputEventMouseButton
+		if mb != null and mb.pressed and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] \
+				and on_card.is_valid():
+			holder.accept_event()
+			on_card.call(face))
 	holder.custom_minimum_size = full * PILE_CARD_SCALE
 	var cv := CardView.new()
 	holder.add_child(cv)
