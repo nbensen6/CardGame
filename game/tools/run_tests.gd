@@ -5694,10 +5694,11 @@ func _test_card_upgrade_bumps_hits_but_only_for_a_real_multistrike() -> void:
 ## Card.from_dict() defaults timed_hits to 1 on every card regardless of
 ## whether it ever authors `timed` at all.
 func _test_backlog86_upgrade_reduces_timed_hits_toward_one_never_below() -> void:
-	var satchel := Content.make_card("satchel_charge")  # timed_hits 3, timed_damage 20
+	# Read off the card, not hard-coded: Card Lab retunes it (3 -> 4, 2026-12-11).
+	var satchel := Content.make_card("satchel_charge")
 	var up_satchel := satchel.upgraded_copy()
-	_expect(up_satchel.timed_hits == 2,
-		"sharpening a real timed multi-window card must make it EASIER to land — one fewer required window, not a frozen count — got %d, wanted 2" % up_satchel.timed_hits)
+	_expect(satchel.timed_hits >= 2 and up_satchel.timed_hits == satchel.timed_hits - 1,
+		"sharpening a real timed multi-window card must make it EASIER to land — one fewer required window, not a frozen count — got %d, wanted %d" % [up_satchel.timed_hits, satchel.timed_hits - 1])
 	_expect(up_satchel.timed_damage == satchel.timed_damage + 3,
 		"sanity check: the reward field still scales too, so this is proving the missing timed_hits reduction specifically, not a broken upgrade generally")
 
@@ -10104,7 +10105,8 @@ func _test_meld_carries_special_effects() -> void:
 	ps.energy = 9
 	combat.play_card(0, 0, true, 1, 2)
 	var f2: Card = ps.hand[0]
-	var arm_satchel: bool = f2.pull_ally == 3 and f2.timed and f2.timed_hits == 3 and f2.timed_damage == 20
+	var sc := Content.make_card("satchel_charge")
+	var arm_satchel: bool = f2.pull_ally == 3 and f2.timed and f2.timed_hits == sc.timed_hits and f2.timed_damage == sc.timed_damage
 	_expect(jet_mech and arm_satchel,
 		"a meld keeps BOTH cards' special effects (prepare/block_per_play/pull_ally/timed chain)")
 
@@ -10518,20 +10520,24 @@ func _test_backlog86_meld_pull_ally_takes_the_better_reach_not_the_sum() -> void
 ## read fused.timed_hits == 5 instead of 3, and nothing before this run would
 ## have caught it.
 func _test_backlog86_meld_timed_hits_takes_the_longer_chain_not_the_sum() -> void:
-	var satchel := Content.make_card("satchel_charge")  # timed_hits 3, timed_damage 20
-	var bomb := Content.make_card("bomb")  # timed_hits 2, timed_damage 12
+	# Values read off the cards (Card Lab retunes them: satchel 3 -> 4, 2026-12-11).
+	var satchel := Content.make_card("satchel_charge")
+	var bomb := Content.make_card("bomb")
+	var longer := maxi(satchel.timed_hits, bomb.timed_hits)
+	_expect(satchel.timed_hits >= 2 and bomb.timed_hits >= 2,
+		"both cards still carry a real multi-window chain, or this test cannot tell max from sum")
 	var combat := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
 	var fused := combat._meld_cards(satchel, bomb)
-	_expect(fused.timed_hits == 3,
-		"melding satchel_charge (timed_hits 3) into bomb (timed_hits 2) must take the LONGER chain (3), not their sum (5) — timed_hits is one of the deliberate maxi() fields, not a summed one, got %d" % fused.timed_hits)
-	_expect(fused.timed_damage == 32,
+	_expect(fused.timed_hits == longer,
+		"melding satchel_charge (timed_hits %d) into bomb (timed_hits %d) must take the LONGER chain (%d), not their sum — timed_hits is one of the deliberate maxi() fields, not a summed one, got %d" % [satchel.timed_hits, bomb.timed_hits, longer, fused.timed_hits])
+	_expect(fused.timed_damage == satchel.timed_damage + bomb.timed_damage,
 		"sanity check the fused card still sums the fields that ARE additive (timed_damage: 20 off satchel_charge + 12 off bomb) so this test is proving the maxi() exception, not a broken meld generally — got timed_damage=%d" % fused.timed_damage)
 
 	# and the reverse order, since a swapped a/b is exactly how a maxi()->sum
 	# regression could hide if only one argument order were ever exercised
 	var fused_swapped := combat._meld_cards(bomb, satchel)
-	_expect(fused_swapped.timed_hits == 3,
-		"timed_hits' maxi() must be order-independent — melding bomb into satchel_charge must still yield 3, got %d" % fused_swapped.timed_hits)
+	_expect(fused_swapped.timed_hits == longer,
+		"timed_hits' maxi() must be order-independent — melding bomb into satchel_charge must still yield %d, got %d" % [longer, fused_swapped.timed_hits])
 
 
 ## backlog #86 duty 3 — the last of the four deliberate maxi() fields in
