@@ -33442,12 +33442,10 @@ func _test_grappling_arm_goes_either_way() -> void:
 		mate.foothold = 5
 		_expect(combat.can_play(0, 0), "it reaches an ally 3 above (%s)" % way)
 		combat.play_card(0, 0, true, -1, -1, -1, Combat.TIMING_PERFECT, -1, way)
-		if way == "self":
-			_expect(me.foothold == 5 and mate.foothold == 5,
-				"'go' climbs you to your ally [me=%d mate=%d]" % [me.foothold, mate.foothold])
-		else:
-			_expect(me.foothold == 2 and mate.foothold == 2,
-				"'bring' pulls your ally to you [me=%d mate=%d]" % [me.foothold, mate.foothold])
+		# Never down (Nick, 2026-12-11): a higher ally is gone to whatever
+		# the pick says, so asking to bring them down still climbs you up.
+		_expect(me.foothold == 5 and mate.foothold == 5,
+			"a higher ally is never pulled down; you climb to them (%s) [me=%d mate=%d]" % [way, me.foothold, mate.foothold])
 	var far := _new_combat([_deck_of(func() -> Card: return Content.make_card("grappling_arm"), 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
 	far.players[0].foothold = 0
 	far.players[1].foothold = 9
@@ -34062,7 +34060,7 @@ func _test_hit_circle_reverse_drag_goes_out_and_back() -> void:
 func _test_hit_circle_shows_only_the_next_step() -> void:
 	_expect(HitCircle.LOOKAHEAD_STEPS >= 1 and HitCircle.LOOKAHEAD_STEPS <= 2,
 		"one or two steps past the live note are drawn, not the whole chain")
-	_expect(Combat3D.NOTE_STEP >= 150.0 and Combat3D.NOTE_REACH >= 450.0,
+	_expect(Combat3D.NOTE_STEP >= 250.0 and Combat3D.NOTE_REACH >= 750.0,
 		"notes spread across the screen, not huddled by the card")
 	_expect(Combat3D.REVERSE_DRAG_CHANCE > 0.0 and Combat3D.REVERSE_DRAG_CHANCE < 1.0,
 		"some drags go out and back, some one way")

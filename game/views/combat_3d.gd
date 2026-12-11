@@ -2814,17 +2814,17 @@ static func card_climb_for(card: Dictionary) -> int:
 ## Screen-space spacing between consecutive notes, in pixels. Nick,
 ## 2026-12-11: "make the timed events spread out across the screen more" --
 ## about four rings apart, a real move of the mouse, not a flick.
-const NOTE_STEP := 170.0
+const NOTE_STEP := 280.0   # 170 until Nick, 2026-12-11 again: "they are too close together"
 ## No note is ever further than this from the card you tapped (Nick,
 ## 2026-09-29: "add variety of where the clicks are, but don't have them far
 ## from the card"). Two and a half steps: enough room for four places to be
 ## genuinely different, never so far that your eye leaves the card.
-const NOTE_REACH := 520.0   # 230 until Nick, 2026-12-11: spread across the screen
+const NOTE_REACH := 820.0   # 230, then 520, until Nick, 2026-12-11: spread across the screen
 ## And none rises more than this above the card's middle -- so the pattern
 ## hugs the hand instead of climbing into the scene over the hunter's head.
 ## 100, not 150: opened beside the hunter, 150 put notes up at the beast's head
 ## and over its intent badge (grader, 2026-09-29).
-const NOTE_RISE := 300.0   # 100 until Nick, 2026-12-11: spread across the screen
+const NOTE_RISE := 420.0   # 100, then 300, until Nick, 2026-12-11: spread across the screen
 ## How often a drag is a reverse drag: run the road, turn at the arrow, run
 ## it back (Nick, 2026-12-11: "draw a line and then go backwards").
 const REVERSE_DRAG_CHANCE := 0.5
@@ -14495,17 +14495,12 @@ func _on_card_tapped(card: Dictionary, cv: CardView) -> void:
 		var mate_slot := 1 - me_slot
 		if ppl.size() > 1 and me_slot >= 0 and me_slot < ppl.size():
 			var mate: Dictionary = ppl[mate_slot]
-			if int(mate.get("foothold", 0)) <= int((ppl[me_slot] as Dictionary).get("foothold", 0)):
-				# Ally level or below: going is only upward, so bringing is the one way.
-				Sfx.play("card_play")
-				_client.play_card(index, true, _cmd_slot(), -1, -1, Combat.TIMING_PERFECT, -1, "ally")
-				return
-			var gc: ColorRect = load("res://ui/grapple_choice.gd").open(_overlay_root(), String(card.get("name", "")),
-				glass_short_name(Content.character_name(String(mate.get("character", "")))),
-				int((ppl[me_slot] as Dictionary).get("foothold", 0)), int(mate.get("foothold", 0)))
-			gc.picked.connect(func(way: String) -> void:
-				Sfx.play("card_play")
-				_client.play_card(index, true, _cmd_slot(), -1, -1, Combat.TIMING_PERFECT, -1, way))
+			# Only ever upward (Nick, 2026-12-11: "not have the option to pull
+			# a hunter down if they are above you"): a higher ally is gone to,
+			# a lower one brought up, so there is no choice left to ask.
+			var up := int(mate.get("foothold", 0)) > int((ppl[me_slot] as Dictionary).get("foothold", 0))
+			Sfx.play("card_play")
+			_client.play_card(index, true, _cmd_slot(), -1, -1, Combat.TIMING_PERFECT, -1, "self" if up else "ally")
 			return
 	# The Workshop (Nick, 2026-12-06): a build card offering several tools asks
 	# which one first; backing out leaves the card in hand, unplayed.
