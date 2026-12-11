@@ -12558,8 +12558,8 @@ func _fire_burst(at: Vector3, reach: float, warm := false, _travel := Vector3.ZE
 ## The beast's guard (Nick, 2026-12-11: "lava rocks come up from the lava and
 ## float around the jackal before falling back down when the jackal does its
 ## blocking animation"): GUARD_ROCKS rocks burst up out of the lava round its
-## feet, white-hot and dripping, circle it at chest height as a shield while
-## they cool, and drop back into the lava with a splash before the turn ends.
+## feet, circle it at chest height as a shield, and drop back into the lava
+## with a splash before the turn ends. Plain dark stone, no glow (Nick).
 ## `span` is the turn's length, seconds.
 const GUARD_ROCKS := 7
 const MOLTEN_ROCK := preload("res://assets/fx/molten_rock.gdshader")
@@ -12608,26 +12608,11 @@ func _guard_rocks(span: float) -> void:
 		start.y = lava_y - size
 		rock.global_position = start
 		rock.visible = false
-		# Lava dripping off it while it is hot.
-		var drip := _mote_particles(size * 0.35, 1.0, false)
-		(drip.mesh.surface_get_material(0) as ShaderMaterial).render_priority = 1
-		drip.amount = 14
-		drip.lifetime = 0.6
-		drip.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-		drip.emission_sphere_radius = size * 0.35
-		drip.direction = Vector3.DOWN
-		drip.spread = 20.0
-		drip.gravity = Vector3(0, -reach * 0.3, 0)
-		drip.initial_velocity_min = 0.0
-		drip.initial_velocity_max = reach * 0.02
-		drip.emitting = false
-		rock.add_child(drip)
 		var t0 := [0.0]
 		var tw := create_tween()
 		tw.tween_interval(delay)
 		tw.tween_callback(func() -> void:
 			rock.visible = true
-			drip.emitting = true
 			_lava_splash(Vector3(start.x, lava_y, start.z), size, reach))
 		# Up out of the lava fast, slowing into the circle.
 		tw.tween_method(func(k: float) -> void:
@@ -12636,19 +12621,15 @@ func _guard_rocks(span: float) -> void:
 			var p: Vector3 = at.call(t0[0] + k * GUARD_RISE)
 			p.y = lerpf(lava_y - size, up, 1.0 - pow(1.0 - k, 3.0))
 			rock.global_position = p
-			rock.rotate(tumble, tumble_rate * get_process_delta_time())
-			m.set_shader_parameter("heat", 1.0), 0.0, 1.0, GUARD_RISE)
-		# Round the beast, bobbing and cooling, the drips drying up.
+			rock.rotate(tumble, tumble_rate * get_process_delta_time()), 0.0, 1.0, GUARD_RISE)
+		# Round the beast, bobbing.
 		tw.tween_method(func(t: float) -> void:
 			if not is_instance_valid(rock):
 				return
 			var p: Vector3 = at.call(GUARD_RISE + t)
 			p.y = up + sin(bob + t * 3.0) * reach * 0.012
 			rock.global_position = p
-			rock.rotate(tumble, tumble_rate * 0.5 * get_process_delta_time())
-			m.set_shader_parameter("heat", lerpf(1.0, 0.25, minf(t / 1.0, 1.0)))
-			if t > 0.6:
-				drip.emitting = false, 0.0, orbit - delay, orbit - delay)
+			rock.rotate(tumble, tumble_rate * 0.5 * get_process_delta_time()), 0.0, orbit - delay, orbit - delay)
 		# Dropped: falling under its own weight back into the lava.
 		tw.tween_method(func(k: float) -> void:
 			if not is_instance_valid(rock):

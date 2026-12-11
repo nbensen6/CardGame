@@ -36,10 +36,15 @@ REM On 2026-09-01 a new class_name went in without a reimport: menu.gd could not
 REM resolve it, failed to compile, and the main menu came up with dead buttons -
 REM which looks exactly like a broken game and was one missing scan.
 REM Pull first: the cloud builder pushes to main and cannot reach this PC.
-REM A harness run killed mid-shot leaves game\override.cfg behind, and it
-REM says no_focus=true: the game then ignores the keyboard (2026-09-28, "all
-REM my keyboard inputs are not being recorded"). Clear it before every launch.
-del "%~dp0..\game\override.cfg" 2>nul
+REM game\override.cfg keeps AGENT-driven runs off Nick's screen, unfocused and
+REM silent; it says no_focus=true, which makes his game ignore the keyboard
+REM (2026-09-28, "all my keyboard inputs are not being recorded"). It used to
+REM be deleted here, which quietly disarmed every agent run after (2026-12-11).
+REM Now, as in tools\play.cmd, it is moved aside for the length of the game
+REM and put back after.
+set "OV=%ROOT%\game\override.cfg"
+set "OVSAVE=%ROOT%\game\override.cfg.playing"
+if exist "%OV%" move /y "%OV%" "%OVSAVE%" >nul
 echo === pulling
 git -C "%ROOT%" pull --rebase --autostash --quiet origin main
 
@@ -48,4 +53,5 @@ echo === reimporting
 
 echo === launching  %*
 "%GODOT%" --path "%ROOT%\game" -- %*
+if exist "%OVSAVE%" move /y "%OVSAVE%" "%OV%" >nul
 endlocal
