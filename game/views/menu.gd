@@ -22,6 +22,7 @@ const FACE := 54.0
 @onready var _status: Label = %Status
 @onready var _host_btn: Button = %HostBtn
 @onready var _join_btn: Button = %JoinBtn
+@onready var _host_lan_btn: Button = %HostLanBtn
 
 
 @onready var _solo_btn: Button = %SoloBtn
@@ -72,7 +73,8 @@ func _ready() -> void:
 	_refresh_continue()
 	_continue_btn.pressed.connect(_on_continue)
 	_solo_btn.pressed.connect(_on_solo)
-	_host_btn.pressed.connect(_on_host)
+	_host_btn.pressed.connect(func() -> void: _online("create"))
+	_host_lan_btn.pressed.connect(_on_host)
 	_join_btn.pressed.connect(_on_join)
 
 
@@ -318,8 +320,14 @@ func _on_join() -> void:
 		return
 	var ip := _ip.text.strip_edges()
 	if ip.is_empty():
-		ip = "127.0.0.1"
+		_status.text = "Type the room code your friend got from Create online game."
+		return
 	Progress.set_last_join_address(ip)
+	# A room code goes to the online server; an address (it has dots) is a
+	# friend hosting on their own PC.
+	if Online.is_room_code(ip):
+		_online("join", Online.normalize_code(ip))
+		return
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(ip, PORT)
 	if err != OK:
@@ -364,6 +372,76 @@ func _on_join() -> void:
 			+ "router may be blocking it: try Tailscale (see the guide)."))
 
 
+## Create or join a room on the online server (net/online.gd). Both players are
+## clients of it; the server runs the room's GameHost.
+func _online(action: String, code: String = "") -> void:
+	if _joining:
+		return
+	var url := Online.server_url()
+	var peer := Online.client_peer()
+	var err := peer.create_client(url)
+	if err != OK:
+		_status.text = "Could not start the connection. Error %d." % err
+		return
+	multiplayer.multiplayer_peer = peer
+	var link := _make_link()
+	# Lambdas below reach the link through this, not by capturing it: a captured
+	# node that has been freed makes Godot complain on every late callback.
+	var ctx := {"link": link}
+	_joining = true
+	_set_busy("Connecting to the game server…")
+	print("ONLINE %s %s via %s" % [action, code, url])
+	var give_up := func(why: String) -> void:
+		var l: Variant = ctx["link"]
+		if not _joining or not is_instance_valid(l):
+			return
+		_joining = false
+		(l as Node).queue_free()
+		multiplayer.multiplayer_peer = null
+		_set_busy("", false)
+		_status.text = why
+	link.room_answered.connect(func(ok: bool, got: String, why: String) -> void:
+		if not _joining:
+			return
+		if not ok:
+			give_up.call(why)
+			return
+		_joining = false
+		var transport := EnetTransport.new(ctx["link"], false)
+		Session.transport = transport
+		Session.host = null
+		Session.room = got
+		Session.client = GameClient.new(transport, multiplayer.get_unique_id())
+		if action == "create":
+			DisplayServer.clipboard_set(got)
+			Session.invite = "Room code:  %s\nIt is copied. Your friend types it into Join." % got
+		print("ONLINE in room %s as peer %d" % [got, multiplayer.get_unique_id()])
+		Session.client.join()
+		_goto_combat()
+	, CONNECT_ONE_SHOT)
+	link.hello_answered.connect(func(ok: bool, server_build: String) -> void:
+		if not _joining:
+			return
+		if not ok:
+			give_up.call("The game server runs a different version (%s, yours: %s). " % [
+				server_build, Build.stamp()] + "Get the newest download.")
+			return
+		_status.text = "Creating a game…" if action == "create" else "Joining %s…" % code
+		(ctx["link"] as NetLink).request_room(action, code, {"ascension": _ascension, "wins": Progress.total_wins()})
+	, CONNECT_ONE_SHOT)
+	multiplayer.connected_to_server.connect(func() -> void:
+		if is_instance_valid(ctx["link"]):
+			(ctx["link"] as NetLink).say_hello(Build.stamp())
+	, CONNECT_ONE_SHOT)
+	multiplayer.connection_failed.connect(func() -> void:
+		give_up.call("Could not reach the game server. Check your internet and try again.")
+	, CONNECT_ONE_SHOT)
+	# Longer than a direct join: a server that has been asleep takes a few
+	# seconds to wake.
+	get_tree().create_timer(JOIN_TIMEOUT * 2.0).timeout.connect(func() -> void:
+		give_up.call("The game server did not answer. Try again in a minute."))
+
+
 func _make_link() -> NetLink:
 	# Same node path on every peer so RPCs route: /root/NetLink.
 	var old := get_tree().root.get_node_or_null("NetLink")
@@ -384,6 +462,7 @@ func _set_busy(msg: String, busy: bool = true) -> void:
 	_status.text = msg
 	_host_btn.disabled = busy
 	_join_btn.disabled = busy
+	_host_lan_btn.disabled = busy
 	_solo_btn.disabled = busy
 
 
@@ -434,7 +513,7 @@ func _dress() -> void:
 		GlassHud.dress_glass_button(b, 12, 10.0, 0.0)
 		b.add_theme_font_override("font", GlassHud.font(600))
 		b.add_theme_font_size_override("font_size", 15)
-	for b: Button in [_tips_toggle, _reset_hints]:
+	for b: Button in [_tips_toggle, _reset_hints, _host_lan_btn]:
 		b.add_theme_font_override("font", GlassHud.font(500))
 		b.add_theme_font_size_override("font_size", 13)
 		for k in ["font_color", "font_focus_color"]:

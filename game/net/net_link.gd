@@ -52,7 +52,7 @@ func say_hello(build: String) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _hello(build: String) -> void:
 	var who := multiplayer.get_remote_sender_id()
-	var ok := build == Build.stamp()
+	var ok := Build.same_game(build, Build.stamp())
 	_welcome.rpc_id(who, ok, Build.stamp())
 	if not ok:
 		# Give the answer a moment to leave before the line is cut.
@@ -63,3 +63,28 @@ func _hello(build: String) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _welcome(ok: bool, host_build: String) -> void:
 	hello_answered.emit(ok, host_build)
+
+
+# --- rooms on the online server (Nick, 2026-12-10: net/online.gd) -----------
+
+## Server side: a client asked to create ("create") or join ("join") a room.
+signal room_requested(peer_id: int, action: String, code: String, options: Dictionary)
+## Client side: the server's answer. `error` is a sentence to show when not ok.
+signal room_answered(ok: bool, code: String, error: String)
+
+## Client: ask the server for a room. `options` carries the creator's chosen
+## difficulty, since the server has no save of its own to read it from.
+func request_room(action: String, code: String = "", options: Dictionary = {}) -> void:
+	_room.rpc_id(1, action, code, options)
+
+## Server: answer one client's room request.
+func answer_room(peer_id: int, ok: bool, code: String, error: String = "") -> void:
+	_room_answer.rpc_id(peer_id, ok, code, error)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _room(action: String, code: String, options: Dictionary) -> void:
+	room_requested.emit(multiplayer.get_remote_sender_id(), action, code, options)
+
+@rpc("authority", "call_remote", "reliable")
+func _room_answer(ok: bool, code: String, error: String) -> void:
+	room_answered.emit(ok, code, error)

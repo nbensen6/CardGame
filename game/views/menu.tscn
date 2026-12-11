@@ -127,7 +127,7 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
-text = "Host a game"
+text = "Create online game"
 
 [node name="JoinRow" type="HBoxContainer" parent="Panel/Box"]
 layout_mode = 2
@@ -138,7 +138,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "Friend's address"
+placeholder_text = "Room code"
 
 [node name="JoinBtn" type="Button" parent="Panel/Box/JoinRow"]
 unique_name_in_owner = true
@@ -153,6 +153,12 @@ layout_mode = 2
 text = ""
 horizontal_alignment = 1
 autowrap_mode = 3
+
+[node name="HostLanBtn" type="Button" parent="Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+flat = true
+text = "Or host on this PC (same Wi-Fi)"
 
 [node name="TipsRow" type="HBoxContainer" parent="Panel/Box"]
 layout_mode = 2

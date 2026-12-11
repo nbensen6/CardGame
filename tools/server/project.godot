@@ -1,0 +1,9 @@
+; The online room server's project (net/room_server.gd). tools\deploy_server.cmd
+; copies the game's rules and networking code next to this file; no art, no
+; sound and no autoloads, so it boots in a second on a tiny machine.
+config_version=5
+
+[application]
+
+config/name="TitanSlayers Rooms"
+config/features=PackedStringArray("4.7")

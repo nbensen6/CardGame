@@ -2465,6 +2465,7 @@ func _init() -> void:
 	_test_test_fight_deals_random_pool_cards()
 	_test_party_row_shows_power_chips()
 	_test_hud_shows_who_the_beast_will_hit()
+	_test_online_room_codes_and_rooms()
 	_test_frog_hud_counts_rhythm_not_burn()
 	_test_jackal_forearm_has_nothing_sticking_out()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
@@ -33624,3 +33625,59 @@ func _test_pile_cards_show_their_keywords() -> void:
 	# it needs a live viewport to lay out, so only the routing is checked here.
 	_expect(pick._picking(), "the campfire pick keeps the spinner with its confirm button")
 	pick.queue_free()
+
+
+## Nick, 2026-12-10: "build the fly.io server with room codes". The room logic
+## with no network: codes are readable and typed loosely, a room takes two
+## hunters and no more, commands only reach their own room, a dropped hunter's
+## seat survives a rejoin, and an empty room closes after a while.
+func _test_online_room_codes_and_rooms() -> void:
+	_expect(Online.is_room_code("kj4f") and Online.is_room_code(" KJ-4F "), "codes are read loosely: case, spaces, a dash")
+	_expect(not Online.is_room_code("192.168.1.5") and not Online.is_room_code("KJ0F"),
+		"an address is not a code, and 0 is never in one")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var code := Online.new_code(rng, {})
+	_expect(code.length() == Online.CODE_LEN and Online.is_room_code(code), "a new code is a valid code")
+	_expect(Build.same_game("2026-12-10.1848-bd056d9f-local", "2026-12-10.2011-bd056d9f"),
+		"two builds of one commit are the same game")
+	_expect(not Build.same_game("2026-12-10.1848-bd056d9f", "2026-12-10.1848-2cac50f9"),
+		"different commits are not")
+	_expect(Build.same_game("dev", "dev") and not Build.same_game("dev", "2026-12-10.1848-bd056d9f"),
+		"an editor run matches only itself")
+
+	var reg := RoomRegistry.new()
+	var made := reg.request(11, "create", "", {}, 0.0)
+	_expect(bool(made["ok"]) and reg.rooms.has(String(made["code"])), "create makes a room and hands back its code")
+	var c := String(made["code"])
+	_expect(not bool(reg.request(11, "create", "", {}, 0.0)["ok"]), "one peer, one room")
+	_expect(not bool(reg.request(12, "join", "ZZZZ", {}, 0.0)["ok"]), "a wrong code is refused")
+	_expect(bool(reg.request(12, "join", c.to_lower(), {}, 0.0)["ok"]), "the friend joins with the code, any case")
+	_expect(not bool(reg.request(13, "join", c, {}, 0.0)["ok"]), "a third hunter is turned away")
+	var other := String(reg.request(21, "create", "", {}, 0.0)["code"])
+	_expect(other != c, "a second room gets its own code")
+
+	var t: RoomRegistry.RoomTransport = reg.rooms[c]["transport"]
+	reg.route_command(11, {"type": "join"})
+	reg.route_command(12, {"type": "join"})
+	reg.route_command(11, {"type": "select_character", "character": "frog"})
+	reg.route_command(12, {"type": "select_character", "character": "goblin_mech"})
+	var host: GameHost = reg.rooms[c]["host"]
+	_expect(host._run != null, "both hunters joined and picked, so the room's run started")
+	var t2: RoomRegistry.RoomTransport = reg.rooms[other]["transport"]
+	_expect(t2.sent.is_empty(), "nothing from one room reaches another")
+	_expect(not t.sent.is_empty() and t.sent.all(func(m: Array) -> bool: return int(m[0]) in [11, 12]),
+		"a room only ever writes to its own two hunters")
+
+	reg.drop(12, 100.0)
+	_expect(host.paused, "a hunter dropping mid-run pauses the room's run")
+	_expect(bool(reg.request(14, "join", c, {}, 101.0)["ok"]), "the dropped hunter gets back in with the same code")
+	reg.route_command(14, {"type": "join"})
+	_expect(not host.paused and host._slot_of.get(14, -1) == 1, "and takes their old seat, so the run carries on")
+
+	reg.drop(11, 200.0)
+	reg.drop(14, 200.0)
+	reg.sweep(300.0, 600.0)
+	_expect(reg.rooms.has(c), "an empty room waits a while for its hunters")
+	reg.sweep(900.0, 600.0)
+	_expect(not reg.rooms.has(c), "and closes once it has been empty long enough")

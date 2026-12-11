@@ -51,7 +51,7 @@ func _ready() -> void:
 
 
 func _sync() -> void:
-	_show_paused(bool(_client.shared.get("paused", false)) and Session.host != null)
+	_show_paused(bool(_client.shared.get("paused", false)) and (Session.host != null or Session.room != ""))
 	var phase := String(_client.shared.get("phase", ""))
 	if phase.is_empty():
 		return
@@ -109,15 +109,19 @@ var _notice: CanvasLayer
 ## The friend's side: the host closed the game or the line dropped. Nothing
 ## more will arrive, so say so and offer the way out.
 func _on_host_lost() -> void:
-	_notice_show("Lost the connection to the host's game.")
+	if Session.room != "":
+		_notice_show("Lost the connection to the game server. Join again with code %s to pick the run back up." % Session.room)
+	else:
+		_notice_show("Lost the connection to the host's game.")
 
 
 ## The host's side: the friend dropped mid-run. The host pauses the run and
 ## keeps the seat; the friend gets it back by joining the same address.
 func _show_paused(on: bool) -> void:
 	if on:
-		_notice_show("Your friend dropped out. The run waits: they can join again with the same address.")
-	elif _notice != null and Session.host != null:
+		_notice_show("Your friend dropped out. The run waits: they can join again with %s." % (
+			"the code " + Session.room if Session.room != "" else "the same address"))
+	elif _notice != null and (Session.host != null or Session.room != ""):
 		_notice.queue_free()
 		_notice = null
 

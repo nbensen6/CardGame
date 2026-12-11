@@ -18,3 +18,21 @@ static func stamp() -> String:
 		if _stamp == "":
 			_stamp = "dev"
 	return _stamp
+
+
+## Whether two stamps are the same game. The commit decides, not the date: the
+## room server is deployed and the zip exported minutes apart from the same
+## commit, and their stamps differ only in the time they were made.
+static func same_game(a: String, b: String) -> bool:
+	if a == b:
+		return true
+	var ca := commit(a)
+	return ca != "" and ca == commit(b)
+
+
+## The commit hash inside a stamp ("2026-12-10.2011-2cac50f9-local" -> "2cac50f9"),
+## or "" for one with none ("dev").
+static func commit(s: String) -> String:
+	var re := RegEx.create_from_string("(?:^|-)([0-9a-f]{7,40})(?:-|$)")
+	var m := re.search(s)
+	return m.get_string(1) if m != null else ""
