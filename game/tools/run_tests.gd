@@ -32595,7 +32595,8 @@ func _test_titan_clips_face_the_hunters_and_join() -> void:
 ## point, a chip flinches, a stagger is never restarted mid-walk, and each
 ## move plays its own clip.
 func _test_titan_reacts_by_blow_and_move() -> void:
-	_expect(Combat3D.strike_clip(true, "idle", true) == "hit", "a weak-point blow staggers")
+	_expect(Combat3D.strike_clip(true, "idle", true) == "hit", "a big blow knocks it back")
+	_expect(Combat3D.KNOCKBACK_DAMAGE == 20, "big means 20 damage or more (Nick, 2026-12-11)")
 	_expect(Combat3D.strike_clip(false, "idle", true) == "flinch", "a chip flinches")
 	_expect(Combat3D.strike_clip(false, "flinch", true) == "flinch", "flinches can follow each other")
 	_expect(Combat3D.strike_clip(true, "recover", true) == "", "a stagger walking home is not restarted")

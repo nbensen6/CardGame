@@ -10813,13 +10813,13 @@ func _react(s: Dictionary) -> void:
 			var split := split_hits(hits, seq, _prev_hit_seq, int(plan["boss_dmg"]))
 			for k in split.size():
 				if k == 0:
-					_strike(weak)
+					_strike(weak, int(split[k]))
 					_damage_popup(int(split[k]), at, weak)
 				else:
 					# Each further hit lands a beat later, with its own number.
 					var amt := int(split[k])
 					get_tree().create_timer(HIT_GAP * k).timeout.connect(func() -> void:
-						_strike(weak)
+						_strike(weak, amt)
 						_damage_popup(amt, at + Vector3.UP * _beast_box.size.y * 0.06 * k, weak))
 			# A hunter's card just landed on the beast: that hunter lunges, and
 			# only that one. strike_slots reads who spent energy in this diff.
@@ -13087,25 +13087,30 @@ func _hide_tongue(slot: int) -> void:
 
 
 ## Which reaction a blow plays (design/JACKAL-ANIMATION.md, 3): the full
-## stagger only for the weak point, a flinch for the rest, and nothing new
-## while a stagger is still under way: restarting it mid-walk slid the hips
-## home through the blend and staggered again, so a three-card turn skated
-## the titan about. "" plays nothing.
-static func strike_clip(weak_point: bool, playing: String, has_flinch: bool) -> String:
+## stagger (the knockback) only for a hit of KNOCKBACK_DAMAGE or more, a
+## flinch for the rest, and nothing new while a stagger is still under way:
+## restarting it mid-walk slid the hips home through the blend and staggered
+## again, so a three-card turn skated the titan about. "" plays nothing.
+## It used to be any weak-point hit, so a 2-damage poke at the sigil knocked
+## the jackal back (Nick, 2026-12-11: "it should get knocked back with 20
+## damage or more").
+const KNOCKBACK_DAMAGE := 20
+static func strike_clip(big: bool, playing: String, has_flinch: bool) -> String:
 	if playing in ["hit", "recover", "death"]:
 		return ""
-	if weak_point or not has_flinch:
+	if big or not has_flinch:
 		return "hit"
 	return "flinch"
 
 
 ## A hit on the beast: recoil, a flash of light, a kick of camera shake — much
 ## bigger when it lands on the weak point.
-func _strike(weak_point: bool) -> void:
-	_beast_play(strike_clip(weak_point, _beast_anim.current_animation if _beast_anim != null else "",
+func _strike(weak_point: bool, damage: int = 0) -> void:
+	var big := damage >= KNOCKBACK_DAMAGE
+	_beast_play(strike_clip(big, _beast_anim.current_animation if _beast_anim != null else "",
 		_beast_anim != null and _beast_anim.has_animation("flinch")))
 	Sfx.play("strike_weakpoint" if weak_point else "attack")
-	_beast_punch = 1.0 if weak_point else 0.45
+	_beast_punch = 1.0 if big else 0.45   # the body's recoil: the knockback too
 	_shake = maxf(_shake, 0.85 if weak_point else 0.3)
 	_flash.position = _sigil.position if weak_point else _beast_box.get_center()
 	_flash.light_energy = 7.0 if weak_point else 2.5
@@ -13484,7 +13489,7 @@ func play_death() -> float:
 	if _beast == null or not is_inside_tree():
 		return 0.0
 	var weak := _prev_reached.has(true)
-	_strike(weak)
+	_strike(weak, maxi(_prev_hp, KNOCKBACK_DAMAGE))   # the killing blow always lands big
 	if _prev_hp > 0:
 		_damage_popup(_prev_hp, _sigil.position if weak else _beast_box.get_center(), weak)
 	var clip_len := 0.0
