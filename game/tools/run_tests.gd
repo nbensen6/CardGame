@@ -6103,8 +6103,8 @@ func _test_backlog86_face_text_explains_a_conditional_bonus() -> void:
 	_expect(sunlight_text == "Deal 5 damage. +3 per Expose. Above the sigil, deal 3 more.",
 		"a real above_sigil+damage condition explains itself on a second attack card, got: %s" % sunlight_text)
 	var aggro_text := CardView.face_text(host._deck_face(Content.make_card("draw_aggro"), 0))
-	_expect(aggro_text == "Gain 6 Block. Taunt.",
-		"Draw Aggro is just Block and Taunt, no hanging bonus (Nick, 2026-12-11), got: %s" % aggro_text)
+	_expect(aggro_text == "Gain 6 Block. Taunt. If your ally is hanging, gain 4 more Block.",
+		"a real ally_hanging+block condition explains itself after an unrelated Taunt line, got: %s" % aggro_text)
 	var safety_text := CardView.face_text(host._deck_face(Content.make_card("safety_line"), 0))
 	_expect(safety_text == "Ally gains 8 Block. If your ally is hanging, ally gains 4 more Block.",
 		"a real ally_hanging+ally_block condition explains itself on the ally-target half of the branch, got: %s" % safety_text)
