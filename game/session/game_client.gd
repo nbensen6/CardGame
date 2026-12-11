@@ -8,6 +8,8 @@ class_name GameClient
 extends RefCounted
 
 signal state_updated(shared: Dictionary, private: Dictionary)
+## The host's answer to a console line (console()).
+signal console_replied(text: String)
 
 var shared: Dictionary = {}
 var private: Dictionary = {}
@@ -125,12 +127,22 @@ func leave_shop() -> void:
 func restart() -> void:
 	_send({"type": "restart"})
 
+
+## A dev console line, run by the host (session/host_console.gd). The answer
+## comes back as console_replied.
+func console(text: String, slot: int = -1) -> void:
+	_send({"type": "console", "text": text, "slot": slot})
+
 func _send(command: Dictionary) -> void:
 	_transport.send_command(_peer_id, command)
 
 # --- Snapshots (host -> client) -------------------------------------------
 
 func _on_message(message: Dictionary) -> void:
+	if String(message.get("type", "")) == "console_reply":
+		if int(message.get("for_peer", -1)) == _peer_id:
+			console_replied.emit(String(message.get("text", "")))
+		return
 	if String(message.get("type", "")) != "snapshot":
 		return
 	if int(message.get("for_peer", -1)) != _peer_id:

@@ -230,16 +230,8 @@ static func history_append(history: PackedStringArray, text: String, cap: int) -
 ## name -> [one-line help, Callable(args: PackedStringArray) -> String].
 ## Built here rather than as a constant because the Callables bind to `self`.
 func _cmds() -> Dictionary:
-	return {
+	var out := {
 		"help": ["list these", _help],
-		# DECK first, then HAND. Nick asked for "a command to add a card to your
-		# deck" when one already existed called `own` - which is a fine word and
-		# not one anybody guesses. The obvious name goes on the thing people
-		# actually want, and the hand versions say "hand" in their names.
-		"add": ["add crescendo — add a card to your DECK, permanently", _cmd_own],
-		"own": ["same as add (kept so older notes still work)", _cmd_own],
-		"hand": ["hand crescendo,leap — REPLACE the hand you are holding", _cmd_hand],
-		"deal": ["deal crescendo — add one card to the hand you are holding", _cmd_add],
 		"restart": ["restart the game with the latest changes, back into this fight (same as F5)",
 			func(_a: PackedStringArray) -> String: return restart_game()],
 		"play": ["play 2 — play the 2nd card in your hand (timed cards land perfect)", _cmd_play],
@@ -249,15 +241,15 @@ func _cmds() -> Dictionary:
 		"borderless": ["borderless on|off — force the borderless treatment", _cmd_borderless],
 		"treatment": ["cycle framed / borderless / borderless foil / foil (same as F9)", _cmd_treatment],
 		"turn": ["turn 0.6 | off — pin a 3D window to one view", _cmd_turn],
-		"energy": ["energy 9 — set your energy this turn", _cmd_energy],
-		"power": ["power old_grudge 2 — put a power in play for you, N stacks", _cmd_power],
-		"climb": ["climb 4 — set your Height", _cmd_climb],
-		"hp": ["hp 10 — set your HP; hp beast 15 — set the beast's", _cmd_hp],
-		"beast": ["beast thrasher — swap the thing you are fighting", _cmd_beast],
 		"deck": ["open the deck screen (same as clicking the pile counts)", _cmd_deck],
 		"card": ["card 3 140 up — the Nth card, spun N degrees, `up` for its upgrade", _cmd_card],
 		"clear": ["wipe the output", _cmd_clear],
 	}
+	# The commands that change the game itself run where the game lives: here
+	# solo or hosting, on the server online (session/host_console.gd).
+	for k in HostConsole.COMMANDS:
+		out[k] = [HostConsole.COMMANDS[k], _host_cmd.bind(k)]
+	return out
 
 
 func run(text: String) -> String:
@@ -317,33 +309,8 @@ func _push() -> void:
 	Session.host._broadcast_state()
 
 
-func _cmd_hand(a: PackedStringArray) -> String:
-	var why := _need_combat()
-	if why != "":
-		return why
-	if a.is_empty():
-		return "hand <id>[,<id>...]"
-	var cards := _make(" ".join(a))
-	if cards.is_empty():
-		return "no card matched"
-	_combat().players[_slot()].hand = cards
-	_combat().deal_offers(_combat().players[_slot()])
-	_push()
-	return "dealt %d card(s) to hunter %d" % [cards.size(), _slot()]
 
 
-func _cmd_add(a: PackedStringArray) -> String:
-	var why := _need_combat()
-	if why != "":
-		return why
-	var cards := _make(" ".join(a))
-	if cards.is_empty():
-		return "no card matched"
-	for c in cards:
-		_combat().players[_slot()].hand.append(c)
-	_combat().deal_offers(_combat().players[_slot()])
-	_push()
-	return "added %d card(s)" % cards.size()
 
 
 ## Nick, 2026-12-08: "is there a way to refresh the game for the changes
@@ -396,17 +363,10 @@ func _cmd_play(a: PackedStringArray) -> String:
 ## Card with no id when it does not recognise one, which on the table looks
 ## like a rendering bug rather than a typo.
 func _make(text: String) -> Array:
-	var out: Array = []
-	for raw in text.replace(",", " ").split(" ", false):
-		var id := String(raw).strip_edges()
-		if id == "":
-			continue
-		var c := Content.make_card(id)
-		if c.id == "":
-			_say("[color=#e08a6a]  unknown card: %s[/color]" % id)
-			continue
-		out.append(c)
-	return out
+	var made := HostConsole._make(text)
+	if String(made["warn"]) != "":
+		_say("[color=#e08a6a]  %s[/color]" % String(made["warn"]).strip_edges())
+	return made["cards"]
 
 
 func _cmd_find(a: PackedStringArray) -> String:
@@ -469,116 +429,14 @@ func _cmd_turn(a: PackedStringArray) -> String:
 	return "turn pinned to %.2f" % CardView.force_turn
 
 
-func _cmd_energy(a: PackedStringArray) -> String:
-	var why := _need_combat()
-	if why != "":
-		return why
-	if a.is_empty():
-		return "energy <n>"
-	_combat().players[_slot()].energy = int(String(a[0]).to_int())
-	_push()
-	return "energy %d" % _combat().players[_slot()].energy
 
 
-## Puts a power card in play for the hunter you hold, the way playing it does
-## (Combat.play_card's power branch), N times. For seeing the party panel's
-## power chips without hunting for the card.
-func _cmd_power(a: PackedStringArray) -> String:
-	var why := _need_combat()
-	if why != "":
-		return why
-	if a.is_empty():
-		return "power <card id> [stacks]"
-	var card := Content.make_card(String(a[0]))
-	if card.id == "" or card.type != "power":
-		return "%s is not a power card" % a[0]
-	var n := maxi(1, int(String(a[1]).to_int())) if a.size() > 1 else 1
-	var ps: PlayerState = _combat().players[_slot()]
-	var entry: Dictionary = ps.powers.get(card.id, {"stacks": 0, "value": 0})
-	entry["stacks"] = int(entry.get("stacks", 0)) + n
-	entry["value"] = int(entry.get("value", 0)) + card.power_value * n
-	entry["effect"] = card.power_effect
-	entry["name"] = card.name
-	entry["text"] = card.text
-	entry["hits_all_enemies"] = card.hits_all_enemies
-	ps.powers[card.id] = entry
-	_push()
-	return "%s x%d in play" % [card.name, int(entry["stacks"])]
 
 
-func _cmd_climb(a: PackedStringArray) -> String:
-	var why := _need_combat()
-	if why != "":
-		return why
-	if a.is_empty():
-		return "climb <n>"
-	_combat().players[_slot()].foothold = clampi(int(String(a[0]).to_int()), 0, Combat.FOOTHOLD_MAX)
-	# backlog #86 duty 2: this used to write `foothold` straight and never call
-	# _track_climb() -- the same "two copies of one truth" gap _cmd_beast was
-	# already patched for above, but for highest_climb instead of adds. Every
-	# real foothold-raising path (play_card's grip/targets_hold branches,
-	# use_potion's climb effect, the jetpack's _resolve_prepared, and
-	# _handle_power_effects' poison_lift branch) calls _track_climb() right
-	# after, which is the ONLY place combat.highest_climb -- the sole source
-	# Run.sync() reads for the run-end "highest climb" stat -- ever advances.
-	# Skipping it here let a console `climb 16` put a hunter at the sigil while
-	# highest_climb silently stayed at its old value, so the run summary and
-	# saved history under-reported the peak even though every live query
-	# (is_secure, sigil_reached, next_safe_height) stayed correct.
-	_combat()._track_climb()
-	_push()
-	return "hunter %d is at Height %d" % [_slot(), _combat().players[_slot()].foothold]
 
 
-func _cmd_hp(a: PackedStringArray) -> String:
-	var why := _need_combat()
-	if why != "":
-		return why
-	if a.is_empty():
-		return "hp <n> | hp beast <n>"
-	if String(a[0]).to_lower() == "beast":
-		if a.size() < 2:
-			return "hp beast <n>"
-		var b := _combat().boss
-		b.hp = clampi(String(a[1]).to_int(), 1, b.max_hp)
-		_push()
-		return "%s is at %d / %d" % [b.name, b.hp, b.max_hp]
-	var c: Combatant = _combat().players[_slot()].combatant
-	c.hp = clampi(String(a[0]).to_int(), 1, c.max_hp)
-	_push()
-	return "hunter %d is at %d / %d" % [_slot(), c.hp, c.max_hp]
 
 
-func _cmd_beast(a: PackedStringArray) -> String:
-	var why := _need_combat()
-	if why != "":
-		return why
-	if a.is_empty():
-		return "beast <id>"
-	var id := String(a[0]).strip_edges()
-	# Asked of the LIST, not of the result. build_boss cannot fail: an unknown
-	# id gives back a Boss called "Titan" with 1 HP, which would drop you into a
-	# fight you win by breathing on it and look like a bug in the beast data.
-	if not (id in Content.list_boss_ids()):
-		return "no such beast: %s\n[color=#6f7684]%s[/color]" % [
-			id, ", ".join(Content.list_boss_ids())]
-	var b := Content.build_boss(id)
-	_combat().boss = b
-	# backlog #86 duty 2: this used to leave `adds` exactly as the PREVIOUS
-	# beast left them -- Combat._init() is the only other place `adds` is ever
-	# assigned (Content.build_boss_adds(boss.id), combat.gd:131), so a plain
-	# `boss = b` here is the same "two copies of one truth" gap the reward-roll
-	# and campfire-heal fixes above have already closed elsewhere: `boss.id`
-	# and `adds` are supposed to name the SAME beast and nothing kept them in
-	# sync on this path. Swapping FROM root_lurker (the one beast with an add,
-	# Root Tendril) TO any other beast left its Root Tendril standing in the
-	# new fight, still targetable and still attacking, with no relation to the
-	# beast now on screen; swapping the other way left `adds` empty in a fight
-	# whose data says it should have one. Rebuilding here the exact same way
-	# _init() does keeps the two in lockstep whichever direction the swap goes.
-	_combat().adds = Content.build_boss_adds(id)
-	_push()
-	return "now fighting %s" % b.name
 
 
 func _cmd_deck(_a: PackedStringArray) -> String:
@@ -601,36 +459,43 @@ func _cmd_deck(_a: PackedStringArray) -> String:
 ## Add to the DECK rather than the hand. `hand` and `deal` change what you are
 ## holding this turn and are gone at the end of it; this changes what you OWN,
 ## which is what the deck screen shows and what survives the fight.
-func _cmd_own(a: PackedStringArray) -> String:
-	if Session.host == null or Session.host._run == null:
-		return "no host on this machine"
-	if a.is_empty():
-		return "own <id>[,<id>...]"
-	var cards := _make(" ".join(a))
-	if cards.is_empty():
-		return "no card matched"
-	var deck: Array = Session.host._run.decks[_slot()]
-	for c in cards:
-		deck.append(c)
-	_push()
-	# If the deck screen is open, it is showing a snapshot taken before this
-	# card existed. Reopen it rather than leaving you looking at a list that is
-	# quietly one card short of the truth.
-	#
-	# close_now() rather than a bare free(): the open DeckView could just as
-	# easily be a campfire/trader PICKER as a plain browse screen, and freeing
-	# it without firing `closed` leaves the opener's own "a picker is open"
-	# flag (_deck_pick/_shop_pick in location_3d.gd) stale -- the exact
-	# two-copies-of-one-truth bug `closed` exists to prevent, reached through
-	# a path that bypassed it (backlog #86 duty 2).
+## A command for the game itself (HostConsole). Run on the host when this PC is
+## it; otherwise sent to the host (the online server, or a friend hosting) and
+## its answer printed when it comes back.
+func _host_cmd(a: PackedStringArray, name: String) -> String:
+	var text := (name + " " + " ".join(a)).strip_edges()
+	if Session.host != null:
+		var said := HostConsole.run(Session.host, _slot(), text)
+		if name in ["own", "add"]:
+			_reopen_deck()
+		return said
+	var view := get_parent()
+	var client: GameClient = view.get("_client") if view != null else null
+	if client == null:
+		return "no host on this machine — the console only works solo or as the host"
+	if not client.console_replied.is_connected(_on_host_reply):
+		client.console_replied.connect(_on_host_reply)
+	client.console(text, _slot())
+	return "[color=#6f7684]sent to the game server…[/color]"
+
+
+func _on_host_reply(text: String) -> void:
+	if is_instance_valid(_out):
+		_say(text)
+	if _refresh.is_valid():
+		_refresh.call()
+
+
+## The deck screen shows a snapshot; after `own` adds a card, reopen it so it
+## is not quietly one card short. close_now() rather than free(), so a
+## campfire/trader picker's own "a picker is open" flag is cleared too.
+func _reopen_deck() -> void:
 	var view := get_parent()
 	var dv := view.get_node_or_null("DeckView") if view != null else null
 	if dv != null:
 		dv.call("close_now")
 		if view.has_method("open_deck"):
 			view.call("open_deck")
-	return "added %d card(s) to hunter %d's deck (%d cards)" % [
-		cards.size(), _slot(), deck.size()]
 
 
 func _cmd_card(a: PackedStringArray) -> String:

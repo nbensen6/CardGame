@@ -97,6 +97,14 @@ func _on_command(peer_id: int, command: Dictionary) -> void:
 	match String(command.get("type", "")):
 		"join":
 			_handle_join(peer_id)
+		"console":
+			# The dev console, run here because this is where the game lives
+			# (session/host_console.gd). Online that is the room server.
+			var cs := _acting_slot(peer_id, command)
+			if cs < 0:
+				cs = int(command.get("slot", 0))
+			var said := HostConsole.run(self, cs, String(command.get("text", "")))
+			_transport.send_to(peer_id, {"type": "console_reply", "for_peer": peer_id, "text": said})
 		"select_character":
 			if _run == null:
 				var char_id := String(command.get("character", ""))
