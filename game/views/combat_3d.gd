@@ -12101,13 +12101,11 @@ func _flames(size: float, amount: int, life: float) -> CPUParticles3D:
 	return p
 
 
-## The fire painted by Meshy (Nick, 2026-12-11: "fireball still looks low
-## quality ... use meshy"), cut to textures by tools/fire_vfx_prep.gd and
-## drawn by assets/fx/fire.gdshader: a turning, boiling fireball sprite and a
-## flame texture that wraps round a hunter as a wall of fire.
+## The jackal's fire: assets/fx/fire.gdshader computes the ball and the wall
+## of fire from noise (Nick, 2026-12-11: painted sprites read "really low
+## quality"); the flame particles are patches of Meshy's painted flames, cut
+## by tools/fire_vfx_prep.gd.
 const FIRE_SHADER := preload("res://assets/fx/fire.gdshader")
-const FIRE_CORE := preload("res://assets/fx/fire_core.png")
-const FIRE_FLAMES := preload("res://assets/fx/fire_flames.png")
 const FIRE_PUFF := preload("res://assets/fx/fire_puff.png")
 static var _fire_shader_front: Shader = null
 
@@ -12127,20 +12125,18 @@ static func fire_material(mode: int, seed: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = FIRE_SHADER
 	m.set_shader_parameter("mode", mode)
-	m.set_shader_parameter("core_tex", FIRE_CORE)
-	m.set_shader_parameter("flame_tex", FIRE_FLAMES)
 	m.set_shader_parameter("seed", seed)
 	m.render_priority = 2
 	return m
 
 
-## A turning fireball sprite `size` across.
-func _fire_sprite(size: float, spin: float, seed: float) -> MeshInstance3D:
+## A boiling fireball `size` across, facing the camera.
+func _fire_sprite(size: float, speed: float, seed: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE * size
 	var m := fire_material(0, seed)
-	m.set_shader_parameter("spin", spin)
+	m.set_shader_parameter("speed", speed)
 	q.material = m
 	mi.mesh = q
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -12169,13 +12165,14 @@ func _throw_fire(slot: int, flight: float, charge := 0.0, warm := false) -> void
 	ball.name = "Fireball"
 	add_child(ball)
 	ball.global_position = from
-	# Two painted fireballs turning against each other: a bright inner one
-	# and a looser outer one, so the swirl never reads as a flat picture.
+	# A white-hot ball boiling out into flame tongues, inside a looser,
+	# half-burned outer layer, so its edge is ragged fire rather than a rim.
 	var seed := randf()
-	var glow := _fire_sprite(r * 4.4, -1.2, seed + 0.5)
-	(glow.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("strength", 0.6)
+	var glow := _fire_sprite(r * 5.0, 0.8, seed + 0.5)
+	(glow.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("strength", 0.55)
+	(glow.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("burn", 0.3)
 	ball.add_child(glow)
-	var core := _fire_sprite(r * 3.0, 2.2, seed)
+	var core := _fire_sprite(r * 3.4, 1.3, seed)
 	(core.mesh.surface_get_material(0) as ShaderMaterial).render_priority = 3
 	ball.add_child(core)
 	var cm := core.mesh.surface_get_material(0) as ShaderMaterial
@@ -12241,14 +12238,22 @@ func _throw_fire(slot: int, flight: float, charge := 0.0, warm := false) -> void
 		Sfx.play("fireball")
 	tw.tween_method(func(k: float) -> void:
 		if is_instance_valid(ball):
-			ball.global_position = fire_arc(start[0], to, k), 0.0, 1.0, flight)
+			ball.global_position = fire_arc(start[0], to, k)
+			# Arriving, the ball is drawn over the hunter it is flying into:
+			# otherwise their body cuts a dark hole out of its white-hot middle.
+			if k > 0.75 and cm.shader == FIRE_SHADER:
+				cm.shader = fire_shader_front()
+				gm.shader = fire_shader_front(), 0.0, 1.0, flight)
 	tw.tween_callback(func() -> void:
 		_fire_burst(to, reach, warm, to - start[0])
 		core.visible = false
 		glow.visible = false
 		light.visible = false
 		trail.emitting = false
-		body.emitting = false)
+		body.emitting = false
+		# The flames boiling off it would linger as a ball round the hunter
+		# (it read as a red disc with the hunter in it); the blast takes over.
+		body.visible = false)
 	tw.tween_interval(maxf(trail.lifetime, body.lifetime) + 0.1)
 	tw.tween_callback(ball.queue_free)
 
@@ -12342,8 +12347,9 @@ func _fire_burst(at: Vector3, reach: float, warm := false, travel := Vector3.ZER
 	out.tween_callback(func() -> void:
 		if is_instance_valid(burn):
 			burn.emitting = false)
-	# The ball bursts: the painted fireball blown up and thinned out.
-	var puff := _fire_sprite(reach * 0.09, 3.0, randf())
+	# The ball bursts: blown up to several times its size while it burns
+	# away from the outside in.
+	var puff := _fire_sprite(reach * 0.1, 2.0, randf())
 	var pm := puff.mesh.surface_get_material(0) as ShaderMaterial
 	pm.render_priority = 3
 	fx.add_child(puff)
@@ -12355,8 +12361,8 @@ func _fire_burst(at: Vector3, reach: float, warm := false, travel := Vector3.ZER
 	var pop := create_tween()
 	pop.tween_property(puff, "scale", Vector3.ONE * 1.8, 0.4).from(Vector3.ONE * 0.4) \
 		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	pop.parallel().tween_method(func(v: float) -> void: pm.set_shader_parameter("strength", v),
-		1.0, 0.0, 0.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	pop.parallel().tween_method(func(v: float) -> void: pm.set_shader_parameter("burn", v),
+		0.0, 1.0, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	# A wall of fire standing round the hunter, flames climbing it, that
 	# flares up, burns for FIRE_LINGER and dies down.
 	var wall := MeshInstance3D.new()
