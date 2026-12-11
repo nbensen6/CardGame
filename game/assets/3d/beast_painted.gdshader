@@ -27,9 +27,15 @@ uniform vec4 rim_color : source_color = vec4(1.0, 0.6, 0.3, 1.0);
 uniform float rim_gain = 0.35;
 // A hit: everything pushed toward white (combat_3d._hit_flash).
 uniform float hit_flash = 0.0;
+// Read the full-size texture only, never a mip. Meshy packs differently
+// coloured UV islands a few texels apart, so at a hunter's distance the mips
+// mix the toes' yellow into the body's seams and every seam draws as a line
+// (Nick, 2026-12-10: "i can see lines in the frog"). Fine for a flat-painted
+// body; a detailed texture would shimmer, so it is opt-in per model.
+uniform bool tex_lod0 = false;
 
 void fragment() {
-	vec3 c = texture(albedo_tex, UV).rgb;
+	vec3 c = tex_lod0 ? textureLod(albedo_tex, UV, 0.0).rgb : texture(albedo_tex, UV).rgb;
 	vec3 base = (c + lift) * brightness * tint.rgb;
 	float orange = smoothstep(lava_from, lava_to, c.r - c.b);
 	float bright = smoothstep(lava_bright - 0.15, lava_bright + 0.2, max(c.r, c.g));

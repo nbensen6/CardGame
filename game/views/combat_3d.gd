@@ -221,7 +221,7 @@ const SURFACE_FINISH := {
 		# Matte and painted like the jackal (style sheet rule 7), not toon
 		# bands. No seams: its yellow belly would read as lava, so lava_gain 0.
 		"painted": true, "paint": {"lift": 0.0, "brightness": 1.0, "roughness": 0.9,
-			"specular_amount": 0.1, "lava_gain": 0.0,
+			"specular_amount": 0.1, "lava_gain": 0.0, "tex_lod0": true,
 			"rim_color": Color(1.0, 0.75, 0.55), "rim_gain": 0.25}},
 	# Design C, the crowned titan (2026-12-04): Meshy paints it near-black basalt
 	# with orange seams, so it keeps its painted detail (low tex_soften), and a
