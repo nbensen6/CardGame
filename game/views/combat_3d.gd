@@ -3528,13 +3528,18 @@ func _process(delta: float) -> void:
 			if _beast_anim != null and _beast_anim.has_animation(_enemy_clip):
 				lk = float(_beast_anim.get_animation(_enemy_clip).get_meta("lunge", lk))
 			lunge = beast_lunge(_enemy_t, _enemy_beats) * lk
-		_beast.position.z = _drawn_back_z() - _beast_punch * 0.35 + lunge * _lunge_gap
+		var off_z := -_beast_punch * 0.35 + lunge * _lunge_gap
 		# Toward the hunter it bites, not straight down the camera's line: seen
 		# from behind a hunter a lunge straight at the lens only grows.
-		_beast.position.x = _beast_x() + maxf(lunge, 0.0) / BEAST_REACH * _lunge_x
+		var off_x := maxf(lunge, 0.0) / BEAST_REACH * _lunge_x
 		# Pitched about its feet: head back while it rears, head down and jaw
 		# at the hunters while it drives in.
-		_beast.rotation.x = beast_lunge_pitch(lunge)
+		var pitch := beast_lunge_pitch(lunge)
+		# Props are solid: the move stops short where the body would enter one.
+		var k := _beast_clear_k(off_x, off_z, pitch)
+		_beast.position.z = _drawn_back_z() + off_z * k
+		_beast.position.x = _beast_x() + off_x * k
+		_beast.rotation.x = pitch * k
 	_beast_punch = maxf(0.0, _beast_punch - delta * 3.5)
 	_last_popup_guard = maxf(0.0, _last_popup_guard - delta)
 	for i in range(_hunters.size()):
@@ -8684,7 +8689,8 @@ static func route_between_rungs(rungs: Array, from_foot: int, to_foot: int) -> A
 func _hop(tw: Tween, node: Node3D, body: Node3D, from: Vector3, to: Vector3,
 		step: float) -> void:
 	var arc := hop_arc(from, to, step)
-	var apex: Vector3 = arc["apex"]
+	# Props are solid: an arc that would pass through one goes over it.
+	var apex: Vector3 = _hop_apex_over_props(node, from, to, arc["apex"])
 	var rise: float = arc["rise"]
 	var hang: float = arc["hang"]
 	var fall: float = arc["fall"]
@@ -11542,6 +11548,231 @@ static func beast_lunge(t: float, beats: Dictionary) -> float:
 		return BEAST_REACH
 	var back := (t - settle) / maxf(hand - settle, 0.001)
 	return BEAST_REACH * (1.0 - back) * (1.0 - back)
+
+
+# --- Props are solid ---------------------------------------------------------
+# Nick, 2026-12-11: "can we add collision mechanics so the players and beast
+# dont mesh into assets in the game". No physics engine: every rock, spire and
+# climb stone in the arena scene is a box (its world bounds), gathered once per
+# arena. The beast's lunge and rear stop short where its body would enter a box
+# it was clear of at rest, and a hunter's hop rises over any box in its way.
+# Boxes are generous, so both err on the side of stopping early. Measured on
+# the jackal: its wind-up rear pushed its back into the rock cluster behind it.
+
+## A mesh wider or deeper than this (metres) is floor, a lava sheet or the
+## cliff ring round the sky, not a prop anyone could walk into.
+const SOLID_MAX_SPAN := 80.0
+## A mesh whose top is under this height (world y) is lava-level dressing
+## (bubbles, crust): the beast wades in it and the hunters jump over it.
+const SOLID_MIN_TOP := 2.0
+## The hunter's box for the hop check: half-width and height, from the feet.
+const HOP_SOLID_R := HUNTER_HEIGHT * 0.5
+const HOP_SOLID_H := HUNTER_HEIGHT
+## How much higher a blocked hop's apex goes per try, and how many tries.
+const HOP_LIFT_STEP := 1.0
+const HOP_LIFT_TRIES := 48
+
+var _solids: Array = []
+var _solids_of: Object = null
+## [skeleton, pad below, pad above] for _beast_local_box.
+var _beast_skin: Array = []
+
+
+## The world boxes of every solid prop under `root`: a shadow-casting mesh
+## no bigger than SOLID_MAX_SPAN across whose top stands over SOLID_MIN_TOP.
+## Haze quads cast no shadow; the Lighting rig has no meshes worth a box.
+static func prop_solids(root: Node) -> Array:
+	var out: Array = []
+	if root != null:
+		_gather_solids(root, out)
+	return out
+
+
+static func _gather_solids(n: Node, out: Array) -> void:
+	if n.name == "Lighting":
+		return
+	var mi := n as MeshInstance3D
+	if mi != null and mi.mesh != null and mi.is_visible_in_tree() \
+			and mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		var bb := mi.global_transform * mi.get_aabb()
+		if bb.size.x < SOLID_MAX_SPAN and bb.size.z < SOLID_MAX_SPAN and bb.end.y > SOLID_MIN_TOP:
+			out.append(bb)
+	for c in n.get_children(true):
+		_gather_solids(c, out)
+
+
+static func hits_solid(box: AABB, solids: Array) -> bool:
+	for s in solids:
+		if (s as AABB).intersects(box):
+			return true
+	return false
+
+
+## How much of a move (0..1) a box can make before it enters a solid it was
+## clear of at the start. `box_at` maps a fraction of the move to the box
+## there. Sampled along the way first, so a thin solid is not stepped over.
+static func clear_fraction(box_at: Callable, solids: Array) -> float:
+	var start: AABB = box_at.call(0.0)
+	var live: Array = []
+	for s in solids:
+		if not (s as AABB).intersects(start):
+			live.append(s)
+	if live.is_empty():
+		return 1.0
+	var hi := -1.0
+	for i in range(1, 9):
+		if hits_solid(box_at.call(i / 8.0), live):
+			hi = i / 8.0
+			break
+	if hi < 0.0:
+		return 1.0
+	var lo := hi - 1.0 / 8.0
+	for _i in 8:
+		var mid := (lo + hi) * 0.5
+		if hits_solid(box_at.call(mid), live):
+			hi = mid
+		else:
+			lo = mid
+	return lo
+
+
+## Where a hop is at `t` (0..1 of the flight), the same path _hop tweens:
+## x/z linear, y eased up to the apex over 0.46, held to 0.60, falling after.
+static func hop_point(from: Vector3, to: Vector3, apex: Vector3, t: float) -> Vector3:
+	var p := from.lerp(to, t)
+	if t < 0.46:
+		var u := t / 0.46
+		p.y = lerpf(from.y, apex.y, 1.0 - (1.0 - u) * (1.0 - u))
+	elif t < 0.6:
+		p.y = apex.y
+	else:
+		var w := (t - 0.6) / 0.4
+		p.y = lerpf(apex.y, to.y, w * w)
+	return p
+
+
+static func hunter_box_at(p: Vector3) -> AABB:
+	return AABB(p - Vector3(HOP_SOLID_R, 0.0, HOP_SOLID_R),
+		Vector3(HOP_SOLID_R * 2.0, HOP_SOLID_H, HOP_SOLID_R * 2.0))
+
+
+## Whether a hop along this arc passes through a solid. The stones it leaves
+## from and lands on are its own footing, not in the way.
+static func hop_hits_solid(from: Vector3, to: Vector3, apex: Vector3, solids: Array) -> bool:
+	var live := _solids_off_footing(from, to, solids)
+	for i in range(1, 40):
+		if hits_solid(hunter_box_at(hop_point(from, to, apex, i / 40.0)), live):
+			return true
+	return false
+
+
+static func _solids_off_footing(from: Vector3, to: Vector3, solids: Array) -> Array:
+	var live: Array = []
+	var a := hunter_box_at(from).grow(0.1)
+	var b := hunter_box_at(to).grow(0.1)
+	for s in solids:
+		if not (s as AABB).intersects(a) and not (s as AABB).intersects(b):
+			live.append(s)
+	return live
+
+
+## The apex a hop needs to clear every solid: `apex` itself when the arc is
+## already clear, otherwise raised a step at a time until it is.
+static func hop_clear_apex(from: Vector3, to: Vector3, apex: Vector3, solids: Array) -> Vector3:
+	var a := apex
+	for _i in HOP_LIFT_TRIES:
+		if not hop_hits_solid(from, to, a, solids):
+			return a
+		a.y += HOP_LIFT_STEP
+	return a
+
+
+## This fight's solids, gathered once per arena. A fight with no arena scene
+## has none, and nothing here changes how it moves.
+func _arena_solids() -> Array:
+	if _solids_of != _arena:
+		_solids_of = _arena
+		_solids = prop_solids(_arena) if _arena != null and is_instance_valid(_arena) else []
+	return _solids
+
+
+func _hop_apex_over_props(node: Node3D, from: Vector3, to: Vector3, apex: Vector3) -> Vector3:
+	var solids := _arena_solids()
+	var parent := node.get_parent() as Node3D if node != null else null
+	if solids.is_empty() or parent == null:
+		return apex
+	var xf := parent.global_transform
+	var lifted := hop_clear_apex(xf * from, xf * to, xf * apex, solids)
+	return xf.affine_inverse() * lifted
+
+
+## The beast's posed body box in its own node's space, this frame. Baking
+## the skinned mesh is exact but costs ~60 ms, so it runs once per beast: the
+## gap it finds between the mesh and its bones pads the bones' own box, which
+## follows the clip every frame for almost nothing.
+func _beast_local_box() -> AABB:
+	var sk := _beast_skin[0] as Skeleton3D if not _beast_skin.is_empty() else null
+	if sk == null or not is_instance_valid(sk) or not _beast.is_ancestor_of(sk):
+		_beast_skin.clear()
+		sk = _beast.find_child("Skeleton3D", true, false) as Skeleton3D
+		if sk == null or sk.get_bone_count() == 0:
+			return AABB()
+		var bones := _bone_box(sk)
+		var mesh := AABB()
+		var first := true
+		var inv := _beast.global_transform.affine_inverse()
+		for m in sk.find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			if mi.mesh == null or mi.skin == null:
+				continue
+			var posed := mi.bake_mesh_from_current_skeleton_pose()
+			if posed == null:
+				continue
+			var bb := (inv * mi.global_transform) * posed.get_aabb()
+			mesh = bb if first else mesh.merge(bb)
+			first = false
+		if first:
+			mesh = bones
+		# Per side: how far the skin reaches past the outermost bone.
+		_beast_skin = [sk, (bones.position - mesh.position).max(Vector3.ZERO),
+			(mesh.end - bones.end).max(Vector3.ZERO)]
+	var lo: Vector3 = _beast_skin[1]
+	var hi: Vector3 = _beast_skin[2]
+	var b := _bone_box(sk)
+	return AABB(b.position - lo, b.size + lo + hi)
+
+
+## The skeleton's bones, as a box in the beast node's own space.
+func _bone_box(sk: Skeleton3D) -> AABB:
+	var xf := _beast.global_transform.affine_inverse() * sk.global_transform
+	var out := AABB(xf * sk.get_bone_global_pose(0).origin, Vector3.ZERO)
+	for i in range(1, sk.get_bone_count()):
+		out = out.expand(xf * sk.get_bone_global_pose(i).origin)
+	return out
+
+
+## How much of this frame's lunge, rear and recoil the beast can make (0..1)
+## before its body enters a prop it was clear of at rest.
+func _beast_clear_k(off_x: float, off_z: float, pitch: float) -> float:
+	if _beast == null or (absf(off_x) < 0.001 and absf(off_z) < 0.001 and absf(pitch) < 0.0001):
+		return 1.0
+	var solids := _arena_solids()
+	var parent := _beast.get_parent() as Node3D
+	if solids.is_empty() or parent == null:
+		return 1.0
+	var local := _beast_local_box()
+	if local.size == Vector3.ZERO:
+		return 1.0
+	var pxf := parent.global_transform
+	var rest := Vector3(_beast_x(), _beast.position.y, _drawn_back_z())
+	var rot := _beast.rotation
+	var sc := _beast.scale
+	var box_at := func(f: float) -> AABB:
+		var b := Basis.from_euler(Vector3(pitch * f, rot.y, rot.z)) * Basis.from_scale(sc)
+		var o := rest + Vector3(off_x * f, 0.0, off_z * f)
+		# A little room, so the next frame's pose can't carry it in.
+		return ((pxf * Transform3D(b, o)) * local).grow(0.25)
+	return clear_fraction(box_at, solids)
 
 
 ## Whether this snapshot is the beast's turn resolving: same fight, the round

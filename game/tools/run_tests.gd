@@ -2839,6 +2839,11 @@ func _finish_with_deferred_tests() -> void:
 	_test_intent_badge_clears_the_other_hunter_too()
 	_test_intent_badge_icon_is_big_and_red_on_hostile_moves()
 	_test_intent_badge_sits_in_a_fixed_hud_slot()
+	# Nick, 2026-12-11: "collision mechanics so the players and beast dont
+	# mesh into assets". Props are boxes; the beast stops short, hops go over.
+	_test_props_are_solid_a_moving_box_stops_short_of_a_rock()
+	_test_props_are_solid_a_hop_goes_over_a_pillar_in_its_way()
+	_test_props_are_solid_jackal_arena_keeps_hunter_spots_and_hops_clear()
 
 	print("")
 	if _failures == 0:
@@ -33805,3 +33810,71 @@ func _test_drawn_cards_are_told_apart() -> void:
 	for u in uids:
 		uniq[u] = true
 	_expect(uniq.size() == uids.size(), "and no two copies share one")
+
+
+## The beast's lunge rule, with no scene: a box driven at a wall stops before
+## it, a rock it already touched at rest never freezes it, and with nothing in
+## the way it makes the whole move.
+func _test_props_are_solid_a_moving_box_stops_short_of_a_rock() -> void:
+	var body := AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2))
+	var wall := AABB(Vector3(-5, 0, 6), Vector3(10, 5, 1))
+	var drive := func(f: float) -> AABB: return AABB(body.position + Vector3(0, 0, 10.0 * f), body.size)
+	var k: float = Combat3D.clear_fraction(drive, [wall])
+	_expect(k < 1.0 and not (drive.call(k) as AABB).intersects(wall),
+		"a body driven at a rock stops before it (got %.3f of the move)" % k)
+	_expect(k > 0.35, "and stops close to it, not at once (%.3f, the wall is half way)" % k)
+	var thin := AABB(Vector3(-5, 0, 3), Vector3(10, 5, 0.05))
+	var kt: float = Combat3D.clear_fraction(drive, [thin])
+	_expect(kt < 0.25, "a thin slab half way is not stepped over (%.3f)" % kt)
+	var touching := AABB(Vector3(0.5, 0, -0.5), Vector3(1, 1, 1))
+	_expect(is_equal_approx(Combat3D.clear_fraction(drive, [touching]), 1.0),
+		"a rock it already touches at rest does not freeze it")
+	_expect(is_equal_approx(Combat3D.clear_fraction(drive, []), 1.0), "nothing in the way: the whole move")
+
+
+## The hunters' rule, with no scene: a hop through a pillar rises over it; a
+## clear hop keeps its own arc, and the stones at either end don't count.
+func _test_props_are_solid_a_hop_goes_over_a_pillar_in_its_way() -> void:
+	var from := Vector3(0, 1, 0)
+	var to := Vector3(10, 1, 0)
+	var apex: Vector3 = Combat3D.hop_arc(from, to, 0.62)["apex"]
+	var pillar := AABB(Vector3(4, -2, -1), Vector3(2, 8, 2))
+	_expect(Combat3D.hop_hits_solid(from, to, apex, [pillar]), "the plain arc goes through the pillar")
+	var lifted: Vector3 = Combat3D.hop_clear_apex(from, to, apex, [pillar])
+	_expect(lifted.y > apex.y and not Combat3D.hop_hits_solid(from, to, lifted, [pillar]),
+		"the lifted arc clears it (apex %.1f -> %.1f, pillar top 6)" % [apex.y, lifted.y])
+	var stones := [AABB(Vector3(-2, 0, -2), Vector3(4, 1.0, 4)), AABB(Vector3(8, 0, -2), Vector3(4, 1.0, 4))]
+	_expect(not Combat3D.hop_hits_solid(from, to, apex, stones)
+		and Combat3D.hop_clear_apex(from, to, apex, stones) == apex,
+		"the stones it leaves from and lands on are footing, not in the way")
+
+
+## The jackal's own arena, as Nick lays it out: every spot a hunter stands on
+## (FrogStart, GoblinStart, each path stone) and every hop between them clears
+## every solid prop. A prop dragged into a path fails here; in the game the
+## hop would still go over it, but the arena should leave the paths clear.
+func _test_props_are_solid_jackal_arena_keeps_hunter_spots_and_hops_clear() -> void:
+	var arena := (load("res://arenas/cinder_jackal.tscn") as PackedScene).instantiate() as Node3D
+	get_root().add_child(arena)
+	var solids: Array = Combat3D.prop_solids(arena.get_node("Props"))
+	var stones: Array = Combat3D.prop_solids(arena)
+	_expect(solids.size() >= 10, "the arena's rocks are solids (%d)" % solids.size())
+	_expect(stones.size() > solids.size(), "and the climb stones too (%d in all)" % stones.size())
+	for pair in [["FrogStart", "FrogPath"], ["GoblinStart", "GoblinPath"]]:
+		var spots: Array = [(arena.get_node(pair[0]) as Node3D).global_position]
+		for m in arena.get_node(pair[1]).get_children():
+			spots.append((m as Node3D).global_position)
+		for i in spots.size():
+			var p: Vector3 = spots[i]
+			var inside := false
+			for s in stones:
+				# Standing ON a stone touches it; standing IN a prop is over the feet.
+				if (s as AABB).intersects(Combat3D.hunter_box_at(p)) and (s as AABB).end.y > p.y + 0.15:
+					inside = true
+			_expect(not inside, "%s spot %d at %s stands clear of every prop" % [pair[1], i, p])
+			if i > 0:
+				var a: Vector3 = spots[i - 1]
+				var apex: Vector3 = Combat3D.hop_arc(a, p, 0.62)["apex"]
+				_expect(not Combat3D.hop_hits_solid(a, p, apex, stones),
+					"%s hop %d -> %d passes clear of every prop" % [pair[1], i - 1, i])
+	arena.queue_free()
