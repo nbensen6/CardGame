@@ -171,7 +171,7 @@
     "rivet_gun": {"name": "Rivet Gun", "rarity": "common", "type": "attack", "icon": "volley", "cost": 1, "damage": 2, "hits": 3, "vulnerable": 1, "target": "enemy", "text": "Deal 2 damage 3 times. Expose 1."},
     "scrap_shield": {"name": "Scrap Shield", "rarity": "uncommon", "type": "skill", "icon": "burn", "cost": 1, "block": 3, "block_per_exhausted": 2, "ally_block": 3, "target": "ally", "text": "All players gain 3 Block. +2 per card burned."},
     "flamethrower": {"name": "Flamethrower", "rarity": "uncommon", "type": "attack", "icon": "fire", "cost": 2, "damage": 5, "wound": 3, "target": "enemy", "text": "Deal 5 damage. Poison 3."},
-    "wrecking_ball": {"name": "Wrecking Ball", "rarity": "rare", "type": "attack", "icon": "bomb", "cost": 2, "damage": 8, "timed": false, "timed_damage": 10, "target": "enemy", "text": "Deal 8 damage."},
+    "wrecking_ball": {"name": "Wrecking Ball", "rarity": "rare", "type": "attack", "icon": "bomb", "cost": 2, "damage": 8, "timed": true, "target": "enemy", "text": "Deal 8 damage."},
     "grand_contraption": {"name": "Grand Contraption", "rarity": "rare", "type": "attack", "icon": "gadget", "cost": 3, "damage": 6, "damage_per_exhausted": 4, "create": "bomb", "target": "enemy", "text": "Deal 6 damage. +4 per card burned. Build a Bomb."},
 
     "bruised_grip": {"name": "Bruised Grip", "rarity": "common", "type": "skill", "icon": "skull", "cost": 1, "status": true, "text": "Does nothing. A dead card in your hand."},
