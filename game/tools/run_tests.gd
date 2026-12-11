@@ -2463,6 +2463,7 @@ func _init() -> void:
 	_test_jackal_feet_planted_and_death_sinks()
 	_test_test_fight_deals_random_pool_cards()
 	_test_party_row_shows_power_chips()
+	_test_hud_shows_who_the_beast_will_hit()
 	_test_frog_hud_counts_rhythm_not_burn()
 	_test_jackal_forearm_has_nothing_sticking_out()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
@@ -33572,3 +33573,25 @@ func _test_carried_3d_card_turns_live() -> void:
 	_expect(not plain.start_live_drag(), "a card with no 3D window does nothing")
 	cv.queue_free()
 	plain.queue_free()
+
+
+## Nick, 2026-12-10: "add an indication of which hunter it will hit". The
+## badge names the target and the targeted hunter's row carries a red sword
+## with the damage after Block; the other row carries nothing.
+func _test_hud_shows_who_the_beast_will_hit() -> void:
+	_expect(Combat3D.intent_target_word(["Goblin", "Frog"], [false, true]) == "FROG",
+		"a single hit names its hunter on the badge")
+	_expect(Combat3D.intent_target_word(["Goblin", "Frog"], [true, true]) == "BOTH",
+		"a hit on every hunter reads BOTH")
+	_expect(Combat3D.intent_target_word(["Goblin", "Frog"], [false, false]) == "NEXT",
+		"a move that hits nobody keeps the plain NEXT")
+	var hud := GlassHud.new()
+
+	var hit: HBoxContainer = hud._party_row({"name": "Frog", "hp": 30, "max_hp": 40, "aimed": true, "hit": 7})
+	var mark := hit.find_child("Aimed", true, false)
+	_expect(mark != null, "the targeted hunter's row carries the sword mark")
+	var safe: HBoxContainer = hud._party_row({"name": "Goblin", "hp": 30, "max_hp": 40})
+	_expect(safe.find_child("Aimed", true, false) == null, "the other hunter's row carries no mark")
+	hit.free()
+	safe.free()
+	hud.free()

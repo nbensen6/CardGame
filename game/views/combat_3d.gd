@@ -13812,6 +13812,20 @@ func _pick_for_selection(idx: int) -> void:
 ## an ⚔ number that (correctly) read 0 for the safe hunter. Only attack_all
 ## and rift genuinely hit every hunter no matter what; swipe_high/swipe_low
 ## need the same per-hunter foothold check their own damage does.
+## The badge's small word: who the next blow lands on. NEXT when it hits no
+## one (a block, a buff), BOTH when it hits every hunter, else that one name.
+static func intent_target_word(names: Array, aimed: Array) -> String:
+	var hit: Array = []
+	for i in mini(names.size(), aimed.size()):
+		if bool(aimed[i]):
+			hit.append(String(names[i]))
+	if hit.is_empty():
+		return "NEXT"
+	if hit.size() > 1 and hit.size() == names.size():
+		return "BOTH"
+	return " + ".join(hit).to_upper()
+
+
 static func move_hits_every_hunter(move_type: String) -> bool:
 	return move_type in ["attack_all", "rift"]
 
@@ -13892,14 +13906,26 @@ func _render_party(s: Dictionary, boss_target: int, move: Dictionary, add_attack
 	if _glass != null:
 		var rows: Array = []
 		var pl: Array = s.get("players", [])
+		var names: Array = []
+		var aimed: Array = []
 		for i in pl.size():
 			var p: Dictionary = pl[i]
 			var hf := hud_face(p)
+			# The same "who does this hit" every other reader asks, plus what it
+			# costs after Block (Nick, 2026-12-10: "add an indication of which
+			# hunter it will hit").
+			var inc: Dictionary = p.get("incoming", {})
+			var at := hunter_is_aimed_at(String(move.get("type", "")), boss_target, i,
+				int(p.get("foothold", 0)), add_attacking, move) and int(inc.get("raw", 0)) > 0
+			names.append(glass_short_name(String(p.get("name", ""))))
+			aimed.append(at)
 			rows.append({"face": _glass_face(String(hf["path"])), "zoom": float(hf["zoom"]),
 				"name": glass_short_name(String(p.get("name", ""))), "hp": int(p.get("hp", 0)),
 				"max_hp": int(p.get("max_hp", 1)), "energy": int(p.get("energy", 0)), "you": i == _me(), "slot": i,
+				"aimed": at, "hit": int(inc.get("through", 0)),
 				"powers": powers_with_owner(p.get("powers", []), String(p.get("character", "")))})
 		_glass.set_party(rows)
+		_glass.set_intent_word(intent_target_word(names, aimed))
 	var move_type := String(move.get("type", ""))
 	for c in _party.get_children():
 		c.queue_free()

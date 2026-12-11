@@ -617,6 +617,14 @@ func set_intent(shown: bool, hostile: bool, value: int, word: String = "NEXT") -
 
 
 ## One row per hunter: {face: Texture2D, name, hp, max_hp, energy, you: bool}.
+## Who the next blow lands on, in the badge's small word (Nick, 2026-12-10:
+## "add an indication of which hunter it will hit"): a name, BOTH, or NEXT.
+func set_intent_word(word: String) -> void:
+	_intent_word.text = word
+	_intent_word.add_theme_color_override("font_color",
+		Color(TEXT, 0.7) if word == "NEXT" else INTENT_TEXT)
+
+
 func set_party(rows: Array) -> void:
 	for c in _party_rows.get_children():
 		c.queue_free()
@@ -658,6 +666,26 @@ func _party_row(d: Dictionary) -> HBoxContainer:
 	var n := label("%s · %s" % [String(d.get("name", "")), tail], 12, Color(TEXT, 0.85))
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	who.add_child(n)
+	# In the beast's sights: a red sword and what it will cost after Block,
+	# right where your eye already is for this hunter's HP.
+	if bool(d.get("aimed", false)):
+		row.modulate = Color(1, 1, 1, 1)
+		n.add_theme_color_override("font_color", INTENT_TEXT)
+		var mark := HBoxContainer.new()
+		mark.name = "Aimed"
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.add_theme_constant_override("separation", 3)
+		var sw := icon("sword", 13)
+		sw.modulate = INTENT_TEXT
+		mark.add_child(sw)
+		var hit := int(d.get("hit", 0))
+		mark.add_child(label(str(hit) if hit > 0 else "blocked", 12,
+			INTENT_TEXT if hit > 0 else CALM_TEXT, 600, true))
+		who.add_child(mark)
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(8, 0)
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		who.add_child(gap)
 	who.add_child(label("%d/%d" % [maxi(int(d.get("hp", 0)), 0), int(d.get("max_hp", 1))], 12, Color(TEXT, 0.85), 500, true))
 	var bar := Control.new()
 	bar.custom_minimum_size = Vector2(0, 7)
