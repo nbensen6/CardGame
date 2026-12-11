@@ -433,9 +433,25 @@ func _online(action: String, code: String = "") -> void:
 		if is_instance_valid(ctx["link"]):
 			(ctx["link"] as NetLink).say_hello(Build.stamp())
 	, CONNECT_ONE_SHOT)
-	multiplayer.connection_failed.connect(func() -> void:
+	# A server just woken or just updated refuses for a few seconds while it
+	# starts; try again a few times before giving up.
+	ctx["tries"] = 0
+	ctx["fail"] = func() -> void:
+		if not _joining:
+			return
+		if int(ctx["tries"]) < 5:
+			ctx["tries"] = int(ctx["tries"]) + 1
+			_status.text = "Waking the game server…"
+			await get_tree().create_timer(2.0).timeout
+			if not _joining:
+				return
+			var again := Online.client_peer()
+			if again.create_client(url) == OK:
+				multiplayer.multiplayer_peer = again
+				multiplayer.connection_failed.connect(ctx["fail"], CONNECT_ONE_SHOT)
+				return
 		give_up.call("Could not reach the game server. Check your internet and try again.")
-	, CONNECT_ONE_SHOT)
+	multiplayer.connection_failed.connect(ctx["fail"], CONNECT_ONE_SHOT)
 	# Longer than a direct join: a server that has been asleep takes a few
 	# seconds to wake.
 	get_tree().create_timer(JOIN_TIMEOUT * 2.0).timeout.connect(func() -> void:
