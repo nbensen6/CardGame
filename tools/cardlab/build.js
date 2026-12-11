@@ -1672,6 +1672,14 @@ function cardEditor(id, host){
       edPost("/card/" + encodeURIComponent(id), card).then(function(){
         stat.textContent = "saved";
         location.hash = "card=" + id;
+        // The reload rebuilds the page from the file; carry the filters,
+        // tab and scroll across it so you land where you were (Nick,
+        // 2026-12-11: "it keeps going back to all cards").
+        const on = document.querySelector("section.on");
+        const vals = {};
+        ["q","fc","fk","fr","iq","ik"].forEach(function(k){ const el = document.getElementById(k); if (el) vals[k] = el.value; });
+        sessionStorage.setItem("cardlab.keep", JSON.stringify({
+          gallery: window.galleryState || null, tab: on ? on.id : "", vals: vals, y: window.scrollY }));
         location.reload();
       }).catch(function(err){ stat.textContent = "not saved: " + err.message; });
     }
@@ -1702,6 +1710,11 @@ function rulesHtml(t){
     lightbearer:"#f7d678", goblin_mech:"#ed7829" };
   const sec = $("#gallery");
   const st = { hunter: "", type: "", rarity: "", art: "", q: "" };
+  window.galleryState = st;
+  let kept = null;
+  try { kept = JSON.parse(sessionStorage.getItem("cardlab.keep") || "null"); } catch (e) {}
+  sessionStorage.removeItem("cardlab.keep");
+  if (kept && kept.gallery) Object.keys(st).forEach(function(k){ if (typeof kept.gallery[k] === "string") st[k] = kept.gallery[k]; });
   const withArt = D.cards.filter(function(c){return c.hasArt;}).length;
   const withNew = D.cards.filter(function(c){return c.concept;}).length;
   const types = Array.from(new Set(D.cards.map(function(c){return c.type;}))).sort();
@@ -1800,6 +1813,17 @@ function rulesHtml(t){
     if (g && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); window.openArt(g.dataset.id); }
   });
   $("#gq").addEventListener("input", function(e){ st.q = e.target.value.trim().toLowerCase(); render(); });
+  if (st.q) $("#gq").value = st.q;
+  // The rest of what a save carried across: the other tabs' filters, the tab
+  // you were on, and how far down you had scrolled.
+  if (kept) addEventListener("load", function(){
+    Object.keys(kept.vals || {}).forEach(function(k){
+      const el = document.getElementById(k);
+      if (el && el.value !== kept.vals[k]){ el.value = kept.vals[k]; el.dispatchEvent(new Event("input")); }
+    });
+    if (kept.tab && kept.tab !== "gallery" && document.getElementById(kept.tab)) goTab(kept.tab);
+    setTimeout(function(){ window.scrollTo({top: kept.y || 0}); }, 0);
+  });
   // After an upload the art window marks the card as having art; redraw so the
   // gallery shows it without a page refresh.
   document.getElementById("artx").addEventListener("click", function(){ setTimeout(render, 0); });
