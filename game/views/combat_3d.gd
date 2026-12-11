@@ -385,7 +385,9 @@ const BEAST_BLENDS := {
 ## Which clip each move plays on the beast's turn. A move with none here,
 ## or a clip the model lacks, falls back to "attack".
 const BEAST_MOVE_CLIP := {
-	"attack": "attack", "leech": "attack", "claw_sweep": "slam", "attack_all": "slam",
+	# Only the meteor (attack_all) raises the arm (Nick, 2026-12-11); the claw
+	# sweep hits one hunter, so it swings like any single attack.
+	"attack": "attack", "leech": "attack", "claw_sweep": "attack", "attack_all": "slam",
 	"enrage": "taunt", "frail": "taunt", "curse": "taunt", "block": "guard", "regen": "guard",
 }
 
@@ -11664,6 +11666,19 @@ const FIRE_SIZE := 0.03      # core radius, x the beast's height
 ## Which hunters a move can catch, read from where they stand: the targeted
 ## one for a single blow, both for a sweep or a wrench, by Height for the
 ## flank lash, the stamp and the claw. Empty for a move that hits nobody.
+## Combat.claw_victim(), read from footholds alone: the single highest hunter
+## the claw reaches, the aimed one on a tie, else the first; -1 for nobody.
+static func claw_victim(move: Dictionary, target: int, footholds: Array) -> int:
+	var best := -1
+	for i in range(footholds.size()):
+		var f := int(footholds[i])
+		if not Boss.claw_catches(move, f):
+			continue
+		if best < 0 or f > int(footholds[best]) or (f == int(footholds[best]) and i == target):
+			best = i
+	return best
+
+
 static func fire_targets(kind: String, move: Dictionary, target: int, footholds: Array) -> Array:
 	var out: Array = []
 	for i in range(footholds.size()):
@@ -11675,7 +11690,7 @@ static func fire_targets(kind: String, move: Dictionary, target: int, footholds:
 			"attack_all", "rift":
 				caught = true
 			"claw_sweep":
-				caught = Boss.claw_catches(move, foot)
+				caught = i == claw_victim(move, target, footholds)
 			"swipe_high":
 				caught = foot > 0
 			"swipe_low":

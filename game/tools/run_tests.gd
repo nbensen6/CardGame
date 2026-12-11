@@ -2469,6 +2469,7 @@ func _init() -> void:
 	_test_updater_decides_and_swaps()
 	_test_hud_shows_the_beasts_block()
 	_test_party_row_shows_strength_and_dexterity()
+	_test_only_the_meteor_hits_both()
 	_test_frog_hud_counts_rhythm_not_burn()
 	_test_jackal_forearm_has_nothing_sticking_out()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
@@ -32591,7 +32592,7 @@ func _test_titan_reacts_by_blow_and_move() -> void:
 	var all := func(_c: String) -> bool: return true
 	var only_attack := func(c: String) -> bool: return c == "attack"
 	_expect(Combat3D.beast_move_clip("attack", all) == "attack", "an attack punches")
-	_expect(Combat3D.beast_move_clip("claw_sweep", all) == "slam", "the claw sweep slams")
+	_expect(Combat3D.beast_move_clip("claw_sweep", all) == "attack", "the claw sweep swings like a single blow; only the meteor raises the arm (Nick, 2026-12-11)")
 	_expect(Combat3D.beast_move_clip("attack_all", all) == "slam", "so does the attack on everyone")
 	_expect(Combat3D.beast_move_clip("enrage", all) == "taunt", "the enrage pounds its chest")
 	_expect(Combat3D.beast_move_clip("block", all) == "guard", "a block raises its guard, it does not punch the air")
@@ -33736,3 +33737,31 @@ func _test_party_row_shows_strength_and_dexterity() -> void:
 	row.free()
 	bare.free()
 	hud.free()
+
+
+## Nick, 2026-12-11: "the only attack that should hit multiple players is when
+## he raises his hand to call in a meteor". The claw sweep, with both hunters
+## climbed into reach, rakes only the higher one, swings like a normal blow,
+## and the badge names one hunter; the meteor still names BOTH.
+func _test_only_the_meteor_hits_both() -> void:
+	var claw := {"type": "claw_sweep", "value": 6, "min_height": 4}
+	var b := Boss.new("Clawer", 300)
+	b.moves = [claw]
+	b.weak_point_height = 5
+	b.ledges = [2, 4]
+	var c := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, b)
+	c.players[0].foothold = 4
+	c.players[1].foothold = 5
+	_expect(c.claw_victim(claw) == 1, "the claw rakes the higher hunter")
+	_expect(int(c.incoming_for(0).get("raw", 0)) == 0 and int(c.incoming_for(1).get("raw", 0)) == 6,
+		"and only that hunter sees damage coming")
+	var h0: int = c.players[0].combatant.hp
+	var h1: int = c.players[1].combatant.hp
+	c.end_turn(0)
+	c.end_turn(1)
+	_expect(c.players[0].combatant.hp == h0 and c.players[1].combatant.hp == h1 - 6,
+		"with both in reach, only the higher one is hit")
+	_expect(Combat3D.fire_targets("claw_sweep", claw, 0, [4, 5]) == [1], "the swing lands on that hunter only")
+	_expect(Combat3D.BEAST_MOVE_CLIP["claw_sweep"] == "attack" and Combat3D.BEAST_MOVE_CLIP["attack_all"] == "slam",
+		"only the meteor raises the arm")
+	_expect(Combat3D.intent_target_word(["Frog", "Goblin"], [true, true]) == "BOTH", "the meteor's badge says BOTH")

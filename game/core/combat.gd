@@ -1018,8 +1018,8 @@ func incoming_for(pi: int) -> Dictionary:
 			if ps.foothold <= 0:
 				raw = value
 				hits.append(value)
-		"claw_sweep":  # only reaches hunters climbed close to its face
-			if Boss.claw_catches(move, ps.foothold):
+		"claw_sweep":  # only the one hunter climbed closest to its face
+			if claw_victim(move) == pi:
 				raw = value
 				hits.append(value)
 		"rift":        # hits BOTH, and harder the further apart they are
@@ -2123,6 +2123,22 @@ func _boss_hits(ps: PlayerState, dmg: int, attacker: Combatant = null) -> int:
 		_log("%s's thorns bite back — %s takes %d." % [ps.combatant.name, atk.name, ps.combatant.thorns])
 	return dealt
 
+## The one hunter a claw sweep rakes: of those climbed close enough, the
+## highest; on a tie, the one the beast is aiming at, else the first. -1 when
+## nobody is close. One hunter only (Nick, 2026-12-11: "the only attack that
+## should hit multiple players is when he raises his hand to call in a meteor").
+func claw_victim(move: Dictionary) -> int:
+	var best := -1
+	for i in range(players.size()):
+		var f: int = (players[i] as PlayerState).foothold
+		if not Boss.claw_catches(move, f):
+			continue
+		if best < 0 or f > (players[best] as PlayerState).foothold \
+				or (f == (players[best] as PlayerState).foothold and i == boss_target_index()):
+			best = i
+	return best
+
+
 func _enemy_turn() -> void:
 	phase = Phase.ENEMY
 	if _check_end():
@@ -2272,9 +2288,10 @@ func _enemy_turn() -> void:
 			var dc := value + boss.strength
 			var reach := Boss.claw_reach(move)
 			var thrown: Array = []
+			var victim := claw_victim(move)
 			for i in range(players.size()):
 				var pc: PlayerState = players[i]
-				if not Boss.claw_catches(move, pc.foothold):
+				if i != victim:
 					continue
 				_boss_hits(pc, dc)
 				thrown.append(pc.combatant.name)
