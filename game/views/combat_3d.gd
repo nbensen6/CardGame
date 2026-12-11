@@ -12183,117 +12183,59 @@ static func _fire_ramp() -> Gradient:
 	return g
 
 
-## Hot to smoke: white-yellow at birth, orange, deep red, then a dark smoky
-## fade, so a flame reads as burning rather than as a glowing dot.
-static func _flame_ramp() -> Gradient:
-	var g := Gradient.new()
-	# No white anywhere: the scene's glow pass bleaches anything near it,
-	# and overlapping pale flames read as a cream cloud, not fire.
-	# Both ends first: add_point re-sorts, so index 1 after it is no longer
-	# the end, and the default white end burned every flame out to white.
-	# A tint over the painted fire, which brings its own colour: full at
-	# birth, cooling to red, then gone.
-	g.set_color(0, Color(1.0, 1.0, 1.0, 0.95))
-	g.set_color(1, Color(0.35, 0.12, 0.08, 0.0))
-	g.add_point(0.3, Color(1.0, 0.85, 0.7, 0.85))
-	g.add_point(0.65, Color(0.85, 0.45, 0.3, 0.55))
-	return g
+## The jackal's fire (Nick, 2026-12-11: "a lot of 2d effects ... i want it
+## to look like a plume of fire coming at you"): every flame is a billow of
+## assets/fx/fire_plume.gdshader, a real noise-swollen sphere that burns
+## white, then red, then to smoke as it ages. No flat cards anywhere.
+const FIRE_PLUME := preload("res://assets/fx/fire_plume.gdshader")
+static var _fire_plume_front: Shader = null
+
+## fire_plume.gdshader drawn over everything: the charge knotting in the jaw
+## must never be hidden by the snout. A shader's depth test is fixed when it
+## compiles, so this is the same code with the test switched off.
+static func fire_plume_front() -> Shader:
+	if _fire_plume_front == null:
+		_fire_plume_front = Shader.new()
+		_fire_plume_front.code = FIRE_PLUME.code.replace("render_mode unshaded,",
+			"render_mode unshaded, depth_test_disabled,")
+	return _fire_plume_front
 
 
-## A tighter dot than the spark's: a bright middle that drops off fast, so
-## many small flames read as tongues instead of one soft blob. Baked once to
-## an image: a GradientTexture2D edited after creation drew as a white square
-## on its first frames.
-static var _flame_tex: ImageTexture = null
-static func _flame_dot() -> ImageTexture:
-	if _flame_tex != null:
-		return _flame_tex
-	var n := 64
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var d := Vector2(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5).length() / (n * 0.5)
-			var a := 0.0
-			if d < 0.35:
-				a = lerpf(1.0, 0.7, d / 0.35)
-			elif d < 1.0:
-				a = 0.7 * pow(1.0 - (d - 0.35) / 0.65, 1.6)
-			img.set_pixel(x, y, Color(1, 1, 1, a))
-	_flame_tex = ImageTexture.create_from_image(img)
-	return _flame_tex
-
-
-## Licking flames (Nick, 2026-12-11: "look more like fire"): soft fire dots,
-## each turned at random, that swell, burn down the ramp above and shrink as
-## they go. World-space, so a moving source leaves a burning tail behind it.
-func _flames(size: float, amount: int, life: float) -> CPUParticles3D:
+## Billowing flames: up to `amount` billows `size` across, living `life`
+## seconds, each swelling as it burns down to smoke. World-space, so a
+## moving source leaves a trail.
+func _flames(size: float, amount: int, life: float, front := false) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.local_coords = false
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE * size
-	var m := _fire_dot()
-	m.render_priority = 2
-	# Each flame is a patch of the painted flame tongues, kept near upright.
-	m.albedo_texture = FIRE_PUFF
-	q.material = m
-	p.mesh = q
+	var sm := SphereMesh.new()
+	sm.radius = size * 0.5
+	sm.height = size
+	sm.radial_segments = 20
+	sm.rings = 10
+	var m := ShaderMaterial.new()
+	m.shader = fire_plume_front() if front else FIRE_PLUME
+	m.set_shader_parameter("seed", randf() * 10.0)
+	m.render_priority = 4 if front else 2
+	sm.material = m
+	p.mesh = sm
 	p.amount = amount
 	p.lifetime = life
-	p.color_ramp = _flame_ramp()
+	p.draw_order = CPUParticles3D.DRAW_ORDER_VIEW_DEPTH
 	var c := Curve.new()
-	c.add_point(Vector2(0.0, 0.55))
-	c.add_point(Vector2(0.2, 1.0))
-	c.add_point(Vector2(1.0, 0.2))
+	c.max_value = 2.0
+	c.add_point(Vector2(0.0, 0.35))
+	c.add_point(Vector2(0.25, 0.9))
+	c.add_point(Vector2(1.0, 1.5))
 	p.scale_amount_curve = c
-	p.scale_amount_min = 0.6
+	p.scale_amount_min = 0.7
 	p.scale_amount_max = 1.3
-	p.angle_min = -25.0
-	p.angle_max = 25.0
+	p.angle_min = 0.0
+	p.angle_max = 360.0
+	# Fire rises; it does not fall at 9.8 (the default), which scattered the
+	# plume over the lava before it reached anyone.
+	p.gravity = Vector3(0, size * 0.6, 0)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
-
-
-## The jackal's fire: assets/fx/fire.gdshader computes the ball and the wall
-## of fire from noise (Nick, 2026-12-11: painted sprites read "really low
-## quality"); the flame particles are patches of Meshy's painted flames, cut
-## by tools/fire_vfx_prep.gd.
-const FIRE_SHADER := preload("res://assets/fx/fire.gdshader")
-const FIRE_PUFF := preload("res://assets/fx/fire_puff.png")
-static var _fire_shader_front: Shader = null
-
-## fire.gdshader, drawn over everything: the charge swelling in the jaw must
-## never be hidden by the snout. A shader's depth test is fixed when it
-## compiles, so this is the same code with the test switched off.
-static func fire_shader_front() -> Shader:
-	if _fire_shader_front == null:
-		_fire_shader_front = Shader.new()
-		_fire_shader_front.code = FIRE_SHADER.code.replace("render_mode unshaded,",
-			"render_mode unshaded, depth_test_disabled,")
-	return _fire_shader_front
-
-
-## A material of fire.gdshader: mode 0 the fireball sprite, 1 the wall.
-static func fire_material(mode: int, seed: float) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = FIRE_SHADER
-	m.set_shader_parameter("mode", mode)
-	m.set_shader_parameter("seed", seed)
-	m.render_priority = 2
-	return m
-
-
-## A boiling fireball `size` across, facing the camera.
-func _fire_sprite(size: float, speed: float, seed: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE * size
-	var m := fire_material(0, seed)
-	m.set_shader_parameter("speed", speed)
-	q.material = m
-	mi.mesh = q
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.extra_cull_margin = size
-	return mi
 
 
 func _hunter_mid(slot: int) -> Vector3:
@@ -12301,7 +12243,23 @@ func _hunter_mid(slot: int) -> Vector3:
 	return hn.global_position + Vector3.UP * maxf(_beast_box.size.y, 2.0) * 0.035
 
 
-## One fireball from the fist to hunter `slot`, landing in `flight` seconds.
+## Point a particle emitter along `dir` by turning the node, emitting down
+## its own -Z. CPUParticles3D's spread works from atan2(y, |z|), so a
+## `direction` mostly along X fired the fire straight up instead.
+static func _aim(p: CPUParticles3D, dir: Vector3) -> void:
+	if dir.length() < 1e-5:
+		return
+	var up := Vector3.UP if absf(dir.normalized().y) < 0.98 else Vector3.FORWARD
+	p.basis = Basis.looking_at(dir, up)
+	p.direction = Vector3.FORWARD
+
+
+## Fire from the beast at hunter `slot`, reaching them in `flight` seconds.
+## With a `charge` (the breath) it first knots in the open jaw; then a plume
+## of billowing fire pours out at the hunter for FIRE_POUR seconds, each
+## billow growing as it rolls on, so the stream widens as it comes at the
+## camera behind them.
+const FIRE_POUR := 0.7
 func _throw_fire(slot: int, flight: float, charge := 0.0, warm := false) -> void:
 	if slot < 0 or slot >= _hunters.size() or _beast == null:
 		return
@@ -12313,101 +12271,96 @@ func _throw_fire(slot: int, flight: float, charge := 0.0, warm := false) -> void
 	var mouth := charge > 0.0 and _jaw != null and is_instance_valid(_jaw)
 	var from := _jaw.mouth_point() if mouth else _beast_fist(to)
 	var r := reach * FIRE_SIZE
-	var ball := Node3D.new()
-	ball.name = "Fireball"
-	add_child(ball)
-	ball.global_position = from
-	# A white-hot ball boiling out into flame tongues, inside a looser,
-	# half-burned outer layer, so its edge is ragged fire rather than a rim.
-	var seed := randf()
-	var glow := _fire_sprite(r * 5.0, 0.8, seed + 0.5)
-	(glow.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("strength", 0.55)
-	(glow.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("burn", 0.3)
-	ball.add_child(glow)
-	var core := _fire_sprite(r * 3.4, 1.3, seed)
-	(core.mesh.surface_get_material(0) as ShaderMaterial).render_priority = 3
-	ball.add_child(core)
-	var cm := core.mesh.surface_get_material(0) as ShaderMaterial
-	var gm := glow.mesh.surface_get_material(0) as ShaderMaterial
+	# The warm-up throw (_prewarm_fire): drawn, so its shaders compile, but
+	# too small to see.
+	var k := 0.001 if warm else 1.0
+	var head := Node3D.new()
+	head.name = "Fireball"
+	add_child(head)
+	head.global_position = from
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.55, 0.2)
-	light.light_energy = 3.0
+	light.light_energy = 0.0 if warm else 3.0
 	light.omni_range = reach * 0.35
-	ball.add_child(light)
-	var trail := _mote_particles(r * 2.6, 1.0, false)
-	(trail.mesh.surface_get_material(0) as ShaderMaterial).render_priority = 1
-	trail.amount = 90
-	trail.lifetime = 0.45
-	trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	trail.emission_sphere_radius = r * 0.6
-	trail.gravity = Vector3(0, reach * 0.04, 0)
-	trail.initial_velocity_min = 0.0
-	trail.initial_velocity_max = reach * 0.02
-	ball.add_child(trail)
-	# The fire itself: flames boiling off the ball, left behind as it flies.
-	var body := _flames(r * 1.6, 90, 0.45)
-	body.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	body.emission_sphere_radius = r * 0.55
-	body.direction = Vector3.UP
-	body.spread = 180.0
-	body.initial_velocity_min = reach * 0.005
-	body.initial_velocity_max = reach * 0.02
-	body.gravity = Vector3(0, reach * 0.05, 0)
-	ball.add_child(body)
-	# The warm-up throw (_prewarm_fire): drawn, so its shaders compile, but too
-	# small to see. World-space particles ignore the node scale, so their
-	# quads shrink too.
-	var size := 0.001 if warm else 1.0
-	if warm:
-		ball.scale = Vector3.ONE * size
-		light.light_energy = 0.0
-		(trail.mesh as QuadMesh).size *= size
-		(body.mesh as QuadMesh).size *= size
+	head.add_child(light)
+	# The charge: fire knotting and boiling in the jaw, drawn over the snout.
+	var knot := _flames(r * 2.4 * k, 40, 0.4, true)
+	knot.local_coords = true
+	knot.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	knot.emission_sphere_radius = r * 0.5 * k
+	knot.direction = Vector3.UP
+	knot.spread = 180.0
+	knot.initial_velocity_min = 0.0
+	knot.initial_velocity_max = r * 1.5 * k
+	(knot.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("hot", 0.35)
+	head.add_child(knot)
+	knot.emitting = mouth
+	var plume := _flames(r * 1.7 * k, 8, flight)
+	plume.emitting = false
+	add_child(plume)
 	var tw := create_tween()
 	var start := [from]
 	if mouth:
-		# Swelling in the open mouth, riding the head as it rears back, and drawn
-		# over the snout so the jaw never hides it.
-		ball.scale = Vector3.ONE * 0.05 * size
-		for mat in [cm, gm]:
-			mat.shader = fire_shader_front()
-			mat.render_priority = 4
-		var bm := body.mesh.surface_get_material(0) as StandardMaterial3D
-		bm.no_depth_test = true
-		bm.render_priority = 4
-		tw.tween_method(func(k: float) -> void:
-			if is_instance_valid(ball) and is_instance_valid(_jaw):
-				ball.global_position = _jaw.mouth_point()
-				ball.scale = Vector3.ONE * lerpf(0.05, 1.0, k * k) * size, 0.0, 1.0, charge)
-		tw.tween_callback(func() -> void:
-			if not warm:
-				Sfx.play("fireball")
-			for mat in [cm, gm]:
-				mat.shader = FIRE_SHADER
-			(body.mesh.surface_get_material(0) as StandardMaterial3D).no_depth_test = false
-			start[0] = ball.global_position)
-	elif not warm:
-		Sfx.play("fireball")
-	tw.tween_method(func(k: float) -> void:
-		if is_instance_valid(ball):
-			ball.global_position = fire_arc(start[0], to, k)
-			# Arriving, the ball is drawn over the hunter it is flying into:
-			# otherwise their body cuts a dark hole out of its white-hot middle.
-			if k > 0.75 and cm.shader == FIRE_SHADER:
-				cm.shader = fire_shader_front()
-				gm.shader = fire_shader_front(), 0.0, 1.0, flight)
+		head.scale = Vector3.ONE * 0.1
+		tw.tween_method(func(t: float) -> void:
+			if is_instance_valid(head) and is_instance_valid(_jaw):
+				head.global_position = _jaw.mouth_point()
+				head.scale = Vector3.ONE * lerpf(0.1, 1.0, t * t), 0.0, 1.0, charge)
+	tw.tween_callback(func() -> void:
+		if not warm:
+			Sfx.play("fireball")
+		var a := head.global_position
+		start[0] = a
+		var d := to - a
+		plume.global_position = a
+		_aim(plume, d)
+		# Tight (Nick, 2026-12-11: "condense ... so it still feels like it is
+		# coming at the player and not just a flurry across the screen"): a
+		# narrow stream that ends at the hunter. Billows that flew on past
+		# them came at the camera and scattered across the screen.
+		# Nearly a line: the jaw is ~5x the camera's distance from the hunter
+		# away, so a few degrees of spread scattered billows over the whole
+		# screen by the time they arrived. Its body comes from the billows
+		# swelling and the ball they pour from.
+		plume.spread = 0.4
+		plume.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		plume.emission_sphere_radius = r * 0.5
+		plume.initial_velocity_min = d.length() / flight * 0.97
+		plume.initial_velocity_max = d.length() / flight * 1.03
+		plume.lifetime = flight
+		var grow := Curve.new()
+		grow.add_point(Vector2(0.0, 0.45))
+		grow.add_point(Vector2(0.4, 0.9))
+		grow.add_point(Vector2(1.0, 1.0))
+		plume.scale_amount_curve = grow
+		plume.scale_amount_min = 0.85
+		plume.scale_amount_max = 1.15
+		plume.amount = maxi(int(170.0 * plume.lifetime), 30)
+		# Still burning hot, and still there, when it reaches the hunter: it
+		# dies in the blast, not on the way.
+		var pm := plume.mesh.surface_get_material(0) as ShaderMaterial
+		pm.set_shader_parameter("cool", 0.4)
+		pm.set_shader_parameter("fade_start", 0.94)
+		plume.emitting = true
+		knot.emitting = false)
+	# The light rides the front of the plume to the hunter.
+	tw.tween_method(func(t: float) -> void:
+		if is_instance_valid(head):
+			head.global_position = (start[0] as Vector3).lerp(to, t), 0.0, 1.0, flight)
 	tw.tween_callback(func() -> void:
 		_fire_burst(to, reach, warm, to - start[0])
-		core.visible = false
-		glow.visible = false
-		light.visible = false
-		trail.emitting = false
-		body.emitting = false
-		# The flames boiling off it would linger as a ball round the hunter
-		# (it read as a red disc with the hunter in it); the blast takes over.
-		body.visible = false)
-	tw.tween_interval(maxf(trail.lifetime, body.lifetime) + 0.1)
-	tw.tween_callback(ball.queue_free)
+		light.visible = false)
+	var pour := create_tween()
+	pour.tween_interval(charge + FIRE_POUR)
+	pour.tween_callback(func() -> void:
+		if is_instance_valid(plume):
+			plume.emitting = false)
+	pour.tween_interval(flight + 0.2)
+	pour.tween_callback(func() -> void:
+		if is_instance_valid(plume):
+			plume.queue_free()
+		if is_instance_valid(head):
+			head.queue_free())
 
 
 ## The fireball landing: a burst of sparks and a flash of light on the hunter,
@@ -12415,7 +12368,7 @@ func _throw_fire(slot: int, flight: float, charge := 0.0, warm := false) -> void
 ## of fire rolling out over the ground, a plume blown on past the hunter the
 ## way the ball was flying, and flames left burning round their feet.
 const FIRE_LINGER := 1.2
-func _fire_burst(at: Vector3, reach: float, warm := false, travel := Vector3.ZERO) -> void:
+func _fire_burst(at: Vector3, reach: float, warm := false, _travel := Vector3.ZERO) -> void:
 	if not warm:
 		Sfx.play("fire_hit")
 	var fx := Node3D.new()
@@ -12442,10 +12395,8 @@ func _fire_burst(at: Vector3, reach: float, warm := false, travel := Vector3.ZER
 	sparks.emitting = true
 	var k := 0.001 if warm else 1.0
 	var feet := at - Vector3.UP * reach * 0.035
-	var away := Vector3(travel.x, 0.0, travel.z)
-	away = away.normalized() if away.length() > 0.001 else Vector3.FORWARD
 	# The ring: flat out over the ground in every direction.
-	var ring := _flames(reach * 0.035 * k, 130, 0.8)
+	var ring := _flames(reach * 0.03 * k, 36, 0.8)
 	ring.one_shot = true
 	ring.explosiveness = 0.9
 	ring.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
@@ -12456,31 +12407,16 @@ func _fire_burst(at: Vector3, reach: float, warm := false, travel := Vector3.ZER
 	ring.direction = Vector3.RIGHT
 	ring.spread = 180.0
 	ring.flatness = 1.0
-	ring.initial_velocity_min = reach * 0.1
-	ring.initial_velocity_max = reach * 0.17
+	ring.initial_velocity_min = reach * 0.05
+	ring.initial_velocity_max = reach * 0.09
 	ring.damping_min = reach * 0.12
 	ring.damping_max = reach * 0.2
 	ring.gravity = Vector3(0, reach * 0.04, 0)
 	fx.add_child(ring)
 	ring.global_position = feet + Vector3.UP * reach * 0.01
 	ring.emitting = true
-	# The plume: carried on past the hunter, behind them, the way it flew.
-	var plume := _flames(reach * 0.04 * k, 100, 0.75)
-	plume.one_shot = true
-	plume.explosiveness = 0.8
-	plume.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	plume.emission_sphere_radius = reach * 0.015
-	plume.direction = (away + Vector3.UP * 0.35).normalized()
-	plume.spread = 28.0
-	plume.initial_velocity_min = reach * 0.12
-	plume.initial_velocity_max = reach * 0.24
-	plume.damping_min = reach * 0.15
-	plume.damping_max = reach * 0.25
-	plume.gravity = Vector3(0, reach * 0.06, 0)
-	fx.add_child(plume)
-	plume.emitting = true
 	# The burning: flames licking up round the hunter for a moment after.
-	var burn := _flames(reach * 0.03 * k, 80, 0.55)
+	var burn := _flames(reach * 0.025 * k, 30, 0.55)
 	burn.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	burn.emission_ring_axis = Vector3.UP
 	burn.emission_ring_radius = reach * 0.045
@@ -12499,47 +12435,27 @@ func _fire_burst(at: Vector3, reach: float, warm := false, travel := Vector3.ZER
 	out.tween_callback(func() -> void:
 		if is_instance_valid(burn):
 			burn.emitting = false)
-	# The ball bursts: blown up to several times its size while it burns
-	# away from the outside in.
-	var puff := _fire_sprite(reach * 0.1, 2.0, randf())
-	var pm := puff.mesh.surface_get_material(0) as ShaderMaterial
-	pm.render_priority = 3
-	fx.add_child(puff)
+	# The plume bursts on them: a ball of billows thrown out every way.
+	var boom := _flames(reach * 0.045 * k, 24, 0.7)
+	boom.one_shot = true
+	boom.explosiveness = 0.95
+	boom.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	boom.emission_sphere_radius = reach * 0.01
+	boom.direction = Vector3.UP
+	boom.spread = 180.0
+	boom.initial_velocity_min = reach * 0.02
+	boom.initial_velocity_max = reach * 0.05
+	boom.damping_min = reach * 0.1
+	boom.damping_max = reach * 0.15
+	boom.gravity = Vector3(0, reach * 0.05, 0)
+	(boom.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("hot", 0.3)
+	fx.add_child(boom)
+	boom.emitting = true
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.5, 0.18)
 	light.light_energy = 7.0
 	light.omni_range = reach * 0.5
 	fx.add_child(light)
-	var pop := create_tween()
-	pop.tween_property(puff, "scale", Vector3.ONE * 1.8, 0.4).from(Vector3.ONE * 0.4) \
-		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	pop.parallel().tween_method(func(v: float) -> void: pm.set_shader_parameter("burn", v),
-		0.0, 1.0, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	# A wall of fire standing round the hunter, flames climbing it, that
-	# flares up, burns for FIRE_LINGER and dies down.
-	var wall := MeshInstance3D.new()
-	var cy := CylinderMesh.new()
-	cy.top_radius = reach * 0.05
-	cy.bottom_radius = reach * 0.045
-	cy.height = reach * 0.11
-	cy.cap_top = false
-	cy.cap_bottom = false
-	cy.radial_segments = 24
-	cy.rings = 1
-	var wm := fire_material(1, randf())
-	wm.set_shader_parameter("strength", 0.0)
-	cy.material = wm
-	wall.mesh = cy
-	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	fx.add_child(wall)
-	wall.global_position = feet + Vector3.UP * cy.height * 0.5
-	var wt := create_tween()
-	wt.tween_method(func(v: float) -> void: wm.set_shader_parameter("strength", v), 0.0, 1.0, 0.12)
-	wt.parallel().tween_property(wall, "scale", Vector3.ONE, 0.25).from(Vector3(0.5, 0.2, 0.5)) \
-		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-	wt.tween_interval(FIRE_LINGER - 0.3)
-	wt.tween_method(func(v: float) -> void: wm.set_shader_parameter("strength", v), 1.0, 0.0, 0.5)
-	wt.parallel().tween_property(wall, "scale", Vector3(1.15, 0.3, 1.15), 0.5)
 	if warm:
 		light.light_energy = 0.0
 	var tw := create_tween()
