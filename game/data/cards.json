@@ -86,7 +86,7 @@
     "bounce": {"name": "Bounce", "rarity": "common", "type": "skill", "icon": "rope", "cost": 1, "grip": 1, "ally_grip": 1, "rhythm": 1, "target": "ally", "text": "All players climb 1. Rhythm 1."},
     "quickstep": {"name": "Quickstep", "rarity": "common", "type": "skill", "icon": "guard", "cost": 0, "block": 3, "rhythm": 1, "timed": true, "timed_block": 4, "target": "self", "text": "Gain 3 Block. Rhythm 1."},
     "double_tap": {"name": "Double Tap", "rarity": "uncommon", "type": "attack", "icon": "volley", "cost": 1, "damage": 3, "hits": 2, "timed": true, "timed_damage": 2, "target": "enemy", "text": "Deal 3 damage twice."},
-    "sticky_tongue": {"name": "Sticky Tongue", "rarity": "common", "type": "attack", "icon": "bow", "cost": 1, "damage": 2, "vulnerable": 2, "timed": true, "timed_damage": 3, "target": "enemy", "text": "Deal 2 damage. Expose 2."},
+    "sticky_tongue": {"name": "Sticky Tongue", "rarity": "common", "type": "attack", "icon": "bow", "cost": 1, "damage": 2, "vulnerable": 2, "timed": false, "timed_damage": 3, "target": "enemy", "text": "Deal 2 damage. Expose 2."},
     "pass_the_beat": {"name": "Pass the Beat", "rarity": "common", "type": "skill", "icon": "rhythm", "cost": 1, "draw": 1, "rhythm": 2, "ally_energy": 1, "target": "ally", "text": "Rhythm 2. Draw 1. Ally gains 1 Energy."},
     "springboard": {"name": "Springboard", "rarity": "uncommon", "type": "skill", "icon": "lift", "cost": 1, "ally_grip": 3, "rhythm": 1, "target": "ally", "text": "Ally Climbs 3. Rhythm 1."},
     "long_jump": {"name": "Long Jump", "rarity": "uncommon", "type": "skill", "icon": "rhythm", "cost": 2, "grip": 2, "timed": true, "timed_grip": 2, "target": "enemy", "text": "Climb 2."},
