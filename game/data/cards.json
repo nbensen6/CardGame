@@ -38,7 +38,7 @@
     "spore": {"name": "Spore Burst", "rarity": "common", "type": "attack", "icon": "fire", "cost": 1, "damage": 2, "wound": 2, "text": "Deal 2 damage. Poison 2."},
     "rope_up": {"name": "Rope Up", "icon": "rope", "rarity": "common", "type": "skill", "cost": 1, "grip": 1, "ally_grip": 1, "target": "ally", "text": "All players Climb 1."},
     "belay_strike": {"name": "Belay Strike", "icon": "peak", "rarity": "uncommon", "type": "attack", "cost": 1, "damage": 3, "damage_per_foothold": 2, "text": "Deal 3 damage. +2 per Height.", "rule_upgrade": {"innate": true, "text": "Deal 3 damage and an additional 2 per Height. Innate."}},
-    "pounce": {"name": "Pounce", "icon": "sword", "rarity": "uncommon", "type": "attack", "cost": 1, "damage": 4, "grip": 1, "timed": true, "timed_damage": 5, "target": "enemy", "text": "Deal 4 damage. Climb 1."},
+    "pounce": {"name": "Pounce", "icon": "sword", "rarity": "uncommon", "type": "attack", "cost": 1, "damage": 4, "grip": 1, "timed": false, "timed_damage": 5, "target": "enemy", "text": "Deal 4 damage. Climb 1."},
     "flick": {"name": "Tongue Flick", "icon": "sword", "rarity": "common", "type": "attack", "cost": 0, "damage": 2, "timed": false, "timed_damage": 3, "target": "enemy", "text": "Deal 2 damage."},
     "lash_out": {"name": "Lash Out", "icon": "fire", "rarity": "common", "type": "attack", "cost": 1, "damage": 3, "wound": 2, "ally_grip": 1, "timed": true, "timed_damage": 4, "target": "enemy", "text": "Deal 3 damage. Ally Climbs 1. Poison 2."},
     "creeper": {"name": "Creeper Vine", "icon": "rope", "rarity": "common", "type": "skill", "cost": 0, "grip": 1, "ally_grip": 1, "timed": true, "timed_grip": 2, "target": "ally", "text": "All players Climb 1."},
