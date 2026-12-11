@@ -94,3 +94,13 @@ the Card Lab, or tell me to place them.
   and one for goblin"): 4 image-to-image tries from the Lab cards, 2 per
   hunter, **48 credits**. v1 of each is in the game (`frame/`, cut by
   `tools/cardlab/cut_frame.gd`); the v2s are kept as alternatives.
+
+## 2026-12-11: Canva cards remade with Meshy
+
+Nick: "remake using meshy any cards that i originally made in canva. IE tongue
+snap". Tongue Snap and Lily Pad (Crescendo kept: its 3D window is built on
+it). Style refs were Meshy's pounce + flick; Lily Pad also had
+`goblin_design.png`. 2 tries each, 48 credits; ids in `deck/tasks.txt`.
+Picked: `deck/tongue_snap_v2.png`, `deck/lily_pad_v1.png`. Nick's originals
+are kept in `canva-originals/`, which `gen.sh` now uses as its style refs.
+Side by side: `canva-remake-sheet.png`.

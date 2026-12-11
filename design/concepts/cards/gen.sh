@@ -4,7 +4,7 @@
 # Prints: <card_id> <task_id>   and appends it to deck/tasks.txt
 export PATH="/c/Program Files/nodejs:$APPDATA/npm:$PATH"
 cd "/g/Co Op Game" || exit 1
-REF="G:/Co Op Game/game/assets/cardart/lily_pad.png,G:/Co Op Game/game/assets/cardart/tongue_snap.png"
+REF="G:/Co Op Game/design/concepts/cards/canva-originals/lily_pad.png,G:/Co Op Game/design/concepts/cards/canva-originals/tongue_snap.png"
 [ "$2" != "-" ] && REF="$REF,$2"
 STY="Make a new illustration in exactly the style of the first two reference images: flat vector shapes with no outlines, no texture noise, soft muted natural palette, pale misty background fading to darker foreground shapes, layered depth. Frog design: simple cute bright-green frog with a pale yellow belly and big round black eyes, no clothes or gear. Each character is shown whole (no cropped limbs, not hidden behind foreground), with a clear silhouette against a calmer background, about a quarter to a third of the frame. Portrait composition, full-bleed, no text, no letters, no border, no frame. New scene:"
 for try in 1 2 3 4 5 6 7 8 9 10; do
