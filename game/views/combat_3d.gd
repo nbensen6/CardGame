@@ -11422,6 +11422,11 @@ func _hunter_popup_glyph() -> float:
 
 
 const HUNTER_POPUP_PX := 0.0009
+const POPUP_PRIORITY := 127   # the highest a material allows
+## How long a damage number stays fully visible before it fades (Nick,
+## 2026-12-11: "make it last a second longer"; was 0.4).
+const POPUP_HOLD := 1.4
+const POPUP_FADE := 0.45
 func _damage_popup(amount: int, at: Vector3, weak_point: bool, on_hunter: bool = false) -> void:
 	if amount <= 0:
 		return
@@ -11438,6 +11443,11 @@ func _damage_popup(amount: int, at: Vector3, weak_point: bool, on_hunter: bool =
 	lbl.outline_size = 30
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.no_depth_test = true          # never lost inside the beast's mesh
+	# Drawn after every other see-through thing too: the fireball's flames and
+	# smoke were painting over the digit (Nick, 2026-12-11: "the damage numbers
+	# get cut out a bit").
+	lbl.render_priority = POPUP_PRIORITY
+	lbl.outline_render_priority = POPUP_PRIORITY - 1
 	lbl.fixed_size = false
 	lbl.pixel_size = (0.0010 if not weak_point else 0.0014) * reach
 	if on_hunter:
@@ -11460,7 +11470,7 @@ func _damage_popup(amount: int, at: Vector3, weak_point: bool, on_hunter: bool =
 	tw.set_parallel(true)
 	tw.tween_property(lbl, "position", placed_at + Vector3(0.0, rise, 0.0), 0.85) \
 		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(lbl, "modulate:a", 0.0, 0.45).set_delay(0.4)
+	tw.tween_property(lbl, "modulate:a", 0.0, POPUP_FADE).set_delay(POPUP_HOLD)
 	tw.chain().tween_callback(lbl.queue_free)
 
 
