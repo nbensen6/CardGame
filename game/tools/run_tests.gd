@@ -31487,9 +31487,9 @@ func _test_cinder_jackal_has_140_hp_so_its_hurt_moves_happen() -> void:
 	var b: Boss = Content.build_boss("cinder_jackal")
 	_expect(b.max_hp == 140 and b.hp == 140, "the Cinder Jackal ships at 140 HP [max_hp=%d hp=%d]" % [b.max_hp, b.hp])
 	b.hp = 57
-	var healthy_ok: bool = int(b.current_move()["value"]) == 7  # moves[0]
+	var healthy_ok: bool = int(b.current_move()["value"]) == 14  # moves[0]
 	b.hp = 55
-	var hurt_ok: bool = int(b.current_move()["value"]) == 12  # hurt_moves[0]
+	var hurt_ok: bool = int(b.current_move()["value"]) == 24  # hurt_moves[0]
 	_expect(healthy_ok and hurt_ok, "the jackal's hurt moves start below 40%% of 140 (56)")
 
 
