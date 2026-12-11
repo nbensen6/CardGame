@@ -435,6 +435,8 @@ func setup(data: Dictionary, playable: bool = true, compact: bool = false) -> vo
 	_art_icon = null
 	_win = null         # _window_art() sets it if this card has a 3D window
 	_live = null
+	_win_rect = null
+	live_drag = false
 
 	if compact:
 		var pad := MarginContainer.new()
@@ -520,6 +522,7 @@ func _build_face(data: Dictionary) -> void:
 	var win := _window_art(id)
 	if win != null:
 		art.texture = win
+		_win_rect = art
 	elif id != "" and ResourceLoader.exists(own):
 		# Mipmapped: a 620 px painting drawn ~90 px wide skipped texels and
 		# read paler and grainier than TARGET's own art (2026-10-09).
@@ -2278,6 +2281,7 @@ func _has_window(id: String) -> bool:
 func _window_art(id: String) -> Texture2D:
 	if not _has_window(id):
 		return null
+	_win_id = id
 	if window_hd:
 		_live = LiveWindow.make(id)
 		if _live != null:
@@ -2328,6 +2332,70 @@ func turn_live(t: float, v: float = 0.0) -> bool:
 		return false
 	_live.turn(t, v)
 	return true
+
+
+
+## Picked up in the hand, a 3D card turns live (Nick, 2026-12-10: "when you
+## click and hold crescendo and move it around it does the 3d effect"). The
+## sheet in a hand card only has 24 small views, so while it is carried the
+## window swaps to the same layered LiveWindow the inspected card uses. Where
+## the card is on screen sets `live_base`; moving it kicks the view further the
+## way it is going, and the kick settles back when the card is held still.
+var live_drag := false
+var live_base := Vector2.ZERO
+var _live_kick := Vector2.ZERO
+var _live_now := Vector2.ZERO
+var _win_rect: TextureRect = null   # the art layer showing the 3D window
+var _win_id := ""
+var _sheet_tex: Texture2D = null
+
+
+## Start turning live. False when this card has no layered 3D window.
+func start_live_drag() -> bool:
+	if _win == null or _win_rect == null or not is_instance_valid(_win_rect):
+		return false
+	if _live == null or not is_instance_valid(_live):
+		_live = LiveWindow.make(_win_id)
+		if _live == null:
+			return false
+		add_child(_live)
+	_sheet_tex = _win_rect.texture
+	_win_rect.texture = _live.get_texture()
+	_live_kick = Vector2.ZERO
+	_live_now = live_base
+	_live.turn(_live_now.x, _live_now.y)
+	live_drag = true
+	set_process(true)
+	return true
+
+
+## The pointer moved by `motion` pixels while carrying the card.
+func kick_live(motion: Vector2) -> void:
+	if live_drag:
+		_live_kick = (_live_kick + motion * LIVE_KICK).limit_length(LIVE_KICK_MAX)
+
+
+## Back to the hand's sheet.
+func stop_live_drag() -> void:
+	if not live_drag:
+		return
+	live_drag = false
+	if _win_rect != null and is_instance_valid(_win_rect) and _sheet_tex != null:
+		_win_rect.texture = _sheet_tex
+	if _live != null and is_instance_valid(_live) and not window_hd:
+		_live.queue_free()
+		_live = null
+
+
+const LIVE_KICK := 0.025       # turn per pixel moved
+const LIVE_KICK_MAX := 1.2
+const LIVE_SETTLE := 5.0       # how fast the kick dies away once you hold still
+func _turn_live_drag(delta: float) -> void:
+	if _live == null or not is_instance_valid(_live):
+		return
+	_live_kick *= exp(-LIVE_SETTLE * delta)
+	_live_now = _live_now.lerp(live_base + _live_kick, 1.0 - exp(-14.0 * delta))
+	_live.turn(_live_now.x, _live_now.y)
 
 
 ## Point the window at the view for `t` in -1..+1, left to right.
@@ -2427,6 +2495,8 @@ func _build_borderless(data: Dictionary, tex: Texture2D) -> void:
 		tex = load(CARD_ART + look + ".png")
 	var win: Texture2D = _window_art(look)
 	art.texture = win if win != null else tex
+	if win != null:
+		_win_rect = art
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.clip_contents = true
@@ -4160,6 +4230,8 @@ func _process(delta: float) -> void:
 		if absf(turn_override) <= 1.0:
 			t = turn_override
 		_turn_window(t)
+	if live_drag:
+		_turn_live_drag(delta)
 	if not _timing:
 		return
 	_elapsed += delta

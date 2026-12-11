@@ -703,6 +703,7 @@ func _init() -> void:
 	_test_hunter_panel_says_perks_and_piles()
 	_test_quick_purge_discards_the_cards_you_pick()
 	_test_melded_cards_get_a_meshed_name_and_split_art()
+	_test_carried_3d_card_turns_live()
 	_test_cull_the_deck_does_not_count_its_own_forced_discard()
 	_test_discard_and_scaling_cards_survive_mid_combat_save_and_load()
 	# More than one thing to fight at once (backlog #63)
@@ -33547,3 +33548,27 @@ func _test_melded_cards_get_a_meshed_name_and_split_art() -> void:
 	var fused: Card = host._run.combat._meld_cards(Content.make_card("slash"), Content.make_card("hop"))
 	_expect(fused.name == "Slop" and String(host._deck_face(fused, 0).get("id", "")) == "meld_slash_hop",
 		"a real meld carries the meshed name and the id the art is built from")
+
+
+## Nick, 2026-12-10: Crescendo held and moved around in the hand shows its 3D
+## effect. The carried card swaps to the live window and back when let go.
+func _test_carried_3d_card_turns_live() -> void:
+	var cv := CardView.new()
+	root.add_child(cv)
+	cv.setup({"id": "crescendo", "name": "Crescendo", "cost": 2, "type": "skill", "text": "Rhythm 5."}, true, false)
+	var sheet: Texture2D = cv._win_rect.texture if cv._win_rect != null else null
+	_expect(sheet != null and cv._live == null, "in the hand Crescendo shows its sheet, no live window")
+	cv.live_base = Vector2(-1.2, 0.0)
+	_expect(cv.start_live_drag() and cv._win_rect.texture != sheet, "picking it up swaps to the live 3D window")
+	cv.kick_live(Vector2(40, 0))
+	_expect(cv._live_kick.x > 0.5, "moving it kicks the view the way it is going")
+	cv._turn_live_drag(0.1)
+	_expect(cv._live_now.x > -1.2, "and the view follows")
+	cv.stop_live_drag()
+	_expect(cv._win_rect.texture == sheet and cv._live == null and not cv.live_drag, "let go, it is back to the sheet")
+	var plain := CardView.new()
+	root.add_child(plain)
+	plain.setup({"id": "slash", "name": "Slash", "cost": 1, "type": "attack", "text": "Deal 6 damage."}, true, false)
+	_expect(not plain.start_live_drag(), "a card with no 3D window does nothing")
+	cv.queue_free()
+	plain.queue_free()

@@ -14469,6 +14469,7 @@ func _drag_input(event: InputEvent) -> bool:
 			_lift()
 		_drag.global_position = _drag_at + _drag_grab
 		_aim_dragged()
+		_drag.kick_live(mm.relative)
 		return true
 
 	var mb := event as InputEventMouseButton
@@ -14509,6 +14510,8 @@ func _lift() -> void:
 	_drag.rotation = 0.0
 	_drag.tilt_overridden = true
 	_drag.set_process(true)         # a plain card does not tick until it has to
+	_aim_dragged()
+	_drag.start_live_drag()         # a 3D card turns live while carried
 	# Squash about the middle, or angling the card walks it sideways.
 	_drag.pivot_offset = _drag.size * 0.5
 	# Stop it taking hover events while it is in the air: CardView sets its own
@@ -14542,6 +14545,9 @@ func _aim_dragged() -> void:
 	# but a sheen has no such limit and a card carried UP the screen catching the
 	# light differently is most of what sells the thing as a physical object.
 	_drag.tilt_override = Vector2(nx * 1.35, ny * 0.75)
+	# The live window goes further than the sheet: past its last view, and up
+	# and down too.
+	_drag.live_base = Vector2(nx * 1.6, ny * 0.9)
 	# And the card itself turns, which is the part that was missing. Same
 	# mechanism as the deck screen: a card seen at an angle is a card that has
 	# got narrower, and doing that in step with the parallax is what makes the
@@ -14561,6 +14567,7 @@ func _drop() -> void:
 		return
 	card.tilt_overridden = false
 	card.turn_override = 2.0
+	card.stop_live_drag()
 	card.z_index = 0
 	card.scale = Vector2.ONE
 	card.rotation = 0.0
