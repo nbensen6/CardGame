@@ -11,7 +11,7 @@ the frog's pupils are as black as the gaps. Every pixel outside the islands
 then takes the average of its already-filled neighbours, ring by ring, until
 the whole sheet is filled.
 
-    blender --background --python tools/blender/ai/texture_pad.py -- MODEL.glb IMAGE_NAME OUT.png
+    blender --background --python tools/blender/ai/texture_pad.py -- MODEL.glb IMAGE_NAME OUT.png [ERODE]
 """
 import sys
 
@@ -65,8 +65,51 @@ for ob in bpy.data.objects:
         tris += 1
 print("PAD triangles %d, used texels %.1f%%" % (tris, 100.0 * mask.mean()))
 
-# --- grow the islands outward until nothing is left unfilled ----------------
 rgb = px[:, :, :3].copy()
+
+
+def grow_into(rgb, filled, allowed, max_rings):
+    """Fill `allowed` & ~filled texels from filled neighbours, ring by ring."""
+    rings = 0
+    while rings < max_rings:
+        acc = np.zeros_like(rgb)
+        cnt = np.zeros(filled.shape, dtype=np.float32)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dx == 0 and dy == 0:
+                    continue
+                f = np.roll(np.roll(filled, dy, 0), dx, 1)
+                acc += np.roll(np.roll(rgb, dy, 0), dx, 1) * f[:, :, None]
+                cnt += f
+        grow = allowed & (~filled) & (cnt > 0)
+        if not grow.any():
+            break
+        rgb[grow] = acc[grow] / cnt[grow][:, None]
+        filled |= grow
+        rings += 1
+    return rings
+
+
+# --- repaint each island's rim from just inside it --------------------------
+# Meshy's bake leaves a stray-coloured rim a couple of texels wide on every
+# island; where two islands meet on the body, the two rims draw as a line even
+# at full resolution (the frog's back, after the mip fix). Shave ERODE texels
+# off each island and regrow them from its interior. An island too thin to
+# have an interior keeps its own texels.
+ERODE = int(argv[3]) if len(argv) > 3 else 0
+if ERODE > 0:
+    core = mask.copy()
+    for _ in range(ERODE):
+        k = core.copy()
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            k &= np.roll(np.roll(core, dy, 0), dx, 1)
+        core = k
+    rim = mask & ~core
+    filled = core.copy()
+    grow_into(rgb, filled, rim, ERODE + 1)
+    print("PAD rim %d texels, repainted %d" % (rim.sum(), (rim & filled).sum()))
+
+# --- grow the islands outward until nothing is left unfilled ----------------
 filled = mask.copy()
 rings = 0
 while not filled.all():
