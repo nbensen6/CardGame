@@ -1520,6 +1520,8 @@ func _init() -> void:
 	_test_drag_road_clears_every_note()
 	_test_drag_order_is_rolled_every_play()
 	_test_hit_circle_drag_in_the_middle_then_taps()
+	_test_hit_circle_reverse_drag_goes_out_and_back()
+	_test_hit_circle_shows_only_the_next_step()
 	_test_hit_circle_draws_above_the_hand()
 	_test_notes_open_beside_the_climbing_hunter()
 	_test_timing_notes_stay_off_the_hand()
@@ -33989,3 +33991,55 @@ func _test_props_are_solid_feet_stand_on_a_spinning_stones_real_top() -> void:
 	_expect(absf(top2 - top) < 0.02, "turning the stone keeps the same top (%.3f vs %.3f)" % [top2, top])
 	_expect(Combat3D.surface_top_under(flat, faces, at + Vector3(20, 0, 0), Combat3D.FEET_R) == -INF,
 		"nothing under the feet: no top")
+
+
+## Nick, 2026-12-11: "add an aditional time event where you draw a line and
+## then go backwards". The ball runs the road, turns at its tail, comes home.
+func _test_hit_circle_reverse_drag_goes_out_and_back() -> void:
+	_expect(is_equal_approx(HitCircle.ball_t(0.25, true), 0.5), "a quarter through a reverse hold is halfway out")
+	_expect(is_equal_approx(HitCircle.ball_t(0.5, true), 1.0), "halfway through it is at the tail")
+	_expect(is_equal_approx(HitCircle.ball_t(0.75, true), 0.5), "three quarters through it is halfway back")
+	_expect(is_equal_approx(HitCircle.ball_t(1.0, true), 0.0), "and it ends back on the head")
+	_expect(is_equal_approx(HitCircle.ball_t(0.5, false), 0.5), "a plain drag runs one way")
+	_expect(HitCircle.hold_seconds(true) > HitCircle.hold_seconds(false), "a reverse hold takes a little longer")
+	var hc := HitCircle.new()
+	hc.size = Vector2(1280, 720)
+	hc.begin_flat(0.0, PackedVector2Array([Vector2(100, 300), Vector2(300, 300), Vector2(500, 300)]), 0, 3, true)
+	var got := [-1]
+	hc.resolved.connect(func(q: int) -> void: got[0] = q)
+	hc._t = hc._approach
+	hc._fire()
+	hc._process(HitCircle.hold_seconds(true) * 0.5)
+	var at_tail := InputEventMouseMotion.new()
+	at_tail.position = Vector2(495, 300)
+	hc._gui_input(at_tail)
+	_expect(hc._holding and int(got[0]) == -1, "at the turn the ball is at the tail, and so is the pointer")
+	hc._process(HitCircle.hold_seconds(true) * 0.3)
+	var stayed := InputEventMouseMotion.new()
+	stayed.position = Vector2(495, 300)
+	hc._gui_input(stayed)
+	_expect(int(got[0]) == Combat.TIMING_MISS, "staying at the tail after the turn loses the ball")
+	var hc2 := HitCircle.new()
+	hc2.size = Vector2(1280, 720)
+	hc2.begin_flat(0.0, PackedVector2Array([Vector2(100, 300), Vector2(300, 300), Vector2(500, 300)]), 0, 3, true)
+	var got2 := [-1]
+	hc2.resolved.connect(func(q: int) -> void: got2[0] = q)
+	hc2._t = hc2._approach
+	hc2._fire()
+	hc2._process(HitCircle.hold_seconds(true) * 0.6)
+	_expect(int(got2[0]) == -1, "a reverse hold is not done at the tail")
+	hc2._process(HitCircle.hold_seconds(true) * 0.5)
+	_expect(int(got2[0]) == Combat.TIMING_PERFECT, "riding it home lands it")
+	hc.free()
+	hc2.free()
+
+
+## Nick, 2026-12-11: "so that you don't see the full event only the next 1-2
+## as they come", plus the guide line to the next step.
+func _test_hit_circle_shows_only_the_next_step() -> void:
+	_expect(HitCircle.LOOKAHEAD_STEPS >= 1 and HitCircle.LOOKAHEAD_STEPS <= 2,
+		"one or two steps past the live note are drawn, not the whole chain")
+	_expect(Combat3D.NOTE_STEP >= 150.0 and Combat3D.NOTE_REACH >= 450.0,
+		"notes spread across the screen, not huddled by the card")
+	_expect(Combat3D.REVERSE_DRAG_CHANCE > 0.0 and Combat3D.REVERSE_DRAG_CHANCE < 1.0,
+		"some drags go out and back, some one way")

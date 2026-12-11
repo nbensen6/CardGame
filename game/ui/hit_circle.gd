@@ -105,6 +105,15 @@ const FOLLOW_SCALE := 1.55
 ## cursor -- but far enough that pressing and then parking does not pass
 ## (Nick, 2026-09-29: "add a mechanic of click and drag").
 const DRAG_RADIUS := TARGET_RADIUS * FOLLOW_SCALE * 1.15
+## How many notes past the live one are drawn (Nick, 2026-12-11: "so that you
+## don't see the full event only the next 1-2 as they come"). The rest of the
+## chain appears one step at a time as you play it. A drag ahead counts as one.
+const LOOKAHEAD_STEPS := 1
+## A reverse drag (Nick, 2026-12-11: "draw a line and then go backwards"): the
+## ball runs to the end of the road, turns at the arrow and runs back to the
+## head. Each pass takes REVERSE_PASS of SLIDE_SECONDS, so the whole hold is
+## a little longer than a plain drag, not twice as long.
+const REVERSE_PASS := 0.75
 
 ## The HUD's own palette (GlassHud), so the notes read as part of the HUD
 ## rather than a pasted-on minigame (Nick, 2026-12-10: "update the hud to timing").
@@ -131,7 +140,8 @@ var _slider := false          # this window ends in a drag rather than a last ta
 var _drag_from := -1          # note index the drag starts at; the notes before it are taps
 var _drag_to := -1            # one past the drag's last path point; the notes from here on are taps again
 var _holding := false         # the press has landed and the follower is running
-var _slide := 0.0             # 0..1 along the path
+var _slide := 0.0             # 0..1 of the whole hold (a reverse drag's two passes included)
+var _reverse := false         # this drag runs to the end and back (REVERSE_PASS)
 var _press_quality := Combat.TIMING_PERFECT
 var _slider_note_hit := false # note_hit already told a slider's one note its press quality; _finish() must not report it again with a conflicting one if the hold later breaks
 var _cam: Camera3D
@@ -163,6 +173,7 @@ func begin(bonus: float, cam: Camera3D, points: PackedVector3Array,
 	if _live or points.is_empty():
 		return
 	_flat = PackedVector2Array()
+	_reverse = false
 	_open(bonus, cam, points, 0 if slider else drag_from)
 
 
@@ -171,10 +182,11 @@ func begin(bonus: float, cam: Camera3D, points: PackedVector3Array,
 ## taps again. `drag_from` -1 is taps only. The drag can sit anywhere in the
 ## chain (Nick, 2026-09-29: "randomize the order for drag").
 func begin_flat(bonus: float, points: PackedVector2Array, drag_from: int = -1,
-		drag_len: int = -1) -> void:
+		drag_len: int = -1, reverse: bool = false) -> void:
 	if _live or points.is_empty():
 		return
 	_flat = points
+	_reverse = reverse
 	var dummy := PackedVector3Array()
 	dummy.resize(points.size())
 	_open(bonus, null, dummy, drag_from, drag_len)
@@ -234,6 +246,20 @@ func _lookahead(depth: int) -> float:
 	return maxf(LOOKAHEAD_ALPHA * pow(0.62, depth - 1), LOOKAHEAD_FLOOR)
 
 
+## How long a whole hold takes: one pass, or two shorter ones for a reverse.
+static func hold_seconds(reverse: bool) -> float:
+	return SLIDE_SECONDS * (2.0 * REVERSE_PASS if reverse else 1.0)
+
+
+## Where along the road (0 head .. 1 tail) the ball is, `slide` of the way
+## through the hold: out and back for a reverse drag.
+static func ball_t(slide: float, reverse: bool) -> float:
+	if not reverse:
+		return clampf(slide, 0.0, 1.0)
+	var u := clampf(slide, 0.0, 1.0) * 2.0
+	return u if u <= 1.0 else 2.0 - u
+
+
 ## The drag's road as screen points, head to tail.
 func _drag_path() -> PackedVector2Array:
 	if not _slider:
@@ -263,7 +289,7 @@ func _drag_done(quality: int) -> void:
 func _process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta * 4.0)
 	if _live and _holding:
-		_slide += delta / SLIDE_SECONDS
+		_slide += delta / hold_seconds(_reverse)
 		if _slide >= 1.0:
 			_drag_done(_press_quality)   # held it all the way
 		queue_redraw()
@@ -289,7 +315,7 @@ func _gui_input(event: InputEvent) -> void:
 		# go, exactly as if you had lifted your finger.
 		var path := _drag_path()
 		if path.size() > 1 and (event as InputEventMouseMotion).position.distance_to(
-				_path_point(path, _slide)) > DRAG_RADIUS:
+				_path_point(path, ball_t(_slide, _reverse))) > DRAG_RADIUS:
 			accept_event()
 			_release()
 		return
@@ -450,23 +476,22 @@ func _note(at: Vector2, n: int, alpha: float) -> void:
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(RING.r, RING.g, RING.b, alpha))
 
 
-## osu's follow points: a dotted run between consecutive notes, so the chain
-## reads as one path rather than as unrelated targets.
+## The guide line to the next step (Nick, 2026-12-11: "add a line to show the
+## next step like in the screen shot"): a thin streak from the live note's rim
+## to the next one's, faint where it leaves and bright where it arrives, so
+## your eye is pulled to where you go next.
 func _follow(a: Vector2, bb: Vector2, alpha: float) -> void:
 	var span := bb - a
 	var length := span.length()
 	if length < TARGET_RADIUS * 2.2:
 		return
 	var dir := span / length
-	var start := a + dir * (TARGET_RADIUS + 10.0)
-	var run := length - (TARGET_RADIUS + 10.0) * 2.0
-	var dots := int(run / 22.0)
-	for i in range(maxi(dots, 0)):
-		var p := start + dir * (22.0 * (i + 0.5))
-		# Not scaled all the way down with the note it leads to: the dots are the
-		# thing that says these are ONE pattern, so they stay readable even where
-		# the note ahead is barely there.
-		draw_circle(p, 2.8, Color(RING.r, RING.g, RING.b, 0.5 * maxf(alpha, 0.55)))
+	var start := a + dir * (TARGET_RADIUS + 6.0)
+	var end := bb - dir * (TARGET_RADIUS + 6.0)
+	var k := maxf(alpha, 0.6)
+	draw_polyline_colors(PackedVector2Array([start, end]),
+		PackedColorArray([Color(RING.r, RING.g, RING.b, 0.0), Color(RING.r, RING.g, RING.b, k)]),
+		4.0, true)
 
 
 ## Every note from `from` up to `to` (the end when -1) as a screen point, in order.
@@ -513,13 +538,17 @@ func _draw_slider(path: PackedVector2Array, fade: float = -1.0, preview: bool = 
 	var tail := path[path.size() - 1]
 	draw_arc(tail, TARGET_RADIUS * 0.6, 0.0, TAU, 32,
 		Color(CORE.r, CORE.g, CORE.b, 0.7 * fade), 3.0, true)
+	var bt := ball_t(_slide, _reverse) if _holding else 0.0
+	var turned := _holding and _reverse and _slide > 0.5
+	if _reverse and not turned:
+		_reverse_arrow(tail, path[path.size() - 2], fade)
 
 	# Slider ticks: osu dots the body at regular intervals, and passing one is a
 	# beat you keep. They light as the ball goes over them, so the track fills in
 	# behind you and the hold has a rhythm instead of being a wait.
 	var tick := TICK_STEP
 	while tick < 0.999:
-		var lit: bool = _holding and _slide >= tick
+		var lit: bool = _holding and (turned or bt >= tick)
 		var tc := CORE if lit else RING
 		draw_circle(_path_point(path, tick), 5.0 if lit else 3.8,
 			Color(tc.r, tc.g, tc.b, (0.95 if lit else 0.6) * fade))
@@ -530,11 +559,14 @@ func _draw_slider(path: PackedVector2Array, fade: float = -1.0, preview: bool = 
 		# are reading rather than a number.
 		var done := PackedVector2Array()
 		var steps := 14
+		# Out: lit from the head to the ball. Back: lit from the ball to the tail.
+		var lo := bt if turned else 0.0
+		var hi := 1.0 if turned else bt
 		for i in range(steps + 1):
-			done.append(_path_point(path, _slide * float(i) / float(steps)))
+			done.append(_path_point(path, lerpf(lo, hi, float(i) / float(steps))))
 		if done.size() > 1:
 			draw_polyline(done, Color(CORE.r, CORE.g, CORE.b, 0.75), 5.0, true)
-		var ball := _path_point(path, _slide)
+		var ball := _path_point(path, bt)
 		draw_circle(ball, TARGET_RADIUS * 0.52, Color(0.10, 0.09, 0.13, 0.9))
 		draw_arc(ball, TARGET_RADIUS * 0.52, 0.0, TAU, 40, CORE, 4.0, true)
 		# The follow circle. osu draws it around the ball only while you are
@@ -543,15 +575,16 @@ func _draw_slider(path: PackedVector2Array, fade: float = -1.0, preview: bool = 
 		draw_arc(ball, TARGET_RADIUS * 0.52 * FOLLOW_SCALE, 0.0, TAU, 44,
 			Color(GOLD.r, GOLD.g, GOLD.b, 0.75), 3.0, true)
 		# The rescue mark: let go past this and it still pays, downgraded.
-		var rescue := _path_point(path, SLIDE_RESCUE)
-		draw_arc(rescue, 7.0, 0.0, TAU, 20, Color(GOLD.r, GOLD.g, GOLD.b, 0.6), 2.0, true)
+		if not _reverse or turned:
+			var rescue := _path_point(path, ball_t(SLIDE_RESCUE, _reverse))
+			draw_arc(rescue, 7.0, 0.0, TAU, 20, Color(GOLD.r, GOLD.g, GOLD.b, 0.6), 2.0, true)
 		return
 
 	_note(path[0], _drag_from + 1, fade)
 	# Say it once, on the head: a road you have never seen before is otherwise
 	# just a thicker follow line.
 	var font := GlassHud.font(700, true)
-	var word := "DRAG"
+	var word := "DRAG & BACK" if _reverse else "DRAG"
 	var ws := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
 	draw_string(font, path[0] + Vector2(-ws.x * 0.5, TARGET_RADIUS + 18.0), word,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(GOLD.r, GOLD.g, GOLD.b, fade))
@@ -563,6 +596,21 @@ func _draw_slider(path: PackedVector2Array, fade: float = -1.0, preview: bool = 
 	ring.a = 0.85 * fade
 	draw_arc(path[0], TARGET_RADIUS * lerpf(START_SCALE, 0.30, _closed()), 0.0, TAU, 64,
 		ring, 3.5, true)
+
+
+## osu's reverse arrow: drawn in the tail, pointing back up the road, so you
+## know the ball turns there and comes home.
+func _reverse_arrow(tail: Vector2, before: Vector2, fade: float) -> void:
+	var back := (before - tail).normalized()
+	if back == Vector2.ZERO:
+		return
+	var side := Vector2(-back.y, back.x)
+	var tip := tail + back * TARGET_RADIUS * 0.42
+	var base := tail - back * TARGET_RADIUS * 0.22
+	var col := Color(RING.r, RING.g, RING.b, 0.95 * fade)
+	draw_colored_polygon(PackedVector2Array([tip, base + side * TARGET_RADIUS * 0.34,
+		base - side * TARGET_RADIUS * 0.34]), col)
+	draw_line(base, tail - back * TARGET_RADIUS * 0.5, col, 6.0, true)
 
 
 ## The word a judgement burst shows. Pulled out of _burst() so it is testable
@@ -636,10 +684,13 @@ func _draw() -> void:
 		if path.size() > 1:
 			_draw_slider(path)
 		# The taps after the drag, dim, so you know the chain is not over.
+		# Only the next LOOKAHEAD_STEPS of them; the guide line runs from the
+		# road's tail to the first.
 		for i in range(_notes.size() - 1, _drag_to - 1, -1):
-			if not _visible_note(i):
+			var depth := _label(i) - _label(_drag_to) + 1
+			if not _visible_note(i) or depth > LOOKAHEAD_STEPS:
 				continue
-			var after := _lookahead(_label(i) - _label(_drag_to) + 1)
+			var after := _lookahead(depth)
 			if _visible_note(i - 1):
 				_follow(_screen(i - 1), _screen(i), after)
 			_note(_screen(i), _label(i), after)
@@ -655,9 +706,10 @@ func _draw() -> void:
 	for i in range(_notes.size() - 1, _hits_done, -1):
 		if _slider and i > _drag_from and i < _drag_to:
 			continue                              # a road point, not a note
-		if not _visible_note(i):
-			continue
-		var alpha := _lookahead(_label(i) - _label(_hits_done))
+		var depth := _label(i) - _label(_hits_done)
+		if not _visible_note(i) or depth > LOOKAHEAD_STEPS:
+			continue                              # not yet: it appears as you get there
+		var alpha := _lookahead(depth)
 		var prev := i - 1
 		if _visible_note(prev):
 			_follow(_screen(prev), _screen(i), alpha)

@@ -2804,19 +2804,23 @@ static func card_climb_for(card: Dictionary) -> int:
 	return int((card.get("base", {}) as Dictionary).get("grip", 0))
 
 
-## Screen-space spacing between consecutive notes, in pixels. About a circle
-## and a half apart -- the next note is a flick, not a journey.
-const NOTE_STEP := 92.0
+## Screen-space spacing between consecutive notes, in pixels. Nick,
+## 2026-12-11: "make the timed events spread out across the screen more" --
+## about four rings apart, a real move of the mouse, not a flick.
+const NOTE_STEP := 170.0
 ## No note is ever further than this from the card you tapped (Nick,
 ## 2026-09-29: "add variety of where the clicks are, but don't have them far
 ## from the card"). Two and a half steps: enough room for four places to be
 ## genuinely different, never so far that your eye leaves the card.
-const NOTE_REACH := 230.0
+const NOTE_REACH := 520.0   # 230 until Nick, 2026-12-11: spread across the screen
 ## And none rises more than this above the card's middle -- so the pattern
 ## hugs the hand instead of climbing into the scene over the hunter's head.
 ## 100, not 150: opened beside the hunter, 150 put notes up at the beast's head
 ## and over its intent badge (grader, 2026-09-29).
-const NOTE_RISE := 100.0
+const NOTE_RISE := 300.0   # 100 until Nick, 2026-12-11: spread across the screen
+## How often a drag is a reverse drag: run the road, turn at the arrow, run
+## it back (Nick, 2026-12-11: "draw a line and then go backwards").
+const REVERSE_DRAG_CHANCE := 0.5
 ## Points along the drag's path. Two legs, so it bends.
 const DRAG_POINTS := 3
 ## How far every note's centre stays from the drag's road, when the note is
@@ -3059,8 +3063,8 @@ func _hold_points(plan: Vector2i, from_screen: Vector2, drag_at: int = -1,
 			hunter_rect = hunter_screen_rect(_cam, _merged_aabb(hnode))
 	var anchor := notes_anchor(hunter_rect, from_screen, view)
 	var floor_y := notes_floor(view.y, pad, _hand_top())
-	var pattern := note_pattern(anchor, plan.x, plan.y > 0, rng, floor_y, anchor == from_screen, drag_at,
-		hunter_rect if anchor != from_screen else Rect2())
+	var pattern := fit_pattern(note_pattern(anchor, plan.x, plan.y > 0, rng, floor_y, anchor == from_screen, drag_at,
+		hunter_rect if anchor != from_screen else Rect2()), view, pad, floor_y)
 	var lo := Vector2(1e9, 1e9)
 	var hi := Vector2(-1e9, -1e9)
 	for at in pattern:
@@ -3083,9 +3087,32 @@ func _hold_points(plan: Vector2i, from_screen: Vector2, drag_at: int = -1,
 static func pattern_shove(lo: Vector2, hi: Vector2, view: Vector2, pad: float,
 		floor_y: float = INF) -> Vector2:
 	var bottom := minf(view.y - pad, floor_y)
+	# Down off the top, then up off the floor: a pattern too tall for the gap
+	# keeps clear of the hand and lets the top give (fit_pattern squashes it
+	# first, so in play this only bites by a few pixels).
+	var dy := maxf(0.0, pad - lo.y)
+	if hi.y + dy > bottom:
+		dy = bottom - hi.y
 	return Vector2(
-		maxf(0.0, pad - lo.x) - maxf(0.0, hi.x - (view.x - pad)),
-		maxf(0.0, pad - lo.y) - maxf(0.0, hi.y - bottom))
+		maxf(0.0, pad - lo.x) - maxf(0.0, hi.x - (view.x - pad)), dy)
+
+
+## A pattern taller than the room between the top pad and the floor (a small
+## window, now the notes spread wide) is squashed upright about its top so it
+## fits, rather than shoved half off the screen.
+static func fit_pattern(pts: PackedVector2Array, view: Vector2, pad: float,
+		floor_y: float = INF) -> PackedVector2Array:
+	var lo := Vector2(1e9, 1e9)
+	var hi := Vector2(-1e9, -1e9)
+	for at in pts:
+		lo = Vector2(minf(lo.x, at.x), minf(lo.y, at.y))
+		hi = Vector2(maxf(hi.x, at.x), maxf(hi.y, at.y))
+	var room := Vector2(view.x - pad * 2.0, minf(view.y - pad, floor_y) - pad)
+	var k := Vector2(minf(1.0, room.x / maxf(hi.x - lo.x, 1.0)), minf(1.0, room.y / maxf(hi.y - lo.y, 1.0)))
+	var out := PackedVector2Array()
+	for at in pts:
+		out.append(lo + (at - lo) * k)
+	return out
 
 
 ## The lowest a note's centre may sit: a whole note clear of the top of the
@@ -14158,8 +14185,10 @@ func _on_card_tapped(card: Dictionary, cv: CardView) -> void:
 			var anchor := cv.get_global_rect().get_center()
 			var rng := RandomNumberGenerator.new()
 			var drag_at := drag_order(plan, rng)
+			# Half the drags go out and back (Nick, 2026-12-11).
+			var reverse := drag_at >= 0 and rng.randf() < REVERSE_DRAG_CHANCE
 			_circle.begin_flat(bonus, _hold_points(plan, anchor, drag_at, rng),
-				drag_at, DRAG_POINTS)
+				drag_at, DRAG_POINTS, reverse)
 			return
 		cv.zone_bonus = bonus
 		# Raise the card the same way hover would -- a handheld tap never fires
