@@ -483,9 +483,9 @@ func _build_face(data: Dictionary) -> void:
 	# it may not touch res:// (CLAUDE.md §11), so the check belongs here, and a
 	# card that rolled borderless with no art simply draws normal.
 	var art_path := CARD_ART + id + ".png"
-	var painted := id != "" and ResourceLoader.exists(art_path) or _has_window(id)
+	var painted := id != "" and ResourceLoader.exists(art_path) or _has_window(id) or meld_art(id) != null
 	if painted and (bool(data.get("borderless", false)) or force_borderless):
-		_build_borderless(data, load(art_path))
+		_build_borderless(data, meld_art(id) if meld_art(id) != null else load(art_path))
 		return
 
 	# 0 - ground, with ROUNDED corners matching the frame's. Nick: "the edges of
@@ -526,6 +526,10 @@ func _build_face(data: Dictionary) -> void:
 		art.texture = _sharp_mip(load(own))
 		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		art.set_meta("painting", id)   # _aim_art may re-cut it to its focus
+	elif meld_art(id) != null:
+		art.texture = _sharp_mip(meld_art(id))
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		art.set_meta("painting", id)
 	elif ICONS.has(String(data.get("icon", ""))):
 		# No painting yet: the shared icon, small and centred, so the card is
 		# still legible while 187 of these are waiting to be drawn.
@@ -3660,6 +3664,99 @@ const CARD_ART_SIZE := Vector2i(620, 870)
 ## 1.3% difference nobody could see, but there is no reason to be near a
 ## measured number when you can be on it.
 const CARD_ART_ASPECT := 0.76
+
+
+## A melded card's painting: the first card's art on the left and the second's
+## on the right, split on a slant with a bright seam where they join (Nick,
+## 2026-12-10: "can we get an art for combined cards that the goblin makes").
+## Built from the halves' own paintings, so every pair of the game's cards has
+## one with no art made per pair. A half with no painting yet shows its icon on
+## the dark ground; a meld of a meld uses the inner meld's picture. Cached per id.
+static var _meld_art := {}
+const MELD_SEAM := Color(1.0, 0.82, 0.38)
+
+## "meld_a_b" back into ["a", "b"]. Card ids hold underscores themselves
+## (sweeping_strike), so every split point is tried until both sides are real
+## cards or melds. [] for anything that is not a meld.
+static func meld_halves(id: String) -> Array:
+	if not id.begins_with("meld_"):
+		return []
+	var rest := id.substr(5)
+	var known := Content.all_card_ids()
+	var i := rest.find("_")
+	while i > 0:
+		var a := rest.substr(0, i)
+		var b := rest.substr(i + 1)
+		if (known.has(a) or not meld_halves(a).is_empty()) \
+				and (known.has(b) or not meld_halves(b).is_empty()):
+			return [a, b]
+		i = rest.find("_", i + 1)
+	return []
+
+
+static func meld_art(id: String) -> Texture2D:
+	if _meld_art.has(id):
+		return _meld_art[id]
+	var halves := meld_halves(id)
+	if halves.is_empty():
+		return null
+	var size := CARD_ART_SIZE
+	var a := _meld_half_image(String(halves[0]), size, 0.30)
+	var b := _meld_half_image(String(halves[1]), size, 0.70)
+	if a == null or b == null:
+		return null
+	# The split runs from 62% across at the top to 38% at the foot, so each
+	# half keeps the middle of its own painting, where its subject is.
+	var mask := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	var seam := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	for y in size.y:
+		var x := int(lerpf(0.62, 0.38, float(y) / float(size.y - 1)) * size.x)
+		mask.fill_rect(Rect2i(x, y, size.x - x, 1), Color.WHITE)
+		for d in range(-9, 10):
+			var k := 1.0 - absf(float(d)) / 9.5
+			var px := x + d
+			if px >= 0 and px < size.x:
+				var c := MELD_SEAM
+				c.a = 1.0 if absi(d) <= 1 else k * k * 0.85
+				seam.set_pixel(px, y, c)
+	a.blit_rect_mask(b, mask, Rect2i(Vector2i.ZERO, size), Vector2i.ZERO)
+	a.blend_rect(seam, Rect2i(Vector2i.ZERO, size), Vector2i.ZERO)
+	var tex := ImageTexture.create_from_image(a)
+	_meld_art[id] = tex
+	return tex
+
+
+## One half's picture at `size`, RGBA8: its painting, or a meld's, or its icon
+## on the card's dark ground, centred at `cx` across so it sits in its half.
+static func _meld_half_image(id: String, size: Vector2i, cx: float) -> Image:
+	var img: Image = null
+	if id.begins_with("meld_"):
+		var t := meld_art(id)
+		if t != null:
+			img = t.get_image()
+	elif ResourceLoader.exists(CARD_ART + id + ".png"):
+		img = (load(CARD_ART + id + ".png") as Texture2D).get_image()
+	if img != null:
+		img = img.duplicate()
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		if img.get_size() != size:
+			img.resize(size.x, size.y, Image.INTERPOLATE_BILINEAR)
+		return img
+	img = Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.055, 0.052, 0.062))
+	var icon_id := String(Content.make_card(id).icon) if Content.all_card_ids().has(id) else ""
+	if ICONS.has(icon_id):
+		var ic: Image = (ICONS[icon_id] as Texture2D).get_image().duplicate()
+		if ic.is_compressed():
+			ic.decompress()
+		ic.convert(Image.FORMAT_RGBA8)
+		var w := int(size.x * 0.42)
+		ic.resize(w, int(w * float(ic.get_height()) / float(ic.get_width())), Image.INTERPOLATE_BILINEAR)
+		var at := Vector2i(int(cx * size.x) - ic.get_width() / 2, int(size.y * 0.40) - ic.get_height() / 2)
+		img.blend_rect(ic, Rect2i(Vector2i.ZERO, ic.get_size()), at)
+	return img
 
 
 ## The art WINDOW: a recessed box the picture sits inside.

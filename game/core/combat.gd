@@ -369,6 +369,62 @@ func can_play(pi: int, ci: int) -> bool:
 		return false
 	return effective_cost(pi, card) <= ps.energy
 
+## The two halves' names meshed into one (Nick, 2026-12-10: "when a combined
+## card is made can we have the names of the 2 cards meshed together"). Two
+## names of more than one word keep the first card's lead and the second's last
+## word (Sweeping Strike + Bramble Wall = Sweeping Wall); two single words are
+## blended at their vowels (Slash + Hop = Slop, Hop + Slash = Hash). A blend
+## that comes out too short or the same as a half falls back to both words.
+static func mesh_names(a: String, b: String) -> String:
+	var plus := a.ends_with("+") or b.ends_with("+")
+	a = a.trim_suffix("+").strip_edges()
+	b = b.trim_suffix("+").strip_edges()
+	var wa := a.split(" ", false)
+	var wb := b.split(" ", false)
+	if wa.is_empty() or wb.is_empty():
+		return (a + b) + ("+" if plus else "")
+	var out := ""
+	if a == b:
+		out = "Twin " + a
+	elif wa.size() > 1 or wb.size() > 1:
+		var lead := " ".join(wa.slice(0, wa.size() - 1)) if wa.size() > 1 else wa[0]
+		out = lead + " " + wb[wb.size() - 1]
+		if out == a or out == b:
+			out = wa[0] + " " + " ".join(wb)
+	else:
+		out = _blend_word(wa[0], wb[0])
+		if out.length() < 3 or out.to_lower() == a.to_lower() or out.to_lower() == b.to_lower():
+			out = a + " " + b
+	return out + ("+" if plus else "")
+
+
+const _VOWELS := "aeiouy"
+## Head of `x` up to its last vowel sound (a final silent e doesn't count),
+## tail of `y` from its first vowel: Slash + Hop = Sl + op.
+static func _blend_word(x: String, y: String) -> String:
+	var lx := x.to_lower()
+	var end := lx.length()
+	if end > 2 and lx.ends_with("e") and not _VOWELS.contains(lx[end - 2]):
+		end -= 1
+	var cut := -1
+	var i := end - 1
+	while i >= 0 and not _VOWELS.contains(lx[i]):
+		i -= 1
+	while i >= 0 and _VOWELS.contains(lx[i]):
+		cut = i
+		i -= 1
+	if cut <= 0:
+		cut = maxi(1, lx.length() / 2)
+	var ly := y.to_lower()
+	var start := 0
+	while start < ly.length() and not _VOWELS.contains(ly[start]):
+		start += 1
+	if start >= ly.length():
+		start = ly.length() / 2
+	var s := x.substr(0, cut) + ly.substr(start)
+	return s.substr(0, 1).to_upper() + s.substr(1)
+
+
 ## Fuse two cards into one: EVERY effect carries over (Nick's bug: goblin cards
 ## live on special fields — prepare/pull_ally/block_per_play/create/timed_hits —
 ## and the old fusion dropped them, so melds "didn't do both effects"). Numeric
@@ -380,7 +436,7 @@ const _RARITY_RANK := {"common": 0, "uncommon": 1, "rare": 2}
 func _meld_cards(a: Card, b: Card) -> Card:
 	return Card.from_dict({
 		"id": "meld_%s_%s" % [a.id, b.id],
-		"name": "%s + %s" % [a.name, b.name],
+		"name": mesh_names(a.name, b.name),
 		# backlog #86 duty 2 — "power" wins over "attack"/"skill": a power card
 		# melded into anything used to come out "attack" or "skill" because this
 		# line only ever checked those two, so the fused card silently lost its

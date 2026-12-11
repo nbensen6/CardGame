@@ -702,6 +702,7 @@ func _init() -> void:
 	_test_landfill_discards_before_its_hoard()
 	_test_hunter_panel_says_perks_and_piles()
 	_test_quick_purge_discards_the_cards_you_pick()
+	_test_melded_cards_get_a_meshed_name_and_split_art()
 	_test_cull_the_deck_does_not_count_its_own_forced_discard()
 	_test_discard_and_scaling_cards_survive_mid_combat_save_and_load()
 	# More than one thing to fight at once (backlog #63)
@@ -14994,9 +14995,9 @@ func _test_backlog86_melded_powers_captured_name_reaches_the_ally_over_the_netwo
 	host._run.combat.play_card(0, 0, true, 1, 2)  # fuse Iron Husk (sac) + Cleave (target) via Meld
 	host._run.combat.play_card(0, 0, true)  # play the fused power card — synthetic "meld_..." id
 	host._broadcast_state()
-	# _meld_cards(sac_card, cheapen_card) names the fused card "sac + target",
-	# not "Meld + sac" — the Meld card itself never appears in the fused name.
-	var fused_name := "%s + %s" % [Content.make_card("iron_husk").name, _cleave().name]
+	# _meld_cards(sac_card, cheapen_card) meshes sac and target into one name,
+	# never "Meld" — the Meld card itself is not part of the fused name.
+	var fused_name := Combat.mesh_names(Content.make_card("iron_husk").name, _cleave().name)
 	var mine: Array = c0.shared["players"][0]["powers"]
 	var theirs: Array = c1.shared["players"][0]["powers"]
 	_expect(mine.size() == 1 and String(mine[0]["name"]) == fused_name and not String(mine[0]["text"]).is_empty(),
@@ -33519,3 +33520,30 @@ func _test_ready_to_play_with_a_friend() -> void:
 	_expect(Build.stamp() == "dev" or FileAccess.file_exists(Build.PATH), "an editor run is the dev build")
 	_expect(not Music.has_tracks(), "the Kenney music is gone")
 	_expect(not ResourceLoader.exists("res://assets/music/menu.ogg"), "menu.ogg removed")
+
+
+## Nick, 2026-12-10: a combined card gets the two names meshed together and a
+## picture made from both halves' art.
+func _test_melded_cards_get_a_meshed_name_and_split_art() -> void:
+	_expect(Combat.mesh_names("Slash", "Hop") == "Slop" and Combat.mesh_names("Hop", "Slash") == "Hash",
+		"two one-word names blend at their vowels")
+	_expect(Combat.mesh_names("Sweeping Strike", "Bramble Wall") == "Sweeping Wall",
+		"longer names keep the first card's lead and the second's last word")
+	_expect(Combat.mesh_names("Hop", "Hop") == "Twin Hop", "two copies of one card read Twin")
+	_expect(Combat.mesh_names("Slash+", "Leap").ends_with("+"), "an upgraded half keeps the +")
+	var CV = load("res://ui/card_view.gd")
+	_expect(CV.meld_halves("meld_sweeping_strike_build_mech") == ["sweeping_strike", "build_mech"],
+		"a meld id splits back into its two cards even when the ids hold underscores")
+	_expect(CV.meld_halves("meld_meld_slash_hop_leap") == ["meld_slash_hop", "leap"],
+		"a meld of a meld splits too")
+	_expect(CV.meld_halves("slash").is_empty(), "an ordinary card is not a meld")
+	var painted: Texture2D = CV.meld_art("meld_slash_hop")
+	_expect(painted != null and Vector2i(painted.get_size()) == CV.CARD_ART_SIZE,
+		"two painted cards meld into one painting the card's own size")
+	_expect(CV.meld_art("meld_harpoon_leap") != null, "a half with no painting yet still makes a picture")
+	_expect(CV.meld_art("meld_meld_slash_hop_leap") != null, "a meld of a meld has art")
+	var s := _make_session()
+	var host: GameHost = s["host"]
+	var fused: Card = host._run.combat._meld_cards(Content.make_card("slash"), Content.make_card("hop"))
+	_expect(fused.name == "Slop" and String(host._deck_face(fused, 0).get("id", "")) == "meld_slash_hop",
+		"a real meld carries the meshed name and the id the art is built from")
