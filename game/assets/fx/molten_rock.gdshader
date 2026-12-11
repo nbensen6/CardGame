@@ -1,9 +1,11 @@
 shader_type spatial;
 // A rock torn up out of the lava (Nick, 2026-12-11: "lava rocks come up from
 // the lava and float around the jackal" while it blocks). A low sphere pushed
-// into a lump by noise and shaded flat, so it reads as broken basalt. No glow
-// (Nick, 2026-12-11: "remove the glow from the rocks"): plain dark stone,
-// lit by the scene.
+// into a lump by noise and shaded flat, so it reads as broken basalt.
+// Lava in it, not glowing from it (Nick, 2026-12-11: "make the rocks look like
+// there is lava in them, but don't make them glow yellow like before"): thin
+// seams and pooled hollows of deep red-orange melt in black crust, lit only
+// dimly, never the yellow-white of the first pass.
 render_mode cull_back, specular_disabled, fog_disabled;
 
 uniform float seed = 0.0;
@@ -52,6 +54,18 @@ void fragment() {
 	vec3 fn = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
 	NORMAL = dot(fn, VIEW) < 0.0 ? -fn : fn;
 	vec3 p = v_dir + vec3(seed * 5.0, 0.0, seed * 2.0);
-	ALBEDO = vec3(0.11, 0.09, 0.085) * (0.65 + fbm(p * 9.0) * 0.7);
-	ROUGHNESS = 0.92;
+	// Seams where ridged noise runs thin, and wider pools where the crust
+	// has broken open.
+	float c1 = abs(noise(p * 3.2) * 2.0 - 1.0);
+	float c2 = abs(noise(p * 7.5 + 4.0) * 2.0 - 1.0);
+	float seam = max(1.0 - smoothstep(0.0, 0.05, c1), (1.0 - smoothstep(0.0, 0.03, c2)) * 0.7);
+	float pool = smoothstep(0.68, 0.8, fbm(p * 2.2 + 9.0));
+	float melt = max(seam, pool);
+	// Melt from dark red at its edges to orange at its heart; no yellow.
+	float core = max(1.0 - smoothstep(0.0, 0.025, c1), smoothstep(0.75, 0.86, fbm(p * 2.2 + 9.0)));
+	vec3 lava = mix(vec3(0.55, 0.06, 0.01), vec3(1.0, 0.3, 0.04), core);
+	vec3 crust = vec3(0.11, 0.09, 0.085) * (0.65 + fbm(p * 9.0) * 0.7);
+	ALBEDO = mix(crust, lava * 0.6, melt);
+	ROUGHNESS = mix(0.92, 0.45, melt);
+	EMISSION = lava * melt * 0.9;
 }
