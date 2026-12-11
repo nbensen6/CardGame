@@ -341,6 +341,11 @@ func _initialize() -> void:
 		while shot.x > 1900:
 			shot /= 2
 		DisplayServer.window_set_size(shot)
+		# A minimized window (override.cfg) ignores the line above, and the root
+		# viewport is reset to the window once it opens; size it after that.
+		var ad := root.get_node_or_null("AgentDraw")
+		if ad != null:
+			ad.call("hold_size", shot)
 	# Silence. These run while Nick is playing something else, and a harness
 	# that sings over his game is a harness he turns off (2026-09-23).
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), true)

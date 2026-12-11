@@ -26,6 +26,7 @@ if not exist "%OV%" (
     echo window/size/no_focus=true
     echo window/size/initial_position_type=3
     echo window/size/initial_screen=1
+    echo window/size/mode=1
   )
   set "MADE_OV=1"
 )

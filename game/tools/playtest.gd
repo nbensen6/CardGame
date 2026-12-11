@@ -318,6 +318,11 @@ func _initialize() -> void:
 	OS.add_logger(_ErrLog.new(_errors))
 	DirAccess.make_dir_recursive_absolute(_out)
 	DisplayServer.window_set_size(_size)
+	# A minimized window (override.cfg) ignores the line above, and the root
+	# viewport is reset to the window once it opens; size it after that.
+	var ad := root.get_node_or_null("AgentDraw")
+	if ad != null:
+		ad.call("hold_size", _size)
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
 	_watchdog()
 	# Silence. These run while Nick is playing something else, and a harness
