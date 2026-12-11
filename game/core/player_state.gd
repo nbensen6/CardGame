@@ -19,6 +19,7 @@ var prepared: String = ""      # a delayed effect armed this fight (e.g. "jetpac
 var rhythm: int = 0            # combo counter — +1 per timed card you LAND this turn (Frog); resets each turn
 var play_counts: Dictionary = {}  # card id -> times played this fight (for scaling cards like Build Mech)
 var powers: Dictionary = {}    # power card id -> stacks played this fight (backlog #57 — cards that stay played)
+var discard_pending: int = 0    # cards Quick Purge still wants discarded, picked after its draw (Combat.resolve_discard)
 var scry_pending: Array = []   # cards revealed off the top of draw_pile, awaiting Combat.resolve_scry
                                 # (backlog #59); index 0 is the next card that would be drawn
 var scry_floor: int = -1       # draw_pile.size() right after the first peek of the CURRENT
@@ -56,7 +57,7 @@ func to_dict() -> Dictionary:
 		"ended_turn": ended_turn, "prepared": prepared, "rhythm": rhythm,
 		"play_counts": play_counts, "sigil_rounds": sigil_rounds, "light": light,
 		"cards_played_this_turn": cards_played_this_turn,
-		"powers": powers, "scry_pending": _cards_to_dicts(scry_pending), "scry_floor": scry_floor,
+		"powers": powers, "discard_pending": discard_pending, "scry_pending": _cards_to_dicts(scry_pending), "scry_floor": scry_floor,
 		"character": character, "climb_bonus": climb_bonus, "rhythm_bonus": rhythm_bonus,
 		"char_attack_bonus": char_attack_bonus, "ally_climb": ally_climb,
 		"poison_lift": poison_lift,
@@ -87,6 +88,7 @@ static func from_dict(d: Dictionary) -> PlayerState:
 	ps.light = int(d.get("light", 0))
 	ps.powers = (d.get("powers", {}) as Dictionary).duplicate(true)  # deep — values are {stacks, value} dicts
 	ps.scry_pending = _cards_from_dicts(d.get("scry_pending", []))
+	ps.discard_pending = int(d.get("discard_pending", 0))
 	ps.scry_floor = int(d.get("scry_floor", -1))
 	ps.character = String(d.get("character", ""))
 	ps.rhythm_bonus = bool(d.get("rhythm_bonus", false))

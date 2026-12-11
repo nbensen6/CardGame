@@ -367,6 +367,9 @@ func can_play(pi: int, ci: int) -> bool:
 	# nothing to pick.
 	if card.meld and ps.hand.size() - 1 < 2:
 		return false
+	# Quick Purge drew and is waiting for its discards: those come first.
+	if ps.discard_pending > 0:
+		return false
 	return effective_cost(pi, card) <= ps.energy
 
 ## The two halves' names meshed into one (Nick, 2026-12-10: "when a combined
@@ -1531,13 +1534,21 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 				ps.hand.erase(dc)
 				ps.discard_pile.append(dc)
 				tossed += 1
-		if discard_cards.is_empty():   # no picks sent (a test, an old client): random as before
+		if discard_cards.is_empty() and card.discard_pick:
+			# Draw first, then pick from the new hand (Nick, 2026-12-11: "quick
+			# purge isnt drawing one before discarding 2"): the card says "Draw 1.
+			# Discard 2 cards.", so the draw below happens now and the hunter
+			# answers with resolve_discard, the card just drawn among the choices.
+			ps.discard_pending = card.discard
+		elif discard_cards.is_empty():   # no picks sent (a test, an old client): random as before
 			tossed = _discard_random(ps, card.discard)
 		if tossed > 0:
 			_log("%s plays %s — discards %d card(s)." % [who, card.name, tossed])
 	if card.draw > 0:
 		_draw(ps, card.draw)
 		_log("%s plays %s — draw %d." % [who, card.name, card.draw])
+	if ps.discard_pending > 0:
+		ps.discard_pending = mini(ps.discard_pending, ps.hand.size())
 	if enchant_effect == "bonus_draw":  # "Keen" (backlog #50)
 		var keen_draw: int = int(card.enchant_data().get("value", 0))
 		_draw(ps, keen_draw)
@@ -1800,6 +1811,7 @@ func end_turn(pi: int) -> void:
 	if ps.ended_turn:
 		return
 	ps.ended_turn = true
+	ps.discard_pending = 0   # the whole hand goes to the discard pile anyway
 	# unend_turn() puts this hand back and returns the Energy handed off.
 	# Turn-end payouts (powers) fire once a round, at the first end, so ending,
 	# taking it back and ending again can't pay them twice.
@@ -2534,6 +2546,28 @@ func _peek_top(ps: PlayerState, n: int) -> Array:
 	if reshuffled and ps.scry_floor >= 0:
 		ps.scry_floor = ps.draw_pile.size()
 	return out
+
+## Quick Purge's discards, picked from the hand after its draw: `indices` are
+## hand positions. Exactly as many as are pending; anything else is refused.
+func resolve_discard(pi: int, indices: Array) -> bool:
+	if pi < 0 or pi >= players.size():
+		return false
+	var ps: PlayerState = players[pi]
+	if ps.discard_pending <= 0:
+		return false
+	var picked: Array = []
+	for v in indices:
+		var i := int(v)
+		if i >= 0 and i < ps.hand.size() and not picked.has(ps.hand[i]):
+			picked.append(ps.hand[i])
+	if picked.size() != mini(ps.discard_pending, ps.hand.size()):
+		return false
+	for c in picked:
+		ps.hand.erase(c)
+		ps.discard_pile.append(c)
+	ps.discard_pending = 0
+	_log("%s discards %d card(s)." % [ps.combatant.name, picked.size()])
+	return true
 
 ## Backlog #59: the player's decision after a Scry reveal — bin any of the
 ## revealed cards (indices into scry_pending) to the discard pile; everything

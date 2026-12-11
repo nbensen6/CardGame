@@ -2498,6 +2498,7 @@ func _ready() -> void:
 		return
 	_client.state_updated.connect(func(_s: Dictionary, _p: Dictionary) -> void: _refresh())
 	_client.state_updated.connect(func(_s: Dictionary, _p: Dictionary) -> void: _sync_scry())
+	_client.state_updated.connect(func(_s: Dictionary, _p: Dictionary) -> void: _sync_discard())
 	_end_btn.pressed.connect(_end_turn)
 	_switch_btn.pressed.connect(func() -> void: _switch_to(1 - _active_slot))
 	_log_toggle.pressed.connect(func() -> void:
@@ -3272,6 +3273,7 @@ func _switch_to(slot: int) -> void:
 	Sfx.play("card")
 	_refresh()
 	_sync_scry()
+	_sync_discard()
 
 
 ## Put the camera on the hunter you just picked, hard enough to notice.
@@ -13544,7 +13546,7 @@ func _on_card_tapped(card: Dictionary, cv: CardView) -> void:
 			Sfx.play("card_play")
 			_client.play_card(index, true, _cmd_slot(), -1, -1, Combat.TIMING_PERFECT, -1, id))
 		return
-	if bool(card.get("exhaust_pick", false)) or bool(card.get("cheapen_pick", false)) 			or bool(card.get("meld", false)) or bool(card.get("discard_pick", false)):
+	if bool(card.get("exhaust_pick", false)) or bool(card.get("cheapen_pick", false)) 			or bool(card.get("meld", false)):
 		# Nothing else in hand to pick: play it as it stands rather than open
 		# a pick that can never be answered.
 		if (_my_private().get("hand", []) as Array).size() <= 1:
@@ -13805,6 +13807,26 @@ func _pick_for_selection(idx: int) -> void:
 
 
 # --- the party and the run's standing ------------------------------------
+## Quick Purge draws, then asks for its discards from the new hand (Nick,
+## 2026-12-11: "quick purge isnt drawing one before discarding 2"). Opens the
+## pick whenever the hunter on screen owes discards; closes when the host says
+## they are paid. No cancel: the card is already played.
+func _sync_discard() -> void:
+	var owed := int(_my_private().get("discard_pending", 0)) \
+		if String(_client.shared.get("phase", "")) == "combat" else 0
+	var open := bool(_selecting.get("after", false))
+	if owed <= 0:
+		if open:
+			_selecting = {}
+			_render_hand()
+		return
+	if open:
+		return
+	_selecting = {"play_index": -1, "name": "Quick Purge", "mode": "discard", "picks": owed,
+		"step": 0, "sac": -1, "target": -1, "discards": [], "after": true}
+	_render_hand()
+
+
 
 ## Which move kinds put every hunter's card in the red "aimed at" border,
 ## regardless of who boss_target_index() names.
@@ -13823,6 +13845,9 @@ func _pick_for_selection(idx: int) -> void:
 ##
 ## backlog #86 duty 2 — a THIRD copy of "who does this move hit" drifted the
 ## other way: swipe_high/swipe_low were lumped in here as if they were
+			if bool(_selecting.get("after", false)):
+				return "Pick %s to discard (%d of %d)\nTap a chosen card to put it back" % [
+					"a card" if want == 1 else "%d cards" % want, step + 1, want]
 ## unconditional sweeps like attack_all/rift, but Combat._enemy_turn's own
 ## swipe_high/swipe_low cases (and Combat.incoming_for(), which prices the
 ## ⚔ number on the very same card) only hit whichever hunter's `foothold`
@@ -14007,7 +14032,12 @@ func _show_switch_target(players: Array) -> void:
 			_switch_btn.set_meta("glass_who", who)
 			var of := hud_face(op)
 			GlassHud.dress_switch(_switch_btn, _glass_face(String(of["path"])), who, float(of["zoom"]))
+			var after := bool(_selecting.get("after", false))
 		else:
+			if after:
+				Sfx.play("card_play")
+				_client.resolve_discard(result.get("discards", []) as Array, _cmd_slot())
+				return
 			_switch_btn.text = ""
 			_switch_btn.icon = null
 
@@ -14026,6 +14056,9 @@ func _slot_color(slot: int) -> Color:
 func _render_energy(p: Dictionary) -> void:
 	if glass_on() and _glass != null:
 		_render_glass_energy(p)
+				if bool(fire.get("after", false)):
+					_client.resolve_discard(fire.get("discards", []) as Array, _cmd_slot())
+					return
 		return
 	var out := int(p.get("energy", 0))
 	var style := hud_style(Color(1.0, 0.8, 0.36) if out > 0 else Color(0.34, 0.32, 0.30), 3, 14)

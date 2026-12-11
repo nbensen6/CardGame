@@ -143,6 +143,10 @@ func _on_command(peer_id: int, command: Dictionary) -> void:
 			var sc := _acting_slot(peer_id, command)
 			_in_combat_action(sc, func() -> void:
 				_run.combat.resolve_scry(sc, command.get("bin", [])))
+		"resolve_discard":  # Quick Purge: which hand cards to discard, picked after its draw
+			var rd := _acting_slot(peer_id, command)
+			_in_combat_action(rd, func() -> void:
+				_run.combat.resolve_discard(rd, command.get("discards", [])))
 		"discard_potion":  # legal any phase you're carrying one -- not gated on combat
 			var dp := _acting_slot(peer_id, command)
 			if not paused and _run != null and dp >= 0:
@@ -863,6 +867,7 @@ func _slot_private(pi: int) -> Dictionary:
 			# A Scry's revealed cards, in the order revealed (Nick, 2026-12-07:
 			# "the card read the climb doesnt do anything"): the view shows
 			# them and answers with resolve_scry, whose bin indices are
+			"discard_pending": ps.discard_pending,
 			# positions in this list.
 			"scry": _pile_faces(pi, ps.scry_pending, false),
 		}

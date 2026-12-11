@@ -33266,6 +33266,24 @@ func _test_quick_purge_discards_the_cards_you_pick() -> void:
 	var r3: Dictionary = load("res://views/combat_3d.gd").next_selection_state(r1["selecting"], 3)
 	_expect(String(r3["action"]) == "fire" and (r3["discards"] as Array) == [2, 3], "the second choice plays the card")
 
+	# Nick, 2026-12-11: "quick purge isnt drawing one before discarding 2".
+	# Played with no picks, it draws first and then waits for two from the new hand.
+	ps.hand = [Content.make_card("quick_purge"), Content.make_card("brace"), Content.make_card("hop")]
+	ps.energy = 3
+	var held := ps.hand.size()
+	_expect(combat.play_card(0, 0, true), "Quick Purge plays with nothing picked yet")
+	_expect(ps.hand.size() == held and ps.discard_pending == 2, "it drew 1 and now owes 2 discards [hand=%d owed=%d]" % [ps.hand.size(), ps.discard_pending])
+	var drawn: Card = ps.hand[ps.hand.size() - 1]
+	_expect(not combat.can_play(0, 0), "nothing else plays until the discards are picked")
+	_expect(not combat.resolve_discard(0, [0]), "one pick is not enough")
+	_expect(combat.resolve_discard(0, [0, ps.hand.size() - 1]) and ps.discard_pile.has(drawn) and ps.discard_pending == 0,
+		"the card just drawn can be one of the two")
+	var pq := combat.players[1] as PlayerState
+	pq.hand = [Content.make_card("quick_purge"), Content.make_card("brace"), Content.make_card("hop")]
+	pq.energy = 3
+	combat.play_card(1, 0, true)
+	combat.end_turn(1)
+	_expect(pq.discard_pending == 0, "ending the turn clears what was owed")
 
 ## Tapping a party portrait shows that hunter's perks and piles (Nick,
 ## 2026-12-09: "show that hunters cards/perks/powers").

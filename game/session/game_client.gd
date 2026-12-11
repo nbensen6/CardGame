@@ -80,6 +80,10 @@ func discard_potion(index: int, slot: int = -1) -> void:
 func resolve_scry(bin: Array, slot: int = -1) -> void:
 	_send({"type": "resolve_scry", "bin": bin, "slot": slot})
 
+## Answer Quick Purge after its draw: `discards` are hand indices to discard.
+func resolve_discard(discards: Array, slot: int = -1) -> void:
+	_send({"type": "resolve_discard", "discards": discards, "slot": slot})
+
 ## Pick reward card option `choice` (during the between-encounter REWARD phase).
 func pick_card(choice: int, slot: int = -1) -> void:
 	_send({"type": "pick_card", "choice": choice, "slot": slot})
