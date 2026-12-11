@@ -6690,6 +6690,26 @@ func _track_climb(delta: float) -> void:
 ## time-based ease can never finish there and every shot would show a camera
 ## caught mid-glide. Called twice because the ground framing reads the current
 ## distance, so one pass leaves it one step behind.
+## Dev camera off: straight back behind your hunter, the same over-the-
+## shoulder shot a fight opens on, whatever the free camera did to the angle,
+## distance or pan (Nick, 2026-12-11: "when i switch from the dev camera to
+## player camera it snaps back to a hunter"). A cut, not an ease.
+func _back_to_player_camera() -> void:
+	_free_cam_engaged = false
+	_user_framed = false
+	_focused = false
+	_establishing = false
+	_pan = Vector3.ZERO
+	_yaw = 0.0
+	_yaw_target = 0.0
+	_want_third = true
+	if _client == null:
+		return   # no fight behind this view (a test): nothing to aim at
+	_lock_slot = _me()
+	if _cam != null and is_inside_tree():
+		snap_camera()
+
+
 func snap_camera() -> void:
 	_aim_camera(0.0, true)
 	_aim_camera(0.0, true)
@@ -7744,8 +7764,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_dist = o.x
 			_pitch = o.y
 		elif not next:
-			_focus_camera()
-			_aim_camera(0.0, true)   # a cut back, too
+			_back_to_player_camera()
 		_dev_note("Camera:  %s" % ("Dev" if next else "Player"), 1.0)
 		_sync_dev_camera_tag()
 		return
@@ -11121,6 +11140,8 @@ func _open_settings() -> void:
 		var next := not Progress.dev_camera_enabled()
 		Progress.set_dev_camera_enabled(next)
 		_sync_dev_camera_tag()
+		if not next:
+			_back_to_player_camera()
 		cam_mode.text = "Camera:  %s" % ("Dev" if next else "Player"))
 	col.add_child(cam_mode)
 
