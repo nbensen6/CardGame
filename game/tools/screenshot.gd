@@ -68,6 +68,7 @@ var _flyi := -1  # fly=N — tap the Nth card of the hand
 var _flys: Array[int] = []  # fly=N,M — each tapped in turn
 var _deathat: Array = []  # deathat=0.3,1.2,2.5 — 3dreward: frames through the death
 var _idleat: Array = []  # idleat=0,0.4,0.8 — rest frames over real time
+var _fidget := ""  # fidget=bench@1 — start that hunter's idle fidget, then the idleat= frames
 var _turnat: Array = []  # turnat=0.2,0.8 — the beast's turn over real time
 var _strikeat: Array = []  # strikeat=0,0.2 — the beast's reaction to a blow
 var _move := ""  # move=block — the move the beast makes in turnat
@@ -269,6 +270,8 @@ func _initialize() -> void:
 			_move = a.substr(5)
 		elif a == "weak":
 			_weak = true
+		elif a.begins_with("fidget="):
+			_fidget = a.substr(7)
 		elif a.begins_with("idleat="):
 			for t in a.substr(7).split(","):
 				_idleat.append(float(t))
@@ -1990,6 +1993,9 @@ func _shoot_death() -> void:
 func _shoot_idle() -> void:
 	var fight: Node = current_scene.get("_view") if current_scene.get("_view") != null else current_scene
 	await _await_camera(fight)
+	if _fidget != "":
+		var fp := _fidget.split("@")
+		fight.call("_hunter_" + fp[0], int(fp[1]) if fp.size() > 1 else 0)
 	var t0 := Time.get_ticks_msec()
 	var shots: Array[Image] = []
 	for t in _idleat:
@@ -2061,6 +2067,8 @@ func _shoot_closeup() -> void:
 	if not _lungeat.is_empty() and _closeup != 99:
 		if _lungeact == "fly":
 			fight.call("_hunter_fly", _closeup)
+		elif _lungeact == "bench":
+			fight.call("_hunter_bench", _closeup)
 		elif _lungeact == "cast":
 			fight.call("_card_cast_fx", _closeup)
 		else:

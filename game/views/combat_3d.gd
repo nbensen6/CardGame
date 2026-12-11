@@ -129,7 +129,9 @@ const HUNTER_HELD_IDLE := ["goblin_mech"]
 ## idle animations to the frog. like occasionaly it eats a fly that comes
 ## along or it just moves around a bit".
 const HUNTER_FIDGETS := {
-	"goblin_mech": {"every": Vector2(45.0, 75.0), "do": ["idle_look"]},
+	# "bench": he pulls a little workbench out of his pack and bangs his
+	# wrench on it (Nick, 2026-12-11; _hunter_bench).
+	"goblin_mech": {"every": Vector2(40.0, 70.0), "do": ["idle_look", "bench"]},
 	"frog": {"every": Vector2(9.0, 20.0), "do": ["idle_look", "idle_shift", "fly"]},
 }
 ## How fast a hunter's attack and hit clips play. The library swing takes
@@ -942,8 +944,9 @@ const HUNTER_DRAW_SCALE := 0.72
 ## Each hunter's size against the others, on every screen that shows them
 ## (the fight here, the select and reward rows in location_3d.gd). Fitting
 ## everyone to one height made the squat, wide Frog loom over the Goblin
-## (Nick, 2026-12-10: "make the frog smaller ... and make the goblin bigger").
-const HUNTER_SIZE := {"frog": 0.8, "goblin_mech": 1.25}
+## (Nick, 2026-12-10: "make the frog smaller ... and make the goblin bigger";
+## 2026-12-11, bigger again).
+const HUNTER_SIZE := {"frog": 0.8, "goblin_mech": 1.7}
 ## Orbit camera (Nick's call, 2026-08-05). The beast is a PLACE, so you can walk
 ## the camera around it. Auto-framing still sets the opening shot off the model's
 ## own size; dragging only takes over from there, and never below the ground or
@@ -3520,7 +3523,8 @@ func _process(delta: float) -> void:
 		var at_beast := _yaw_point() - holder.position
 		if Vector2(at_beast.x, at_beast.z).length() < 0.05:
 			continue
-		var want := atan2(at_beast.x, at_beast.z) - holder.rotation.y
+		# "turn": a fidget turning it aside for a while (_hunter_bench).
+		var want := atan2(at_beast.x, at_beast.z) - holder.rotation.y + float(h.get("turn", 0.0))
 		hb.rotation.y = lerp_angle(hb.rotation.y, want, 1.0 - exp(-delta * 9.0))
 	for i in _hunters.size():
 		_hunter_fidget_tick(i)
@@ -13114,6 +13118,8 @@ func _hunter_fidget_tick(slot: int) -> void:
 	var pick := String(do[_fidget_rng.randi() % do.size()])
 	if pick == "fly":
 		_hunter_fly(slot)
+	elif pick == "bench":
+		_hunter_bench(slot)
 	elif player.has_animation(pick):
 		player.play(pick, 0.25)
 		player.queue("idle")
@@ -13236,6 +13242,365 @@ func _make_fly() -> Node3D:
 	return fly
 
 
+## The goblin's workbench (Nick, 2026-12-11: "another idle animation for him
+## where he pulls out a small workbench and bangs his wrench on it"). He turns
+## side-on to the camera, swings a folding bench out of his pack, bangs the
+## wrench on it four times with sparks, and packs it away again. Meshy's
+## library has no such clip, so the arms are posed here (_bench_clip): a
+## two-bone reach from his own held idle stance to points on the bench, keyed
+## into a clip on his AnimationPlayer. An attack or a hit ends it on the spot,
+## bench and all (_end_fidget).
+const BENCH_HITS := [1.63, 2.18, 2.73, 3.28]
+const BENCH_LEN := 4.4
+func _hunter_bench(slot: int) -> void:
+	var h: Dictionary = _hunters[slot]
+	var player := h.get("anim") as AnimationPlayer
+	var body := h.get("body") as Node3D
+	if player == null or body == null or not is_instance_valid(body) or _cam == null:
+		return
+	var sk: Skeleton3D = null
+	for n in body.find_children("*", "Skeleton3D", true, false):
+		sk = n as Skeleton3D
+		break
+	if sk == null:
+		return
+	var frame: Dictionary = h.get("bench_frame", {})
+	if frame.is_empty() or not player.has_animation("bench"):
+		frame = _bench_clip(player, sk)
+		if frame.is_empty():
+			return
+		h["bench_frame"] = frame
+	# Side-on to the camera, the wrench arm toward it: the bench stands in
+	# front of him, so square to the camera it would hide behind his back.
+	var holder := h["node"] as Node3D
+	var at_beast := _yaw_point() - holder.position
+	var cam_right := _cam.global_basis.x
+	var turn := wrapf(atan2(cam_right.x, cam_right.z) - atan2(at_beast.x, at_beast.z), -PI, PI) * 0.85
+	h["turn"] = turn
+	player.play("bench", 0.3)
+	player.queue("idle")
+
+	var right: Vector3 = frame["right"]
+	var up: Vector3 = frame["up"]
+	var fwd: Vector3 = frame["fwd"]
+	var u: float = frame["unit"]
+	var bench := _make_bench(frame)
+	sk.add_child(bench)
+	h["bench"] = bench
+	var stand: Vector3 = frame["bench_at"]
+	var pack: Vector3 = frame["pack"]
+	var legs: Array = bench.get_meta("legs")
+	var fold := func(k: float) -> void:
+		for l in legs:
+			(l as Node3D).rotation.x = float((l as Node3D).get_meta("fold")) * k
+	var place := func(at: Vector3, s: float) -> void:
+		bench.transform = Transform3D(Basis(-right, up, fwd) * s, at)
+	place.call(pack, 0.05)
+	fold.call(1.0)
+	bench.visible = false
+	var world := func(p: Vector3) -> Vector3:
+		return sk.global_transform * p
+	var wscale := (sk.global_transform * (stand + up * u) - sk.global_transform * stand).length()
+
+	var tw := create_tween()
+	_fidget_tw[slot] = tw
+	tw.tween_interval(0.5)
+	tw.tween_callback(func() -> void: bench.visible = true)
+	# Out of the pack, over his shoulder, and down in front of him.
+	tw.tween_method(func(k: float) -> void:
+		var at := pack.lerp(stand, k) + up * sin(k * PI) * u * 0.6
+		place.call(at, lerpf(0.25, 1.0, k)), 0.0, 1.0, 0.45).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func() -> void:
+		_bench_puff(world.call(stand), wscale, Color(0.45, 0.4, 0.36), 10, 0.5))
+	# The legs swing down; it settles with a bump.
+	tw.tween_method(func(k: float) -> void:
+		fold.call(1.0 - k)
+		place.call(stand + up * sin(k * PI) * u * 0.05, 1.0), 0.0, 1.0, 0.15).set_ease(Tween.EASE_OUT)
+	# Four bangs, sparks off the anvil each time.
+	var t := 0.5 + 0.45 + 0.15
+	for hit in BENCH_HITS:
+		tw.tween_interval(float(hit) - t)
+		t = float(hit)
+		tw.tween_callback(func() -> void:
+			_bench_puff(world.call(frame["anvil"]), wscale, Color(1.0, 0.75, 0.3), 26, 1.6)
+			place.call(stand - up * u * 0.015, 1.0))
+		tw.tween_interval(0.06)
+		t += 0.06
+		tw.tween_callback(func() -> void: place.call(stand, 1.0))
+	# Folded up, back over the shoulder into the pack.
+	tw.tween_interval(3.62 - t)
+	tw.tween_method(func(k: float) -> void: fold.call(k), 0.0, 1.0, 0.15)
+	tw.tween_method(func(k: float) -> void:
+		var at := stand.lerp(pack, k) + up * sin(k * PI) * u * 0.6
+		place.call(at, lerpf(1.0, 0.25, k)), 0.0, 1.0, 0.4).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func() -> void:
+		bench.queue_free()
+		h.erase("bench")
+		h.erase("turn"))
+
+
+## The bench pose clip, keyed onto `player` as "bench", and the frame it was
+## built in (skeleton space): the goblin's right/up/forward, his arm length
+## ("unit"), where the bench stands, its anvil and his pack. Every pose starts
+## from the skeleton as it stands now, the held idle, so the legs and hips
+## never move and the clip settles back into idle without a pop.
+func _bench_clip(player: AnimationPlayer, sk: Skeleton3D) -> Dictionary:
+	var need := ["Hips", "Spine01", "Head", "LeftArm", "LeftForeArm", "LeftHand",
+		"RightArm", "RightForeArm", "RightHand", "LeftToeBase", "RightToeBase"]
+	var B := {}
+	for n in need:
+		B[n] = sk.find_bone(n)
+		if int(B[n]) < 0:
+			return {}
+	var lib := player.get_animation_library(&"")
+	if lib == null or not player.has_animation("idle"):
+		return {}
+	var G: Array[Transform3D] = []
+	for i in sk.get_bone_count():
+		G.append(sk.get_bone_global_pose(i))
+	var o := func(n: String) -> Vector3:
+		return G[int(B[n])].origin
+	var up: Vector3 = (o.call("Head") - o.call("Hips")).normalized()
+	var right: Vector3 = o.call("RightArm") - o.call("LeftArm")
+	right = (right - up * right.dot(up)).normalized()
+	var fwd := up.cross(right).normalized()
+	var unit: float = (o.call("RightForeArm") - o.call("RightArm")).length() \
+		+ (o.call("RightHand") - o.call("RightForeArm")).length()
+	var ground := minf(o.call("LeftToeBase").dot(up), o.call("RightToeBase").dot(up))
+	var hips: Vector3 = o.call("Hips")
+	var hip_h := hips.dot(up) - ground
+	var foot := hips - up * hip_h
+	var stand := foot + fwd * unit * 1.2 + right * unit * 0.05
+	var top := hip_h * 0.95
+	var anvil := stand + up * (top + unit * 0.12) + right * unit * 0.15 - fwd * unit * 0.3
+	var pack: Vector3 = o.call("Spine01") - fwd * unit * 0.4 + up * unit * 0.3
+
+	# Every bone's descendants (itself first), to turn a limb as one piece.
+	var kids: Array = []
+	for i in sk.get_bone_count():
+		var d: Array[int] = []
+		for j in sk.get_bone_count():
+			var p := j
+			while p >= 0 and p != i:
+				p = sk.get_bone_parent(p)
+			if p == i:
+				d.append(j)
+		kids.append(d)
+	var turn_limb := func(P: Array[Transform3D], bone: int, q: Quaternion, pivot: Vector3) -> void:
+		for j in kids[bone]:
+			P[j] = Transform3D(Basis(q) * P[j].basis, pivot + q * (P[j].origin - pivot))
+	# Two-bone reach: the hand to `target`, the elbow bent toward `pole`, the
+	# wrist then tipped about his right axis by `wrist` radians.
+	var reach := func(P: Array[Transform3D], side: String, target: Vector3, pole: Vector3, wrist: float) -> void:
+		var arm := int(B[side + "Arm"])
+		var fore := int(B[side + "ForeArm"])
+		var hand := int(B[side + "Hand"])
+		var s := P[arm].origin
+		var a := (P[fore].origin - s).length()
+		var b := (P[hand].origin - P[fore].origin).length()
+		var d := clampf((target - s).length(), absf(a - b) + 0.001, a + b - 0.001)
+		var n := (target - s).normalized()
+		var pp := (pole - n * pole.dot(n)).normalized()
+		var cos_a := clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
+		var elbow := s + n * a * cos_a + pp * a * sqrt(1.0 - cos_a * cos_a)
+		turn_limb.call(P, arm, Quaternion((P[fore].origin - s).normalized(), (elbow - s).normalized()), s)
+		var e := P[fore].origin
+		var tip := s + n * d
+		turn_limb.call(P, fore, Quaternion((P[hand].origin - e).normalized(), (tip - e).normalized()), e)
+		if wrist != 0.0:
+			turn_limb.call(P, hand, Quaternion(right, wrist), P[hand].origin)
+	var lean := func(P: Array[Transform3D], spine: float, head: float) -> void:
+		turn_limb.call(P, int(B["Spine01"]), Quaternion(right, spine), P[int(B["Spine01"])].origin)
+		turn_limb.call(P, int(B["Head"]), Quaternion(right, head), P[int(B["Head"])].origin)
+	# A pose: {spine, head, l:[target, pole], r:[target, pole, wrist]}, as
+	# each moved bone's local rotation.
+	var moved := ["Spine01", "Head", "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand"]
+	var pose := func(spec: Dictionary) -> Dictionary:
+		var P: Array[Transform3D] = G.duplicate()
+		lean.call(P, float(spec.get("spine", 0.0)), float(spec.get("head", 0.0)))
+		if spec.has("l"):
+			var l: Array = spec["l"]
+			reach.call(P, "Left", l[0], l[1], 0.0)
+		if spec.has("r"):
+			var r: Array = spec["r"]
+			reach.call(P, "Right", r[0], r[1], float(r[2]))
+		var out := {}
+		for n in moved:
+			var i := int(B[n])
+			var par := sk.get_bone_parent(i)
+			var pb := P[par].basis if par >= 0 else Basis()
+			out[n] = (pb.orthonormalized().inverse() * P[i].basis.orthonormalized()).get_rotation_quaternion()
+		return out
+
+	var L := unit
+	var ls: Vector3 = o.call("LeftArm")
+	var rs: Vector3 = o.call("RightArm")
+	var hold := [anvil - right * L * 0.45 + up * L * 0.02 - fwd * L * 0.05, -right - up * 0.6 - fwd * 0.3]
+	var work := {"spine": -0.22, "head": -0.3, "l": hold}
+	var rest: Dictionary = pose.call({})
+	var back: Dictionary = pose.call({"spine": 0.06, "l": [ls + up * L * 0.45 - fwd * L * 0.4 - right * L * 0.1, -right + up * 0.2 + fwd * 0.4]})
+	var toss: Dictionary = pose.call({"spine": -0.12, "l": [ls - up * L * 0.4 + fwd * L * 0.6 - right * L * 0.05, -right - up]})
+	var settle: Dictionary = pose.call(work)
+	var raise_spec := work.duplicate()
+	raise_spec["r"] = [rs + up * L * 0.6 + fwd * L * 0.15 + right * L * 0.2, right + up * 0.2 - fwd * 0.5, 0.7]
+	var raised: Dictionary = pose.call(raise_spec)
+	var strike_spec := work.duplicate()
+	strike_spec["r"] = [anvil + up * L * 0.3 - fwd * L * 0.2 + right * L * 0.05, right - up * 0.6 - fwd * 0.3, -0.5]
+	var struck: Dictionary = pose.call(strike_spec)
+	var bounce_spec := work.duplicate()
+	bounce_spec["r"] = [anvil + up * L * 0.42 - fwd * L * 0.2 + right * L * 0.08, right - up * 0.4 - fwd * 0.3, -0.2]
+	var bounced: Dictionary = pose.call(bounce_spec)
+
+	var keys: Array = [[0.0, rest], [0.4, back], [0.72, toss], [1.05, settle]]
+	for hit in BENCH_HITS:
+		keys.append([float(hit) - 0.38, raised])
+		keys.append([float(hit) - 0.14, raised])
+		keys.append([float(hit), struck])
+		keys.append([float(hit) + 0.1, bounced])
+	keys.append_array([[3.62, settle], [3.8, toss], [4.05, back], [BENCH_LEN, rest]])
+
+	var clip := player.get_animation("idle").duplicate() as Animation
+	clip.length = BENCH_LEN
+	clip.loop_mode = Animation.LOOP_NONE
+	var prefix := ""
+	for tr in clip.get_track_count():
+		var path := String(clip.track_get_path(tr))
+		if path.contains(":"):
+			prefix = path.get_slice(":", 0)
+			break
+	for n in moved:
+		var tr := -1
+		for k in clip.get_track_count():
+			if clip.track_get_type(k) == Animation.TYPE_ROTATION_3D and String(clip.track_get_path(k)).ends_with(":" + n):
+				tr = k
+				break
+		if tr < 0:
+			tr = clip.add_track(Animation.TYPE_ROTATION_3D)
+			clip.track_set_path(tr, NodePath(prefix + ":" + n))
+		for k in range(clip.track_get_key_count(tr) - 1, -1, -1):
+			clip.track_remove_key(tr, k)
+		for key in keys:
+			clip.rotation_track_insert_key(tr, float(key[0]), (key[1] as Dictionary)[n])
+	if lib.has_animation(&"bench"):
+		lib.remove_animation(&"bench")
+	lib.add_animation(&"bench", clip)
+	return {"right": right, "up": up, "fwd": fwd, "unit": unit, "bench_at": stand,
+		"top": top, "anvil": anvil, "pack": pack}
+
+
+## A little folding workbench in the goblin's colours, built in his own
+## units (the frame's arm length): a plank top on four legs that fold flat
+## under it ("legs", each with its "fold" angle), a steel anvil block where
+## the wrench lands, and a vise. Local +x is his left, +z his front, origin
+## on the ground under the anvil's bench.
+func _make_bench(frame: Dictionary) -> Node3D:
+	var u: float = frame["unit"]
+	var top: float = frame["top"]
+	var right: Vector3 = frame["right"]
+	var up: Vector3 = frame["up"]
+	var fwd: Vector3 = frame["fwd"]
+	var root := Node3D.new()
+	root.name = "Workbench"
+	var mat := func(c: Color, metal := 0.0, rough := 0.8) -> StandardMaterial3D:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.metallic = metal
+		m.roughness = rough
+		return m
+	var wood: StandardMaterial3D = mat.call(Color(0.68, 0.44, 0.22))
+	var dark: StandardMaterial3D = mat.call(Color(0.4, 0.25, 0.13))
+	var steel: StandardMaterial3D = mat.call(Color(0.55, 0.57, 0.6), 0.7, 0.35)
+	var rust: StandardMaterial3D = mat.call(Color(0.62, 0.32, 0.14), 0.3, 0.6)
+	var box := func(size: Vector3, at: Vector3, m: Material, parent: Node3D = root) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = size
+		mi.mesh = bm
+		mi.material_override = m
+		mi.position = at
+		parent.add_child(mi)
+		return mi
+	var w := u * 1.4
+	var d := u * 0.95
+	var th := u * 0.07
+	box.call(Vector3(w, th, d), Vector3(0, top - th * 0.5, 0), wood)
+	# Plank seams and a rust trim along the front edge.
+	for x in [-w * 0.17, w * 0.17]:
+		box.call(Vector3(u * 0.012, th * 1.02, d * 1.01), Vector3(x, top - th * 0.5, 0), dark)
+	box.call(Vector3(w * 1.02, th * 0.45, u * 0.03), Vector3(0, top - th * 0.75, d * 0.5), rust)
+	var legs: Array = []
+	var leg_h := top - th
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var pivot := Node3D.new()
+			pivot.position = Vector3(sx * (w * 0.5 - u * 0.06), top - th, sz * (d * 0.5 - u * 0.05))
+			pivot.set_meta("fold", sz * PI * 0.5)
+			root.add_child(pivot)
+			box.call(Vector3(u * 0.085, leg_h, u * 0.085), Vector3(0, -leg_h * 0.5, 0), dark, pivot)
+			legs.append(pivot)
+	root.set_meta("legs", legs)
+	# The anvil block under the wrench, in the bench's own frame.
+	var anvil: Vector3 = frame["anvil"] - frame["bench_at"]
+	var ax := anvil.dot(-right)
+	var az := anvil.dot(fwd)
+	box.call(Vector3(u * 0.26, u * 0.1, u * 0.16), Vector3(ax, top + u * 0.05, az), steel)
+	box.call(Vector3(u * 0.34, u * 0.035, u * 0.1), Vector3(ax, top + u * 0.1 + u * 0.017, az), steel)
+	# A vise on his left end, its handle out the front.
+	box.call(Vector3(u * 0.14, u * 0.12, u * 0.16), Vector3(w * 0.36, top + u * 0.06, d * 0.1), rust)
+	box.call(Vector3(u * 0.025, u * 0.025, u * 0.2), Vector3(w * 0.36, top + u * 0.05, d * 0.1 + u * 0.16), steel)
+	for c in root.find_children("*", "MeshInstance3D", true, false):
+		(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return root
+
+
+## A short burst off the bench: sparks off the anvil (the fire burst's own
+## glowing streaks) or the dust where it lands (grey, slow). `arm` is one
+## goblin arm length in world units.
+func _bench_puff(at: Vector3, arm: float, color: Color, count: int, speed: float) -> void:
+	var spark := speed > 1.0
+	var p: CPUParticles3D
+	if spark:
+		p = _mote_particles(arm * 0.24, 1.0, true)
+		(p.mesh.surface_get_material(0) as ShaderMaterial).render_priority = 1
+		(p.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("curl", 0.0)
+	else:
+		p = CPUParticles3D.new()
+		p.local_coords = false
+		var ball := SphereMesh.new()
+		ball.radius = arm * 0.14
+		ball.height = ball.radius * 2.0
+		ball.radial_segments = 6
+		ball.rings = 3
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(color, 0.6)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ball.material = mat
+		p.mesh = ball
+		var fade := Curve.new()
+		fade.add_point(Vector2(0, 1))
+		fade.add_point(Vector2(1, 0.2))
+		p.scale_amount_curve = fade
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = count
+	p.lifetime = 0.45 if spark else 0.6
+	p.direction = Vector3.UP
+	p.spread = 70.0
+	p.initial_velocity_min = arm * speed * 1.2
+	p.initial_velocity_max = arm * speed * 2.4
+	p.gravity = Vector3(0, -arm * 9.0, 0)
+	p.damping_min = arm * 0.5
+	p.damping_max = arm * 1.5
+	# Placed before the particles join it: one emitted the instant it was
+	# moved still went off at the world origin.
+	var fx := Node3D.new()
+	add_child(fx)
+	fx.global_position = at
+	fx.add_child(p)
+	p.emitting = true
+	get_tree().create_timer(1.2).timeout.connect(fx.queue_free)
+
+
 ## Stop a fly being caught: its tween, the fly, the tongue it was on.
 func _end_fidget(slot: int) -> void:
 	var tw := _fidget_tw.get(slot) as Tween
@@ -13249,6 +13614,11 @@ func _end_fidget(slot: int) -> void:
 			fly.queue_free()
 		h.erase("fly")
 		_hide_tongue(slot)
+		var bench := h.get("bench") as Node3D
+		if bench != null and is_instance_valid(bench):
+			bench.queue_free()
+		h.erase("bench")
+		h.erase("turn")
 
 
 ## How far a hunter's body moves, and for how long, for each act beat. Pulled
