@@ -23,6 +23,7 @@ const COMMANDS := {
 	"power": "power old_grudge 2 — put a power in play for you, N stacks",
 	"climb": "climb 4 — set your Height",
 	"hp": "hp 10 — set your HP; hp beast 15 — set the beast's",
+	"block": "block 8 — set your Block; block beast 12 — set the beast's",
 }
 
 
@@ -106,6 +107,17 @@ static func run(host: GameHost, slot: int, text: String) -> String:
 			else:
 				ps.combatant.hp = clampi(String(a[0]).to_int(), 1, ps.combatant.max_hp)
 				said = "hunter %d is at %d / %d" % [slot, ps.combatant.hp, ps.combatant.max_hp]
+		"block":
+			if a.is_empty():
+				return "block <n> | block beast <n>"
+			if String(a[0]).to_lower() == "beast":
+				if a.size() < 2:
+					return "block beast <n>"
+				c.boss.block = maxi(0, String(a[1]).to_int())
+				said = "%s has %d Block" % [c.boss.name, c.boss.block]
+			else:
+				ps.combatant.block = maxi(0, String(a[0]).to_int())
+				said = "hunter %d has %d Block" % [slot, ps.combatant.block]
 		"beast":
 			if a.is_empty():
 				return "beast <id>"

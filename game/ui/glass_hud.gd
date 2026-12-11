@@ -62,6 +62,10 @@ static var _fonts := {}
 var _banner: PanelContainer
 var _boss_name: Label
 var _boss_hp: Label
+## The beast's Block, a shield and a number beside its HP; hidden at 0.
+var _boss_block: HBoxContainer
+var _boss_block_num: Label
+const BLOCK_TEXT := Color(0.62, 0.80, 1.0)
 var _boss_fill: ColorRect
 var _boss_bar: Control
 var _chips: HBoxContainer
@@ -308,6 +312,24 @@ func _build_banner() -> void:
 	_boss_name.uppercase = true
 	_boss_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_boss_name)
+	# Nick, 2026-12-11: "add the ability to tell how much the beast is blocking
+	# in the hud". Right beside the HP it protects, in the shield's cool blue
+	# so it never reads as damage.
+	_boss_block = HBoxContainer.new()
+	_boss_block.name = "BossBlock"
+	_boss_block.mouse_filter = Control.MOUSE_FILTER_STOP
+	_boss_block.tooltip_text = "Block: soaks this much of your damage before its HP. Lasts until its next turn."
+	_boss_block.add_theme_constant_override("separation", 4)
+	var sh := icon("shield", 15)
+	sh.modulate = BLOCK_TEXT
+	_boss_block.add_child(sh)
+	_boss_block_num = label("", 15, BLOCK_TEXT, 600, true)
+	_boss_block.add_child(_boss_block_num)
+	var gap := spacer(0)
+	gap.custom_minimum_size = Vector2(14, 0)
+	_boss_block.add_child(gap)
+	_boss_block.visible = false
+	row.add_child(_boss_block)
 	_boss_hp = label("", 15, TEXT, 600, true)
 	row.add_child(_boss_hp)
 	col.add_child(spacer(8))
@@ -566,9 +588,11 @@ func _process(_delta: float) -> void:
 
 # --- feeding it -----------------------------------------------------------------
 
-func set_boss(name_: String, hp: int, max_hp: int, chips: Array) -> void:
+func set_boss(name_: String, hp: int, max_hp: int, chips: Array, block: int = 0) -> void:
 	_boss_name.text = name_
 	_boss_hp.text = "%d / %d" % [maxi(hp, 0), max_hp]
+	_boss_block.visible = block > 0
+	_boss_block_num.text = str(block)
 	var f := clampf(float(hp) / float(maxi(max_hp, 1)), 0.0, 1.0)
 	(_boss_fill.material as ShaderMaterial).set_shader_parameter("fill", f)
 	_place_boss_bar_bits()

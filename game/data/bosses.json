@@ -689,7 +689,7 @@
       "max_hp": 70,
       "weak_point_height": 5,
       "ledges": [2,4],
-      "weak_point_threshold": 16,
+      "weak_point_threshold": 24,
       "moves": [
         {
           "type": "attack",

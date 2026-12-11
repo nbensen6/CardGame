@@ -3744,7 +3744,8 @@ func _refresh() -> void:
 	_beast_bar.set("clear_w", maxf(float(_beast_bar.get("clear_w")), _hp_bar.size.x * HP_CLEAR_SHARE))
 	_set_intent(boss, s)
 	if _glass != null:
-		_glass.set_boss(String(boss["name"]), int(boss["hp"]), int(boss["max_hp"]), glass_boss_chips(boss))
+		_glass.set_boss(String(boss["name"]), int(boss["hp"]), int(boss["max_hp"]), glass_boss_chips(boss),
+			int(boss.get("block", 0)))
 	# Before _show_beast, which needs it ready for _build_ledge_marks.
 	_safe_ledges = safe_ledge_heights(boss.get("ledges", []))
 	_show_beast(String(boss.get("id", "")), String(boss["name"]),

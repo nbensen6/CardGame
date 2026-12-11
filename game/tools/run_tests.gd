@@ -2467,6 +2467,7 @@ func _init() -> void:
 	_test_hud_shows_who_the_beast_will_hit()
 	_test_online_room_codes_and_rooms()
 	_test_updater_decides_and_swaps()
+	_test_hud_shows_the_beasts_block()
 	_test_frog_hud_counts_rhythm_not_burn()
 	_test_jackal_forearm_has_nothing_sticking_out()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
@@ -33700,3 +33701,20 @@ func _test_updater_decides_and_swaps() -> void:
 	_expect(cmd.contains("start \"\" \"TitanSlayers.exe\""), "and starts the game again")
 	_expect(cmd.contains("if %tries% lss 60 goto wait"), "and gives up waiting after a minute rather than forever")
 	_expect(Updater.base_url().begins_with("https://"), "updates come over https from the room server")
+
+
+## Nick, 2026-12-11: "add the ability to tell how much the beast is blocking in
+## the hud". A shield and the number beside the beast's HP, only while it has
+## Block; and the console can set it, so it can be looked at on demand.
+func _test_hud_shows_the_beasts_block() -> void:
+	var hud := GlassHud.new()
+	hud._build_banner()
+	hud.set_boss("The Cinder Jackal", 50, 70, [], 9)
+	_expect(hud._boss_block.visible and hud._boss_block_num.text == "9", "a beast with Block shows the shield and the number")
+	hud.set_boss("The Cinder Jackal", 50, 70, [], 0)
+	_expect(not hud._boss_block.visible, "no Block, no shield")
+	hud.free()
+	var s := _make_session()
+	var host: GameHost = s["host"]
+	_expect(HostConsole.run(host, 0, "block beast 12").ends_with("has 12 Block"), "the console sets the beast's Block")
+	_expect(int((s["c0"] as GameClient).shared["boss"]["block"]) == 12, "and every player's snapshot carries it to the HUD")
