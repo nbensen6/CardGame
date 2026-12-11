@@ -16,6 +16,9 @@ Owned by the sound agent (started 2026-12-11). Nick sends sound requests there.
 - **Music:** `game/ui/music.gd`, looping `res://assets/music/<track>.ogg`.
   The folder is **empty**: the Kenney tracks were removed (Nick, 2026-12-10),
   so there is no music, and Settings hides the Music switch.
+- **Synth sounds feel arcadey** (Nick, 2026-12-11). gen_sfx.gd now has growl
+  tremolo (`am_*`), two-pole filters (`poles`) and a stone-room echo (`room`).
+  Real CC0 recordings would beat it; ask Nick before downloading any.
 - **Making sounds:** `game/tools/gen_sfx.gd` synthesizes .wav files. Bake only
   what you name, or the .wav twins shadow the .mp3s:
   `Godot --headless --path game --script res://tools/gen_sfx.gd -- stagger felled click`
@@ -38,9 +41,9 @@ Owned by the sound agent (started 2026-12-11). Nick sends sound requests there.
 | Hunter falls / beast bucks | `shake` | ogg | also on a lost grip |
 | Hit on the beast (flinch) | `attack` / `strike_weakpoint` | ogg | usually muted: a card just played |
 | **Knockback (20+ damage)** | `stagger` | wav | **new 2026-12-11**; not muted by the card rule |
-| Beast wind-up: bite / fire breath | `beast_inhale` | wav | 2026-12-11; one sound per move (`Sfx.BEAST_MOVE_SOUND`) |
+| Beast wind-up: fire breath | `beast_inhale` | wav | low throaty growl, heat hiss at the end; one sound per move (`Sfx.BEAST_MOVE_SOUND`) |
 | Beast wind-up: claw sweep | `beast_snarl` | wav | snarl + claw swish |
-| Beast wind-up: block | `beast_guard` | wav | stone grinding shut + clunk |
+| Beast wind-up: block | `beast_guard` | wav | blade sliding into a sheath, clack, stone knock |
 | Beast wind-up: enrage / curse / weaken | `beast_howl` | wav | |
 | Beast wind-up: regen | `beast_mend` | wav | |
 | Beast wind-up: meteor slam, anything unlisted | `roar` | mp3 | -14 dB (Nick: too loud) |
@@ -58,8 +61,9 @@ Owned by the sound agent (started 2026-12-11). Nick sends sound requests there.
 
 1. **Music.** None at all. Menu and combat are silent underneath.
 2. **Arena ambience.** No lava bubbling or fire crackle in a lava arena.
-3. **Beast's melee bite** has no impact of its own; only the hunter's cry plays.
-   Fireballs have one.
+3. **No bite.** The jackal has no bite animation: every single attack is the
+   fire breath (since d1860ff6), the claw sweep plays the punch. Nick hasn't
+   seen a bite in 10 turns (2026-12-11) — needs an animation owner, not sound.
 4. **Block.** `block` exists but nothing plays it: gaining block and a hit
    soaked by block are both silent.
 5. **Buttons outside the main menu** (settings, pause, rewards' own buttons,

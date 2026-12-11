@@ -147,15 +147,17 @@ func _defs() -> Dictionary:
 			 "decay": 0.900, "hp": 3000.0, "seed": 33, "mix": 0.12},
 		]},
 		# --- The beast's moves: each its own wind-up (Nick, 2026-12-11) ---
-		# Bite / fire breath — a deep drawn-in breath that swells into a
-		# hiss of heat, so the fireball that follows feels loaded.
-		"beast_inhale": {"gain": 0.9, "layers": [
-			{"wave": "noise", "attack": 0.550, "sustain": 0.100, "decay": 0.250,
-			 "lp": 900.0, "seed": 51},
-			{"wave": "noise", "attack": 0.650, "sustain": 0.050, "decay": 0.200,
-			 "hp": 2500.0, "lp": 7000.0, "seed": 52, "mix": 0.45},
-			{"wave": "saw", "freq": 52.0, "freq_end": 74.0, "vib_depth": 4.0, "vib_speed": 11.0,
-			 "attack": 0.400, "sustain": 0.250, "decay": 0.250, "lp": 260.0, "mix": 0.6},
+		# Fire breath wind-up — a low throaty growl (Nick, 2026-12-11: "low
+		# growls for before the fire ball"), the heat hissing in at its end.
+		"beast_inhale": {"gain": 0.95, "room": 0.45, "layers": [
+			{"wave": "noise", "attack": 0.250, "sustain": 0.650, "decay": 0.450,
+			 "lp": 420.0, "hp": 55.0, "poles": 2, "seed": 53,
+			 "am_depth": 0.75, "am_speed": 27.0, "am_jitter": 0.35},
+			{"wave": "saw", "freq": 46.0, "freq_end": 57.0, "vib_depth": 3.0, "vib_speed": 4.0,
+			 "attack": 0.250, "sustain": 0.650, "decay": 0.450, "lp": 230.0, "poles": 2,
+			 "am_depth": 0.6, "am_speed": 27.0, "am_jitter": 0.35, "mix": 0.8},
+			{"wave": "noise", "delay": 0.75, "attack": 0.400, "sustain": 0.100, "decay": 0.200,
+			 "hp": 1800.0, "lp": 4500.0, "poles": 2, "seed": 54, "mix": 0.12},
 		]},
 		# Claw sweep — a rattling snarl, then the swish of the claw going by.
 		"beast_snarl": {"gain": 0.9, "layers": [
@@ -166,16 +168,26 @@ func _defs() -> Dictionary:
 			{"wave": "noise", "delay": 0.32, "attack": 0.110, "sustain": 0.0, "decay": 0.160,
 			 "hp": 1200.0, "lp": 5500.0, "seed": 62, "mix": 0.7},
 		]},
-		# Block / guard — stone plates grinding shut, then a heavy clunk.
-		"beast_guard": {"gain": 0.9, "layers": [
-			{"wave": "square", "freq": 58.0, "duty": 0.3, "vib_depth": 9.0, "vib_speed": 13.0,
-			 "attack": 0.060, "sustain": 0.300, "decay": 0.080, "lp": 420.0},
-			{"wave": "noise", "attack": 0.060, "sustain": 0.300, "decay": 0.080,
-			 "hp": 300.0, "lp": 1600.0, "seed": 71, "mix": 0.55},
-			{"wave": "square", "freq": 150.0, "freq_end": 70.0, "delay": 0.42,
-			 "attack": 0.001, "sustain": 0.030, "decay": 0.220, "punch": 0.7, "lp": 700.0},
-			{"wave": "noise", "delay": 0.42, "attack": 0.0, "sustain": 0.010, "decay": 0.090,
-			 "punch": 0.8, "lp": 2000.0, "seed": 72, "mix": 0.5},
+		# Block / guard — a blade sliding home in its sheath (Nick, 2026-12-11:
+		# "some sheathing sound when shielding"): a long ringing scrape, the
+		# hilt's clack, and a dull knock of stone under it.
+		"beast_guard": {"gain": 0.9, "room": 0.35, "layers": [
+			{"wave": "noise", "attack": 0.060, "sustain": 0.340, "decay": 0.060,
+			 "hp": 2600.0, "lp": 8000.0, "poles": 2, "seed": 73,
+			 "am_depth": 0.35, "am_speed": 55.0, "am_jitter": 0.5, "mix": 2.2},
+			{"wave": "sine", "freq": 2480.0, "freq_end": 2300.0, "attack": 0.060,
+			 "sustain": 0.340, "decay": 0.080, "mix": 0.16},
+			{"wave": "sine", "freq": 3790.0, "freq_end": 3560.0, "attack": 0.060,
+			 "sustain": 0.340, "decay": 0.080, "mix": 0.10},
+			{"wave": "noise", "delay": 0.44, "attack": 0.0, "sustain": 0.004, "decay": 0.040,
+			 "punch": 0.9, "hp": 1400.0, "seed": 74, "mix": 0.6},
+			{"wave": "sine", "freq": 1870.0, "delay": 0.44, "attack": 0.001,
+			 "sustain": 0.010, "decay": 0.420, "mix": 0.22},
+			{"wave": "sine", "freq": 3020.0, "delay": 0.44, "attack": 0.001,
+			 "sustain": 0.010, "decay": 0.260, "mix": 0.12},
+			{"wave": "square", "freq": 140.0, "freq_end": 85.0, "delay": 0.44,
+			 "attack": 0.001, "sustain": 0.020, "decay": 0.160, "punch": 0.5,
+			 "lp": 600.0, "poles": 2, "mix": 0.45},
 		]},
 		# Enrage / curse / weaken — a rising, wavering howl that falls away.
 		"beast_howl": {"gain": 0.85, "layers": [
@@ -216,7 +228,38 @@ func _render(p: Dictionary) -> PackedFloat32Array:
 		raw = _render_layers(p["layers"])
 	else:
 		raw = _voice(p)
+	if p.has("room"):
+		raw = _room(raw, float(p["room"]))
 	return _finish(raw, float(p.get("gain", 0.8)))
+
+
+## A small stone room: a few short, darkened echoes so a sound sits in a
+## space instead of in the speaker. `amount` 0..1 is the echoes' level.
+func _room(dry: PackedFloat32Array, amount: float) -> PackedFloat32Array:
+	var taps := [[0.031, 0.62], [0.047, 0.50], [0.067, 0.41], [0.089, 0.33], [0.113, 0.26]]
+	var tail := int(SR * 0.35)
+	var out := PackedFloat32Array()
+	out.resize(dry.size() + tail)
+	out.fill(0.0)
+	for i in range(dry.size()):
+		out[i] = dry[i]
+	var wet := PackedFloat32Array()
+	wet.resize(out.size())
+	wet.fill(0.0)
+	for tap in taps:
+		var d := int(SR * float(tap[0]))
+		var g := float(tap[1]) * amount
+		for i in range(dry.size()):
+			wet[i + d] += dry[i] * g
+	# second bounce off the first, darker
+	var a := _lp_alpha(1800.0)
+	var y := 0.0
+	for i in range(wet.size()):
+		y += a * (wet[i] - y)
+		out[i] += y
+		if i + int(SR * 0.139) < out.size():
+			out[i + int(SR * 0.139)] += y * 0.35
+	return out
 
 
 func _render_notes(notes: Array) -> PackedFloat32Array:
@@ -271,6 +314,14 @@ func _voice(p: Dictionary) -> PackedFloat32Array:
 	var vib_s := float(p.get("vib_speed", 0.0))
 	var lp := float(p.get("lp", 0.0))
 	var hp := float(p.get("hp", 0.0))
+	# Two-pole filters (a second pass) roll off harder: less "chip", more air.
+	var poles := int(p.get("poles", 1))
+	# Tremolo for growls and scrapes: am_speed Hz, am_depth 0..1, and
+	# am_jitter wobbles the rate so it pulses like a throat, not a motor.
+	var am_d := float(p.get("am_depth", 0.0))
+	var am_s := float(p.get("am_speed", 0.0))
+	var am_j := float(p.get("am_jitter", 0.0))
+	var am_ph := 0.0
 
 	var total := atk + sus + dec
 	var n := int(SR * total)
@@ -283,6 +334,7 @@ func _voice(p: Dictionary) -> PackedFloat32Array:
 	var phase := 0.0
 	# one-pole low-pass / high-pass state
 	var lp_y := 0.0
+	var lp_y2 := 0.0
 	var lp_a := _lp_alpha(lp)
 	var hp_a := _hp_alpha(hp)
 	var hp_prev_in := 0.0
@@ -322,11 +374,19 @@ func _voice(p: Dictionary) -> PackedFloat32Array:
 			env = 1.0 - dp
 		env = clampf(env, 0.0, 2.0)
 
+		if am_d > 0.0:
+			var rate := am_s * (1.0 + am_j * sin(TAU * 1.3 * t) * sin(TAU * 0.71 * t + 1.0))
+			am_ph += rate / SR
+			env *= 1.0 - am_d * (0.5 + 0.5 * sin(TAU * am_ph))
+
 		var val := s * env
 
 		if lp_a > 0.0:
 			lp_y += lp_a * (val - lp_y)
 			val = lp_y
+			if poles >= 2:
+				lp_y2 += lp_a * (val - lp_y2)
+				val = lp_y2
 		if hp_a > 0.0:
 			var hy := hp_a * (hp_prev_out + val - hp_prev_in)
 			hp_prev_in = val
