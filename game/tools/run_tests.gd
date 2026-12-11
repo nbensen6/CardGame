@@ -2466,6 +2466,7 @@ func _init() -> void:
 	_test_party_row_shows_power_chips()
 	_test_hud_shows_who_the_beast_will_hit()
 	_test_online_room_codes_and_rooms()
+	_test_updater_decides_and_swaps()
 	_test_frog_hud_counts_rhythm_not_burn()
 	_test_jackal_forearm_has_nothing_sticking_out()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
@@ -33681,3 +33682,21 @@ func _test_online_room_codes_and_rooms() -> void:
 	_expect(reg.rooms.has(c), "an empty room waits a while for its hunters")
 	reg.sweep(900.0, 600.0)
 	_expect(not reg.rooms.has(c), "and closes once it has been empty long enough")
+
+
+## Nick, 2026-12-10: "Game updates itself". The parts that can be checked with
+## no server: when an update counts as newer, and the swap script that puts it
+## in place after the game closes.
+func _test_updater_decides_and_swaps() -> void:
+	var info := {"stamp": "2026-12-11.0900-abcdef12", "file": "files/TitanSlayers-2026-12-11.0900-abcdef12.pck", "size": 100}
+	_expect(Updater.is_newer(info, "2026-12-10.2247-6050ed50-local"), "a different build on the server is an update")
+	_expect(not Updater.is_newer(info, "2026-12-11.0900-abcdef12"), "the build you already run is not")
+	_expect(not Updater.is_newer({}, "x") and not Updater.is_newer({"stamp": "y", "file": "", "size": 1}, "x"),
+		"an empty or half-written answer is never an update")
+	_expect(Updater.pack_path() == "", "a copy run from the editor has nothing to update")
+	var cmd := Updater.swap_script("TitanSlayers.exe", "TitanSlayers.pck")
+	_expect(cmd.contains("move /y \"TitanSlayers.pck.download\" \"TitanSlayers.pck\""),
+		"the swap moves the downloaded file over the game's own")
+	_expect(cmd.contains("start \"\" \"TitanSlayers.exe\""), "and starts the game again")
+	_expect(cmd.contains("if %tries% lss 60 goto wait"), "and gives up waiting after a minute rather than forever")
+	_expect(Updater.base_url().begins_with("https://"), "updates come over https from the room server")

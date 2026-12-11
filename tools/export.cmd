@@ -58,6 +58,12 @@ if exist "%FLY%" (
   call "%~dp0deploy_server.cmd" nopause >"%ROOT%\builds\deploy_server.log" 2>&1
   if errorlevel 1 (echo   the server update failed: see builds\deploy_server.log) else (echo   online server updated.)
 )
+REM Then offer this build to every copy out there (game\net\updater.gd).
+if exist "%FLY%" (
+  echo   publishing it as the update ^(uploads the game file, a few minutes^)...
+  call "%~dp0publish_update.cmd" "%OUT%" "%STAMP%" >"%ROOT%\builds\publish_update.log" 2>&1
+  if errorlevel 1 (echo   publishing failed: see builds\publish_update.log) else (echo   published: every copy will offer to update.)
+)
 echo.
 echo Done: builds\%NAME%.zip
 echo Send it to your friend (Google Drive, Dropbox or WeTransfer handle files this size).

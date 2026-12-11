@@ -56,6 +56,7 @@ func _ready() -> void:
 		_straight_into_a_fight.call_deferred(Dev.fight)
 		return
 	Music.play("menu")
+	_check_for_update()
 	_ascension = Progress.unlocked_ascension()  # default to your hardest cleared tier
 	_asc_down.pressed.connect(func() -> void: _set_ascension(_ascension - 1))
 	_asc_up.pressed.connect(func() -> void: _set_ascension(_ascension + 1))
@@ -370,6 +371,47 @@ func _on_join() -> void:
 	get_tree().create_timer(JOIN_TIMEOUT).timeout.connect(func() -> void:
 		give_up.call("No answer from %s. Check the address. Over the internet, the host's " % ip
 			+ "router may be blocking it: try Tailscale (see the guide)."))
+
+
+## Ask the server whether a newer version is out (net/updater.gd). If so, an
+## orange "Update" button appears at the top of the panel; pressing it
+## downloads the new version and restarts the game on it.
+func _check_for_update() -> void:
+	if Updater.pack_path() == "":
+		return                       # the editor, or a copy with nothing to swap
+	var up := Updater.new()
+	up.name = "Updater"
+	add_child(up)
+	up.checked.connect(func(yes: bool, stamp: String) -> void:
+		if yes:
+			_show_update_button(up, stamp))
+	up.check()
+
+
+func _show_update_button(up: Updater, stamp: String) -> void:
+	var box := get_node("Panel/Box") as VBoxContainer
+	var btn := Button.new()
+	btn.name = "UpdateBtn"
+	btn.text = "Update to the newest version"
+	btn.tooltip_text = "Build " + stamp
+	btn.custom_minimum_size = Vector2(0, 54)
+	box.add_child(btn)
+	box.move_child(btn, box.get_node("Gap").get_index())
+	GlassHud.dress_end_turn(btn)
+	btn.add_theme_font_size_override("font_size", 17)
+	# The online game needs the newest version anyway; say why it matters.
+	_status.text = "A new version is out. Online games need it."
+	btn.pressed.connect(func() -> void:
+		btn.disabled = true
+		_set_busy("Downloading the update…")
+		up.install())
+	up.progress.connect(func(f: float) -> void:
+		btn.text = "Downloading… %d%%" % int(round(f * 100.0)) if f < 1.0 else "Restarting…")
+	up.failed.connect(func(why: String) -> void:
+		btn.disabled = false
+		btn.text = "Update to the newest version"
+		_set_busy("", false)
+		_status.text = why)
 
 
 ## Create or join a room on the online server (net/online.gd). Both players are

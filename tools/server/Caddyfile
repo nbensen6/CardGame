@@ -1,0 +1,23 @@
+# In front of the room server on fly.io: hands out game updates, and passes
+# everything else (the players' WebSocket connections) to Godot.
+{
+	admin off
+}
+
+:8080 {
+	# What the newest game is: {"stamp", "file", "size", "sha256"}.
+	handle /version {
+		root * /data
+		rewrite * /latest.json
+		header Cache-Control "no-store"
+		file_server
+	}
+	# The game files themselves (TitanSlayers-<stamp>.pck).
+	handle_path /files/* {
+		root * /data/files
+		file_server
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8081
+	}
+}

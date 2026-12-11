@@ -1,7 +1,7 @@
 # The online room server on fly.io (game/net/online.gd). Deploy with
 # tools\deploy_server.cmd, which stages the build folder this file is copied into.
 app = "titanslayers-rooms"
-primary_region = "ord"
+primary_region = "iad"
 
 [build]
   dockerfile = "Dockerfile"
@@ -20,6 +20,11 @@ primary_region = "ord"
     type = "connections"
     soft_limit = 200
     hard_limit = 250
+
+# The game files players update from (tools\export.cmd uploads them).
+[mounts]
+  source = "updates"
+  destination = "/data"
 
 [[vm]]
   size = "shared-cpu-1x"

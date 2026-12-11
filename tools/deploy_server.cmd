@@ -29,6 +29,7 @@ if exist "%STAGE%" rmdir /s /q "%STAGE%"
 mkdir "%STAGE%\game"
 copy /y "%~dp0server\Dockerfile" "%STAGE%\" >nul
 copy /y "%~dp0server\fly.toml" "%STAGE%\" >nul
+for %%f in (Caddyfile start.sh publish.sh) do copy /y "%~dp0server\%%f" "%STAGE%\" >nul
 copy /y "%~dp0server\project.godot" "%STAGE%\game\" >nul
 REM Rules, sessions, networking and the card/beast data. Nothing that draws.
 for %%f in (core session net data) do (
