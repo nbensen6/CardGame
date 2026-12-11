@@ -12074,6 +12074,8 @@ func _begin_enemy_turn() -> void:
 	_fire_launched = false
 	_enemy_stage = "windup"
 	Sfx.play(Sfx.beast_move(_intent_kind))   # each move winds up with its own sound
+	if _enemy_clip == "guard":   # the guard's rocks drop and splash 0.15 s before the hand
+		Sfx.play_at("beast_guard_fall", float(_enemy_beats["hand"]) - 0.65)
 	_end_btn.disabled = true
 	_set_hand_shown(false)
 	if _intent_tag != null and _intent_tag.visible:

@@ -43,7 +43,7 @@ Owned by the sound agent (started 2026-12-11). Nick sends sound requests there.
 | **Knockback (20+ damage)** | `stagger` | wav | **new 2026-12-11**; not muted by the card rule |
 | Beast wind-up: fire breath | `beast_inhale` | wav | low throaty growl, heat hiss at the end; one sound per move (`Sfx.BEAST_MOVE_SOUND`) |
 | Beast wind-up: claw sweep | `beast_snarl` | wav | snarl + claw swish |
-| Beast wind-up: block | `beast_guard` | wav | blade sliding into a sheath, clack, stone knock |
+| Beast block (guard) | `beast_guard`, then `beast_guard_fall` | wav | matches the lava-rock shield: bursts out of the lava (0-0.25 s), grinding rise, hissing circle; `Sfx.play_at` drops the fall + splash at hand - 0.65 s |
 | Beast wind-up: enrage / curse / weaken | `beast_howl` | wav | |
 | Beast wind-up: regen | `beast_mend` | wav | |
 | Beast wind-up: meteor slam, anything unlisted | `roar` | mp3 | -14 dB (Nick: too loud) |

@@ -35,11 +35,12 @@ const DEFS := {
 # res://audio/ (e.g. audio/fireball.ogg). A beep would be worse than nothing.
 const FILE_ONLY := ["fireball", "fire_hit", "hurt", "roar", "hurt_frog", "hurt_goblin_mech", "card_select", "card_play",
 		"stagger", "felled", "click",
-		"beast_inhale", "beast_snarl", "beast_guard", "beast_howl", "beast_mend"]
+		"beast_inhale", "beast_snarl", "beast_guard", "beast_howl", "beast_mend",
+		"beast_guard_fall"]
 
 # Per-event loudness, dB (Nick, 2026-12-09: "the roar is too loud").
 const VOLUME_DB := {"roar": -14.0, "card_select": -12.0, "card": -9.0, "nail": -9.0, "fire_hit": -4.0, "fireball": -3.0,
-		"click": -10.0, "beast_inhale": -8.0, "beast_snarl": -8.0, "beast_guard": -8.0,
+		"click": -10.0, "beast_inhale": -8.0, "beast_snarl": -8.0, "beast_guard": -8.0, "beast_guard_fall": -8.0,
 		"beast_howl": -10.0, "beast_mend": -8.0}
 
 # The three volume sliders in Settings > Audio (Nick, 2026-12-09).
@@ -97,6 +98,17 @@ static func play(event: String) -> void:
 	p.stream = _sounds[event]
 	p.volume_db = float(VOLUME_DB.get(event, 0.0)) + linear_to_db(level)
 	p.play()
+
+
+## Play `event` `delay` seconds from now: for a sound that has to land on a
+## beat later in an animation (the guard's rocks splashing back down).
+static func play_at(event: String, delay: float) -> void:
+	if delay <= 0.0:
+		play(event)
+		return
+	var loop := Engine.get_main_loop()
+	if loop is SceneTree:
+		(loop as SceneTree).create_timer(delay).timeout.connect(func() -> void: play(event))
 
 
 ## Which slider an event answers to.
