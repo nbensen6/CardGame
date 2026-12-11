@@ -13929,6 +13929,7 @@ func _render_party(s: Dictionary, boss_target: int, move: Dictionary, add_attack
 				"name": glass_short_name(String(p.get("name", ""))), "hp": int(p.get("hp", 0)),
 				"max_hp": int(p.get("max_hp", 1)), "energy": int(p.get("energy", 0)), "you": i == _me(), "slot": i,
 				"aimed": at, "hit": int(inc.get("through", 0)),
+				"strength": int(p.get("strength", 0)), "dexterity": int(p.get("dexterity", 0)),
 				"powers": powers_with_owner(p.get("powers", []), String(p.get("character", "")))})
 		_glass.set_party(rows)
 		_glass.set_intent_word(intent_target_word(names, aimed))

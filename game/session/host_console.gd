@@ -24,6 +24,8 @@ const COMMANDS := {
 	"climb": "climb 4 — set your Height",
 	"hp": "hp 10 — set your HP; hp beast 15 — set the beast's",
 	"block": "block 8 — set your Block; block beast 12 — set the beast's",
+	"strength": "strength 3 — set your Strength (attacks deal that much more)",
+	"dex": "dex 2 — set your Dexterity (Block cards give that much more)",
 }
 
 
@@ -118,6 +120,16 @@ static func run(host: GameHost, slot: int, text: String) -> String:
 			else:
 				ps.combatant.block = maxi(0, String(a[0]).to_int())
 				said = "hunter %d has %d Block" % [slot, ps.combatant.block]
+		"strength":
+			if a.is_empty():
+				return "strength <n>"
+			ps.strength = String(a[0]).to_int()
+			said = "hunter %d has %d Strength" % [slot, ps.strength]
+		"dex":
+			if a.is_empty():
+				return "dex <n>"
+			ps.combatant.dexterity = String(a[0]).to_int()
+			said = "hunter %d has %d Dexterity" % [slot, ps.combatant.dexterity]
 		"beast":
 			if a.is_empty():
 				return "beast <id>"

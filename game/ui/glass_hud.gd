@@ -723,9 +723,39 @@ func _party_row(d: Dictionary) -> HBoxContainer:
 		clampf(float(d.get("hp", 0)) / float(maxi(int(d.get("max_hp", 1)), 1)), 0.0, 1.0))
 	bar.add_child(fill)
 	fill_to(fill, bar)
+	var stats := _stat_chips(int(d.get("strength", 0)), int(d.get("dexterity", 0)))
+	if stats != null:
+		meta.add_child(stats)
 	var powers: Array = d.get("powers", [])
 	if not powers.is_empty():
 		meta.add_child(_power_chips(powers))
+	return row
+
+
+## Strength and Dexterity under a hunter's health bar (Nick, 2026-12-11: "add
+## your strength / dex to the hud"). Only the ones that are not 0; null when
+## neither is. Hover says what each does with the number in it.
+func _stat_chips(strength: int, dexterity: int) -> HBoxContainer:
+	if strength == 0 and dexterity == 0:
+		return null
+	var row := HBoxContainer.new()
+	row.name = "Stats"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	if strength != 0:
+		var s := _chip("sword", "Strength %+d" % strength)
+		s.name = "Strength"
+		s.mouse_filter = Control.MOUSE_FILTER_STOP
+		s.tooltip_text = "Strength %+d: each attack deals %d %s damage this fight." % [
+			strength, absi(strength), "more" if strength > 0 else "less"]
+		row.add_child(s)
+	if dexterity != 0:
+		var dx := _chip("shield", "Dexterity %+d" % dexterity)
+		dx.name = "Dexterity"
+		dx.mouse_filter = Control.MOUSE_FILTER_STOP
+		dx.tooltip_text = "Dexterity %+d: each Block card gives %d %s Block this fight." % [
+			dexterity, absi(dexterity), "more" if dexterity > 0 else "less"]
+		row.add_child(dx)
 	return row
 
 

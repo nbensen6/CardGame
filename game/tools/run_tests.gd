@@ -2468,6 +2468,7 @@ func _init() -> void:
 	_test_online_room_codes_and_rooms()
 	_test_updater_decides_and_swaps()
 	_test_hud_shows_the_beasts_block()
+	_test_party_row_shows_strength_and_dexterity()
 	_test_frog_hud_counts_rhythm_not_burn()
 	_test_jackal_forearm_has_nothing_sticking_out()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
@@ -33718,3 +33719,20 @@ func _test_hud_shows_the_beasts_block() -> void:
 	var host: GameHost = s["host"]
 	_expect(HostConsole.run(host, 0, "block beast 12").ends_with("has 12 Block"), "the console sets the beast's Block")
 	_expect(int((s["c0"] as GameClient).shared["boss"]["block"]) == 12, "and every player's snapshot carries it to the HUD")
+
+
+## Nick, 2026-12-11: "add your strength / dex to the hud". A pill for each
+## that is not 0, under the hunter's health bar; nothing when both are 0.
+func _test_party_row_shows_strength_and_dexterity() -> void:
+	var hud := GlassHud.new()
+	var row: HBoxContainer = hud._party_row({"name": "Frog", "hp": 30, "max_hp": 40, "strength": 2, "dexterity": -1})
+	var st := row.find_child("Strength", true, false)
+	var dx := row.find_child("Dexterity", true, false)
+	_expect(st != null and dx != null, "Strength and Dexterity each get a pill")
+	_expect((st as Control).tooltip_text.contains("2 more damage"), "hovering Strength says what it adds")
+	_expect((dx as Control).tooltip_text.contains("1 less Block"), "a negative Dexterity says it takes away")
+	var bare: HBoxContainer = hud._party_row({"name": "Goblin", "hp": 30, "max_hp": 40})
+	_expect(bare.find_child("Stats", true, false) == null, "a hunter with neither shows no pills")
+	row.free()
+	bare.free()
+	hud.free()
