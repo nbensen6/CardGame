@@ -11629,13 +11629,16 @@ func _step_enemy_turn(delta: float) -> void:
 ## fire: launched from the fist FIRE_FLIGHT before the bite, it arcs onto each
 ## hunter the move can catch and bursts there on the bite frame, the moment
 ## the damage lands.
-const FIRE_FLIGHT := 0.5
+## Slowed (Nick, 2026-12-11: "make the fire ball move slower"): 0.5 -> 1.0,
+## breath 0.6 -> 1.3, and the breath's turn 1.9 -> 2.6 so the swell in the
+## mouth keeps its old length ahead of the longer flight.
+const FIRE_FLIGHT := 1.0
 ## The fire breath (Nick, 2026-12-09): the head rears back and the jaw drops
 ## while a fireball swells in the mouth, then the head snaps forward and spits
 ## it. BREATH_LEN/BREATH_HIT stand in for a clip's length and hit fraction.
-const BREATH_LEN := 1.9
+const BREATH_LEN := 2.6
 const BREATH_HIT := 0.8
-const BREATH_FLIGHT := 0.6
+const BREATH_FLIGHT := 1.3
 const BREATH_REAR := -0.28    # neck pitch at the top of the wind-up, radians
 const BREATH_SNAP := 0.14     # and thrown forward as it spits
 
@@ -11663,7 +11666,7 @@ static func breath_pose(t: float, beats: Dictionary) -> Vector2:
 		rear = lerpf(BREATH_SNAP, 0.0, k)
 	return Vector2(open, rear)
 const FIRE_ARC := 0.06       # apex over the straight line, x the distance flown
-const FIRE_SIZE := 0.03      # core radius, x the beast's height
+const FIRE_SIZE := 0.045     # ball radius, x the beast's height (0.03 before 2026-12-11: "bigger")
 
 ## Which hunters a move can catch, read from where they stand: the targeted
 ## one for a single blow, both for a sweep or a wrench, by Height for the
@@ -11766,6 +11769,73 @@ static func _fire_ramp() -> Gradient:
 	return g
 
 
+## Hot to smoke: white-yellow at birth, orange, deep red, then a dark smoky
+## fade, so a flame reads as burning rather than as a glowing dot.
+static func _flame_ramp() -> Gradient:
+	var g := Gradient.new()
+	# No white anywhere: the scene's glow pass bleaches anything near it,
+	# and overlapping pale flames read as a cream cloud, not fire.
+	# Both ends first: add_point re-sorts, so index 1 after it is no longer
+	# the end, and the default white end burned every flame out to white.
+	g.set_color(0, Color(1.0, 0.62, 0.12, 0.85))
+	g.set_color(1, Color(0.18, 0.05, 0.03, 0.0))
+	g.add_point(0.2, Color(1.0, 0.4, 0.04, 0.8))
+	g.add_point(0.55, Color(0.78, 0.13, 0.02, 0.6))
+	return g
+
+
+## A tighter dot than the spark's: a bright middle that drops off fast, so
+## many small flames read as tongues instead of one soft blob. Baked once to
+## an image: a GradientTexture2D edited after creation drew as a white square
+## on its first frames.
+static var _flame_tex: ImageTexture = null
+static func _flame_dot() -> ImageTexture:
+	if _flame_tex != null:
+		return _flame_tex
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5).length() / (n * 0.5)
+			var a := 0.0
+			if d < 0.35:
+				a = lerpf(1.0, 0.7, d / 0.35)
+			elif d < 1.0:
+				a = 0.7 * pow(1.0 - (d - 0.35) / 0.65, 1.6)
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	_flame_tex = ImageTexture.create_from_image(img)
+	return _flame_tex
+
+
+## Licking flames (Nick, 2026-12-11: "look more like fire"): soft fire dots,
+## each turned at random, that swell, burn down the ramp above and shrink as
+## they go. World-space, so a moving source leaves a burning tail behind it.
+func _flames(size: float, amount: int, life: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.local_coords = false
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * size
+	var m := _fire_dot()
+	m.render_priority = 2
+	m.albedo_texture = _flame_dot()
+	q.material = m
+	p.mesh = q
+	p.amount = amount
+	p.lifetime = life
+	p.color_ramp = _flame_ramp()
+	var c := Curve.new()
+	c.add_point(Vector2(0.0, 0.55))
+	c.add_point(Vector2(0.2, 1.0))
+	c.add_point(Vector2(1.0, 0.2))
+	p.scale_amount_curve = c
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.3
+	p.angle_min = 0.0
+	p.angle_max = 360.0
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
 func _hunter_mid(slot: int) -> Vector3:
 	var hn := (_hunters[slot] as Dictionary).get("node") as Node3D
 	return hn.global_position + Vector3.UP * maxf(_beast_box.size.y, 2.0) * 0.035
@@ -11788,12 +11858,13 @@ func _throw_fire(slot: int, flight: float, charge := 0.0, warm := false) -> void
 	add_child(ball)
 	ball.global_position = from
 	var core := MeshInstance3D.new()
+	# A small white-hot heart; the ball's body is the flames around it.
 	var sm := SphereMesh.new()
-	sm.radius = r
-	sm.height = r * 2.0
+	sm.radius = r * 0.5
+	sm.height = r
 	var cm := StandardMaterial3D.new()
 	cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	cm.albedo_color = Color(1.0, 0.78, 0.3)
+	cm.albedo_color = Color(1.0, 0.75, 0.3)
 	cm.disable_fog = true
 	sm.material = cm
 	core.mesh = sm
@@ -11801,7 +11872,7 @@ func _throw_fire(slot: int, flight: float, charge := 0.0, warm := false) -> void
 	ball.add_child(core)
 	var glow := MeshInstance3D.new()
 	var gq := QuadMesh.new()
-	gq.size = Vector2.ONE * r * 4.5
+	gq.size = Vector2.ONE * r * 5.0
 	var gm := _fire_dot()
 	gm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	gm.vertex_color_use_as_albedo = false
@@ -11825,6 +11896,16 @@ func _throw_fire(slot: int, flight: float, charge := 0.0, warm := false) -> void
 	trail.initial_velocity_min = 0.0
 	trail.initial_velocity_max = reach * 0.02
 	ball.add_child(trail)
+	# The fire itself: flames boiling off the ball, left behind as it flies.
+	var body := _flames(r * 1.3, 160, 0.4)
+	body.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	body.emission_sphere_radius = r * 0.55
+	body.direction = Vector3.UP
+	body.spread = 180.0
+	body.initial_velocity_min = reach * 0.005
+	body.initial_velocity_max = reach * 0.02
+	body.gravity = Vector3(0, reach * 0.05, 0)
+	ball.add_child(body)
 	# The warm-up throw (_prewarm_fire): drawn, so its shaders compile, but too
 	# small to see. World-space particles ignore the node scale, so their
 	# quads shrink too.
@@ -11833,13 +11914,14 @@ func _throw_fire(slot: int, flight: float, charge := 0.0, warm := false) -> void
 		ball.scale = Vector3.ONE * size
 		light.light_energy = 0.0
 		(trail.mesh as QuadMesh).size *= size
+		(body.mesh as QuadMesh).size *= size
 	var tw := create_tween()
 	var start := [from]
 	if mouth:
 		# Swelling in the open mouth, riding the head as it rears back, and drawn
 		# over the snout so the jaw never hides it.
 		ball.scale = Vector3.ONE * 0.05 * size
-		for mat in [cm, gm]:
+		for mat in [cm, gm, body.mesh.surface_get_material(0)]:
 			mat.no_depth_test = true
 			mat.render_priority = 3
 		tw.tween_method(func(k: float) -> void:
@@ -11849,7 +11931,7 @@ func _throw_fire(slot: int, flight: float, charge := 0.0, warm := false) -> void
 		tw.tween_callback(func() -> void:
 			if not warm:
 				Sfx.play("fireball")
-			for mat in [cm, gm]:
+			for mat in [cm, gm, body.mesh.surface_get_material(0)]:
 				mat.no_depth_test = false
 			start[0] = ball.global_position)
 	elif not warm:
@@ -11858,17 +11940,22 @@ func _throw_fire(slot: int, flight: float, charge := 0.0, warm := false) -> void
 		if is_instance_valid(ball):
 			ball.global_position = fire_arc(start[0], to, k), 0.0, 1.0, flight)
 	tw.tween_callback(func() -> void:
-		_fire_burst(to, reach, warm)
+		_fire_burst(to, reach, warm, to - start[0])
 		core.visible = false
 		glow.visible = false
 		light.visible = false
-		trail.emitting = false)
-	tw.tween_interval(trail.lifetime + 0.1)
+		trail.emitting = false
+		body.emitting = false)
+	tw.tween_interval(maxf(trail.lifetime, body.lifetime) + 0.1)
 	tw.tween_callback(ball.queue_free)
 
 
-## The fireball landing: a burst of sparks and a flash of light on the hunter.
-func _fire_burst(at: Vector3, reach: float, warm := false) -> void:
+## The fireball landing: a burst of sparks and a flash of light on the hunter,
+## and (Nick, 2026-12-11: "put a blast behind and around the player") a ring
+## of fire rolling out over the ground, a plume blown on past the hunter the
+## way the ball was flying, and flames left burning round their feet.
+const FIRE_LINGER := 1.2
+func _fire_burst(at: Vector3, reach: float, warm := false, travel := Vector3.ZERO) -> void:
 	if not warm:
 		Sfx.play("fire_hit")
 	var fx := Node3D.new()
@@ -11893,15 +11980,74 @@ func _fire_burst(at: Vector3, reach: float, warm := false) -> void:
 	sparks.damping_max = reach * 0.1
 	fx.add_child(sparks)
 	sparks.emitting = true
+	var k := 0.001 if warm else 1.0
+	var feet := at - Vector3.UP * reach * 0.035
+	var away := Vector3(travel.x, 0.0, travel.z)
+	away = away.normalized() if away.length() > 0.001 else Vector3.FORWARD
+	# The ring: flat out over the ground in every direction.
+	var ring := _flames(reach * 0.035 * k, 130, 0.8)
+	ring.one_shot = true
+	ring.explosiveness = 0.9
+	ring.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	ring.emission_ring_axis = Vector3.UP
+	ring.emission_ring_radius = reach * 0.02
+	ring.emission_ring_inner_radius = 0.0
+	ring.emission_ring_height = 0.0
+	ring.direction = Vector3.RIGHT
+	ring.spread = 180.0
+	ring.flatness = 1.0
+	ring.initial_velocity_min = reach * 0.1
+	ring.initial_velocity_max = reach * 0.17
+	ring.damping_min = reach * 0.12
+	ring.damping_max = reach * 0.2
+	ring.gravity = Vector3(0, reach * 0.04, 0)
+	fx.add_child(ring)
+	ring.global_position = feet + Vector3.UP * reach * 0.01
+	ring.emitting = true
+	# The plume: carried on past the hunter, behind them, the way it flew.
+	var plume := _flames(reach * 0.04 * k, 100, 0.75)
+	plume.one_shot = true
+	plume.explosiveness = 0.8
+	plume.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	plume.emission_sphere_radius = reach * 0.015
+	plume.direction = (away + Vector3.UP * 0.35).normalized()
+	plume.spread = 28.0
+	plume.initial_velocity_min = reach * 0.12
+	plume.initial_velocity_max = reach * 0.24
+	plume.damping_min = reach * 0.15
+	plume.damping_max = reach * 0.25
+	plume.gravity = Vector3(0, reach * 0.06, 0)
+	fx.add_child(plume)
+	plume.emitting = true
+	# The burning: flames licking up round the hunter for a moment after.
+	var burn := _flames(reach * 0.03 * k, 80, 0.55)
+	burn.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	burn.emission_ring_axis = Vector3.UP
+	burn.emission_ring_radius = reach * 0.045
+	burn.emission_ring_inner_radius = reach * 0.02
+	burn.emission_ring_height = 0.0
+	burn.direction = Vector3.UP
+	burn.spread = 12.0
+	burn.initial_velocity_min = reach * 0.03
+	burn.initial_velocity_max = reach * 0.07
+	burn.gravity = Vector3(0, reach * 0.04, 0)
+	fx.add_child(burn)
+	burn.global_position = feet
+	burn.emitting = true
+	var out := create_tween()
+	out.tween_interval(FIRE_LINGER)
+	out.tween_callback(func() -> void:
+		if is_instance_valid(burn):
+			burn.emitting = false)
 	# A solid flare that pops out and shrinks away. Solid on purpose: a
 	# see-through flash drew as a dark disc over the lava.
 	var puff := MeshInstance3D.new()
 	var ps := SphereMesh.new()
-	ps.radius = reach * FIRE_SIZE
+	ps.radius = reach * 0.022
 	ps.height = ps.radius * 2.0
 	var pm := StandardMaterial3D.new()
 	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pm.albedo_color = Color(1.0, 0.62, 0.18)
+	pm.albedo_color = Color(1.0, 0.45, 0.08)
 	pm.disable_fog = true
 	ps.material = pm
 	puff.mesh = ps
@@ -11909,19 +12055,22 @@ func _fire_burst(at: Vector3, reach: float, warm := false) -> void:
 	fx.add_child(puff)
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.5, 0.18)
-	light.light_energy = 6.0
-	light.omni_range = reach * 0.4
+	light.light_energy = 7.0
+	light.omni_range = reach * 0.5
 	fx.add_child(light)
 	var pop := create_tween()
-	pop.tween_property(puff, "scale", Vector3.ONE * 1.4, 0.06).from(Vector3.ONE * 0.5) \
+	pop.tween_property(puff, "scale", Vector3.ONE * 1.6, 0.07).from(Vector3.ONE * 0.5) \
 		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	pop.tween_property(puff, "scale", Vector3.ZERO, 0.16) \
 		.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	if warm:
 		light.light_energy = 0.0
 	var tw := create_tween()
+	# The flash dies to the flicker of the fire left burning, then out.
+	tw.tween_property(light, "light_energy", 2.5 if not warm else 0.0, 0.3)
+	tw.tween_interval(FIRE_LINGER - 0.3)
 	tw.tween_property(light, "light_energy", 0.0, 0.4)
-	tw.tween_interval(0.4)
+	tw.tween_interval(burn.lifetime + 0.2)
 	tw.tween_callback(fx.queue_free)
 
 
@@ -13660,6 +13809,26 @@ func _sync_scry() -> void:
 		_client.resolve_scry(bin, _scry_slot))
 
 
+## Quick Purge draws, then asks for its discards from the new hand (Nick,
+## 2026-12-11: "quick purge isnt drawing one before discarding 2"). Opens the
+## pick whenever the hunter on screen owes discards; closes when the host says
+## they are paid. No cancel: the card is already played.
+func _sync_discard() -> void:
+	var owed := int(_my_private().get("discard_pending", 0)) \
+		if String(_client.shared.get("phase", "")) == "combat" else 0
+	var open := bool(_selecting.get("after", false))
+	if owed <= 0:
+		if open:
+			_selecting = {}
+			_render_hand()
+		return
+	if open:
+		return
+	_selecting = {"play_index": -1, "name": "Quick Purge", "mode": "discard", "picks": owed,
+		"step": 0, "sac": -1, "target": -1, "discards": [], "after": true}
+	_render_hand()
+
+
 func _selection_prompt() -> String:
 	# Plain words (Nick, 2026-12-09: "condensed plain english to quickly make
 	# the user understand they are burning a card").
@@ -13678,6 +13847,9 @@ func _selection_prompt() -> String:
 			return "Pick a card to make cheaper%s" % cancel
 		"discard":
 			var want := int(_selecting.get("picks", 1))
+			if bool(_selecting.get("after", false)):
+				return "Pick %s to discard (%d of %d)\nTap a chosen card to put it back" % [
+					"a card" if want == 1 else "%d cards" % want, step + 1, want]
 			return "Pick %s to discard (%d of %d)\nTap a chosen card to put it back · tap %s to cancel" % [
 				"a card" if want == 1 else "%d cards" % want, step + 1, want, nm]
 		_:
@@ -13862,7 +14034,12 @@ func _pick_for_selection(idx: int) -> void:
 			var play_index := int(result["play_index"])
 			var sac := int(result["sac"])
 			var target := int(result["target"])
+			var after := bool(_selecting.get("after", false))
 			_selecting = {}
+			if after:
+				Sfx.play("card_play")
+				_client.resolve_discard(result.get("discards", []) as Array, _cmd_slot())
+				return
 			Sfx.play("card_play")
 			_client.play_card(play_index, true, _cmd_slot(), sac, target, Combat.TIMING_PERFECT, -1, "",
 				result.get("discards", []) as Array)
@@ -13881,6 +14058,9 @@ func _pick_for_selection(idx: int) -> void:
 				var fire: Dictionary = _selecting
 				_selecting = {}
 				Sfx.play("card_play")
+				if bool(fire.get("after", false)):
+					_client.resolve_discard(fire.get("discards", []) as Array, _cmd_slot())
+					return
 				_client.play_card(int(fire["play_index"]), true, _cmd_slot(), int(fire["sac"]), -1,
 					Combat.TIMING_PERFECT, -1, "", fire.get("discards", []) as Array)
 				return
@@ -13888,26 +14068,6 @@ func _pick_for_selection(idx: int) -> void:
 
 
 # --- the party and the run's standing ------------------------------------
-## Quick Purge draws, then asks for its discards from the new hand (Nick,
-## 2026-12-11: "quick purge isnt drawing one before discarding 2"). Opens the
-## pick whenever the hunter on screen owes discards; closes when the host says
-## they are paid. No cancel: the card is already played.
-func _sync_discard() -> void:
-	var owed := int(_my_private().get("discard_pending", 0)) \
-		if String(_client.shared.get("phase", "")) == "combat" else 0
-	var open := bool(_selecting.get("after", false))
-	if owed <= 0:
-		if open:
-			_selecting = {}
-			_render_hand()
-		return
-	if open:
-		return
-	_selecting = {"play_index": -1, "name": "Quick Purge", "mode": "discard", "picks": owed,
-		"step": 0, "sac": -1, "target": -1, "discards": [], "after": true}
-	_render_hand()
-
-
 
 ## Which move kinds put every hunter's card in the red "aimed at" border,
 ## regardless of who boss_target_index() names.
@@ -13926,9 +14086,6 @@ func _sync_discard() -> void:
 ##
 ## backlog #86 duty 2 — a THIRD copy of "who does this move hit" drifted the
 ## other way: swipe_high/swipe_low were lumped in here as if they were
-			if bool(_selecting.get("after", false)):
-				return "Pick %s to discard (%d of %d)\nTap a chosen card to put it back" % [
-					"a card" if want == 1 else "%d cards" % want, step + 1, want]
 ## unconditional sweeps like attack_all/rift, but Combat._enemy_turn's own
 ## swipe_high/swipe_low cases (and Combat.incoming_for(), which prices the
 ## ⚔ number on the very same card) only hit whichever hunter's `foothold`
@@ -14113,12 +14270,7 @@ func _show_switch_target(players: Array) -> void:
 			_switch_btn.set_meta("glass_who", who)
 			var of := hud_face(op)
 			GlassHud.dress_switch(_switch_btn, _glass_face(String(of["path"])), who, float(of["zoom"]))
-			var after := bool(_selecting.get("after", false))
 		else:
-			if after:
-				Sfx.play("card_play")
-				_client.resolve_discard(result.get("discards", []) as Array, _cmd_slot())
-				return
 			_switch_btn.text = ""
 			_switch_btn.icon = null
 
@@ -14137,9 +14289,6 @@ func _slot_color(slot: int) -> Color:
 func _render_energy(p: Dictionary) -> void:
 	if glass_on() and _glass != null:
 		_render_glass_energy(p)
-				if bool(fire.get("after", false)):
-					_client.resolve_discard(fire.get("discards", []) as Array, _cmd_slot())
-					return
 		return
 	var out := int(p.get("energy", 0))
 	var style := hud_style(Color(1.0, 0.8, 0.36) if out > 0 else Color(0.34, 0.32, 0.30), 3, 14)
