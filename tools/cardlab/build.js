@@ -600,8 +600,21 @@ for (let i = 0; i < GROUPS.length; i++) {
 }
 
 /* ---------- emit ---------------------------------------------------------- */
+// The card keywords, name -> rule, so the gallery marks every word the game
+// marks (Nick, 2026-12-11: Momentum, Taunt, Expose). The beast's moves come
+// after "_comment_moves" in the same file and are not card words.
+const cardKeywords = {};
+safe(() => {
+  const kws = readJson("keywords.json").keywords || {};
+  for (const k of Object.keys(kws)) {
+    if (k === "_comment_moves") break;
+    if (k[0] === "_" || !kws[k] || !kws[k].name) continue;
+    cardKeywords[kws[k].name] = kws[k].text || "";
+  }
+}, null);
 const payload = {
   generated: new Date().toISOString(),
+  kw: cardKeywords,
   cards: model.map((c) => ({
     id: c.id, name: c.name, type: c.type, rarity: c.rarity, cost: c.cost, text: c.text,
     target: c.target, timed: c.timed, used: c.used, classes: c.classes,
@@ -1700,10 +1713,17 @@ function factsHtml(c){
   return '<div class="facts">' + bits.map(function(b){ return "<span>" + esc(b) + "</span>"; }).join("") +
     '</div><div class="who">Who gets it: <b>' + esc(who) + "</b></div>";
 }
+const KW_NAMES = Object.keys(D.kw || {}).concat(["Climb","Block","Draw","Poison","Wound","Rhythm","Burn","Primed","Light","Grip"])
+  .filter(function(n, i, a){ return a.indexOf(n) === i && /^[A-Za-z' ]+$/.test(n); })
+  .sort(function(a, b){ return b.length - a.length; });
+const KW_RE = new RegExp("\\\\b(" + KW_NAMES.join("|") + ")\\\\b", "g");
 function rulesHtml(t){
   return esc(t)
     .replace(/\\b(\\d+)\\b/g, '<b class="n">$1</b>')
-    .replace(/\\b(Climb|Block|Draw|Poison|Wound|Rhythm|Burn|Primed|Light|Grip)\\b/g, '<span class="kw">$1</span>');
+    .replace(KW_RE, function(m){
+      const tip = (D.kw || {})[m];
+      return '<span class="kw"' + (tip ? ' title="' + esc(tip.indexOf(m) === 0 ? tip : m + ": " + tip) + '"' : "") + ">" + m + "</span>";
+    });
 }
 (function(){
   const HUE = { frog:"#73f280", mountain_climbers:"#8cd1ff", vine_weaver:"#ba7ded",

@@ -3271,23 +3271,14 @@ static func _face_text(data: Dictionary, rich: bool = false) -> String:
 		# "Momentum: +3 damage." rather than a clause.
 		var momentum := String(cond.get("type", "")) == "nth_card" and int(cond.get("value", 1)) == 3
 		if momentum:
-			# Nick, 2026-12-09: "Momentum - Deal 3 damage instead." The number is
-			# the printed value plus the bonus: what the card does on the 3rd.
+			# Nick, 2026-12-11: "make momentum a keyword that says Momentum x ...
+			# dagger just says Momentum 3". X is the printed value plus the
+			# bonus: the card's number on your 3rd card. Click the word for the rule.
 			var mom := _kw("Momentum", "momentum", kw, rich)
-			if int(cond_bonus.get("damage", 0)) > 0:
-				out.append("%s - Deal %d damage instead." % [mom,
-					int(base.get("damage", fx.get("damage", 0))) + int(cond_bonus["damage"])])
-			if int(cond_bonus.get("block", 0)) > 0:
-				out.append("%s - Gain %d %s instead." % [mom,
-					int(base.get("block", fx.get("block", 0))) + int(cond_bonus["block"]),
-					_kw("Block", "player_block", kw, rich)])
-			if int(cond_bonus.get("ally_block", 0)) > 0:
-				out.append("%s - Ally gains %d %s instead." % [mom,
-					int(base.get("ally_block", fx.get("ally_block", 0))) + int(cond_bonus["ally_block"]),
-					_kw("Block", "player_block", kw, rich)])
-			if int(cond_bonus.get("grip", 0)) > 0:
-				out.append("%s - %s %d instead." % [mom, _kw("Climb", "climb", kw, rich),
-					int(base.get("grip", fx.get("grip", 0))) + int(cond_bonus["grip"])])
+			for f in ["damage", "block", "ally_block", "grip"]:
+				if int(cond_bonus.get(f, 0)) > 0:
+					out.append("%s %d." % [mom, int(base.get(f, fx.get(f, 0))) + int(cond_bonus[f])])
+					break
 		elif lead != "":
 			var bits: PackedStringArray = []
 			if int(cond_bonus.get("damage", 0)) > 0:
