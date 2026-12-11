@@ -8,7 +8,8 @@ REM Makes builds\TitanSlayers-<stamp>.zip. Send that zip; your friend unzips
 REM it and double-clicks TitanSlayers.exe. Both of you must run the same zip:
 REM the host turns away a different build (game\net\build.gd).
 REM
-REM It exports what is ON DISK in game\, including anything not committed.
+REM It exports what is ON DISK in game\, including anything not committed,
+REM and updates the online room server (tools\deploy_server.cmd) to match.
 REM
 REM No export templates needed: Godot writes the game as TitanSlayers.pck, and
 REM Godot's own runtime, renamed TitanSlayers.exe, runs the .pck of the same
@@ -49,6 +50,14 @@ copy /y "%~dp0export_readme.txt" "%OUT%\How to play.txt" >nul
 echo   zipping...
 if exist "%ZIP%" del "%ZIP%"
 "%SystemRoot%\System32\tar.exe" -a -c -f "%ZIP%" -C "%OUT%" TitanSlayers.exe TitanSlayers.pck "How to play.txt"
+REM The online room server must run the same commit as the zip, or it turns
+REM the zip away. When flyctl is set up, bring it up to date too.
+set "FLY=%USERPROFILE%\.fly\bin\flyctl.exe"
+if exist "%FLY%" (
+  echo   updating the online server to match ^(a minute or two^)...
+  call "%~dp0deploy_server.cmd" nopause >"%ROOT%\builds\deploy_server.log" 2>&1
+  if errorlevel 1 (echo   the server update failed: see builds\deploy_server.log) else (echo   online server updated.)
+)
 echo.
 echo Done: builds\%NAME%.zip
 echo Send it to your friend (Google Drive, Dropbox or WeTransfer handle files this size).

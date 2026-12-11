@@ -11,6 +11,7 @@ REM named in tools\server\fly.toml.
 REM
 REM STAGE_ONLY=1 builds the folder fly.io is sent and stops there (for testing).
 setlocal
+if /i "%~1"=="nopause" set "NO_PAUSE=1"
 set "ROOT=%~dp0.."
 set "GAME=%ROOT%\game"
 set "STAGE=%ROOT%\builds\server-stage"

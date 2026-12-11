@@ -3,13 +3,13 @@ TITAN-SLAYERS
 Start: double-click TitanSlayers.exe. If Windows says "Windows protected your
 PC", click "More info", then "Run anyway" (the game is not signed yet).
 
-Play together (you both need this same zip):
- 1. One of you clicks "Host a game". If Windows asks about the firewall,
-    click Allow. The address your friend needs is copied for you: paste it
-    to them.
- 2. The other pastes that address into the box and clicks "Join".
+Play together over the internet (you both need this same zip):
+ 1. One of you clicks "Create online game". A 4-letter room code shows on
+    screen and is copied for you: send it to your friend.
+ 2. The other types the code into the box and clicks "Join".
 
-If Join says "No answer", the host's router is blocking the game. Easiest
-fix: both install Tailscale (tailscale.com, free), sign in to the same
-Tailscale network (the host can invite the other), and join the host's
-Tailscale address, which starts with 100. The host's screen shows it.
+If one of you drops out, the run waits: join again with the same code.
+If Join says the server runs a different version, get the newest zip.
+
+Same Wi-Fi only: "Or host on this PC" works without the server. The other
+player types the address it shows (it has dots, like 192.168.1.5).
