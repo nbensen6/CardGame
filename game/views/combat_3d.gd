@@ -353,13 +353,14 @@ const BEAST_CLIPS := {
 		# A clip per move, so the telegraph is in the body (PLAYABLE-MINUTE
 		# checks 6 and 8): both fists into the ground for the claw sweep and the
 		# attack on everyone, a chest pound for the enrage, a raised guard for a
-		# block. The guard is the punch's own opening stance, held.
+		# block. The guard is the punch's own opening stance, held: 2.6 s, long
+		# enough for the lava rocks to rise, circle it and fall (_guard_rocks).
 		"slam": {"from": "cinder_jackal_v3.glb", "clip": "Charged_Ground_Slam", "hit": 0.63, "lunge": 0.3,
 			"slow": 1.35, "front": true, "counter": {"Spine": 0.35, "Spine01": 0.3, "Spine02": 0.25}, "calm": RIGID_HEAD},
 		"taunt": {"from": "cinder_jackal_v3.glb", "clip": "Chest_Pound_Taunt", "hit": 0.65, "lunge": 0.0,
 			"slow": 1.1, "front": true, "counter": {"Spine": 0.35, "Spine01": 0.3, "Spine02": 0.25}, "calm": RIGID_HEAD},
 		"guard": {"from": "cinder_jackal_v3.glb", "clip": "Punch_Combo", "hit": 0.5, "lunge": 0.0,
-			"trim": [0.0, 0.05], "hold": 1.6, "front": true, "counter": {"Spine": 0.35, "Spine01": 0.3, "Spine02": 0.25}, "calm": {"*": 1.0}},
+			"trim": [0.0, 0.05], "hold": 2.6, "front": true, "counter": {"Spine": 0.35, "Spine01": 0.3, "Spine02": 0.25}, "calm": {"*": 1.0}},
 		# dying_backwards topples onto its back, and in the arena it ended flat
 		# and half under the lava (design/JACKAL-ANIMATION.md, issue 9). Now it
 		# stops where the titan sags forward onto its knees ("trim"), holds
@@ -12073,6 +12074,8 @@ func _begin_enemy_turn() -> void:
 	_fire_targets = fire_targets(_intent_kind, _intent_move, _beast_target, _prev_foot)
 	_fire_launched = false
 	_enemy_stage = "windup"
+	if _enemy_clip == "guard":
+		_guard_rocks(float(_enemy_beats["hand"]))
 	Sfx.play(Sfx.beast_move(_intent_kind))   # each move winds up with its own sound
 	if _enemy_clip == "guard":   # the guard's rocks drop and splash 0.15 s before the hand
 		Sfx.play_at("beast_guard_fall", float(_enemy_beats["hand"]) - 0.65)
@@ -12550,6 +12553,148 @@ func _fire_burst(at: Vector3, reach: float, warm := false, _travel := Vector3.ZE
 	tw.tween_property(light, "light_energy", 0.0, 0.4)
 	tw.tween_interval(burn.lifetime + 0.2)
 	tw.tween_callback(fx.queue_free)
+
+
+## The beast's guard (Nick, 2026-12-11: "lava rocks come up from the lava and
+## float around the jackal before falling back down when the jackal does its
+## blocking animation"): GUARD_ROCKS rocks burst up out of the lava round its
+## feet, white-hot and dripping, circle it at chest height as a shield while
+## they cool, and drop back into the lava with a splash before the turn ends.
+## `span` is the turn's length, seconds.
+const GUARD_ROCKS := 7
+const MOLTEN_ROCK := preload("res://assets/fx/molten_rock.gdshader")
+const GUARD_RISE := 0.7
+const GUARD_FALL := 0.5
+func _guard_rocks(span: float) -> void:
+	if _beast == null:
+		return
+	# Measured in the world: _beast_box is in the beast's own space, and the
+	# rocks sized from it circled inside its body, too small to see.
+	var box := _merged_aabb(_beast)
+	var reach := maxf(box.size.y, 2.0)
+	var centre := box.get_center()
+	var feet := box.position.y
+	var lava_y := feet + reach * 0.02
+	# Clear of its arms.
+	var ring := maxf(box.size.x, box.size.z) * 0.62
+	var orbit := maxf(span - GUARD_RISE - GUARD_FALL - 0.15, 0.3)
+	var spin := TAU * 0.22 * (1.0 if randf() < 0.5 else -1.0)   # turns a second
+	for i in GUARD_ROCKS:
+		var a0 := TAU * (float(i) + randf_range(-0.25, 0.25)) / GUARD_ROCKS
+		var rad := ring * randf_range(0.85, 1.15)
+		var up := feet + reach * randf_range(0.25, 0.75)
+		var size := reach * randf_range(0.09, 0.15)
+		var delay := randf_range(0.0, 0.25)
+		var bob := randf() * TAU
+		var rock := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = size * 0.5
+		sm.height = size
+		sm.radial_segments = 12
+		sm.rings = 7
+		var m := ShaderMaterial.new()
+		m.shader = MOLTEN_ROCK
+		m.set_shader_parameter("seed", randf() * 10.0)
+		sm.material = m
+		rock.mesh = sm
+		rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(rock)
+		var tumble := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized()
+		var tumble_rate := randf_range(1.0, 2.5)
+		var at := func(t: float) -> Vector3:
+			var a := a0 + spin * t
+			return Vector3(centre.x + cos(a) * rad, 0.0, centre.z + sin(a) * rad)
+		var start: Vector3 = at.call(0.0)
+		start.y = lava_y - size
+		rock.global_position = start
+		rock.visible = false
+		# Lava dripping off it while it is hot.
+		var drip := _mote_particles(size * 0.35, 1.0, false)
+		(drip.mesh.surface_get_material(0) as ShaderMaterial).render_priority = 1
+		drip.amount = 14
+		drip.lifetime = 0.6
+		drip.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		drip.emission_sphere_radius = size * 0.35
+		drip.direction = Vector3.DOWN
+		drip.spread = 20.0
+		drip.gravity = Vector3(0, -reach * 0.3, 0)
+		drip.initial_velocity_min = 0.0
+		drip.initial_velocity_max = reach * 0.02
+		drip.emitting = false
+		rock.add_child(drip)
+		var t0 := [0.0]
+		var tw := create_tween()
+		tw.tween_interval(delay)
+		tw.tween_callback(func() -> void:
+			rock.visible = true
+			drip.emitting = true
+			_lava_splash(Vector3(start.x, lava_y, start.z), size, reach))
+		# Up out of the lava fast, slowing into the circle.
+		tw.tween_method(func(k: float) -> void:
+			if not is_instance_valid(rock):
+				return
+			var p: Vector3 = at.call(t0[0] + k * GUARD_RISE)
+			p.y = lerpf(lava_y - size, up, 1.0 - pow(1.0 - k, 3.0))
+			rock.global_position = p
+			rock.rotate(tumble, tumble_rate * get_process_delta_time())
+			m.set_shader_parameter("heat", 1.0), 0.0, 1.0, GUARD_RISE)
+		# Round the beast, bobbing and cooling, the drips drying up.
+		tw.tween_method(func(t: float) -> void:
+			if not is_instance_valid(rock):
+				return
+			var p: Vector3 = at.call(GUARD_RISE + t)
+			p.y = up + sin(bob + t * 3.0) * reach * 0.012
+			rock.global_position = p
+			rock.rotate(tumble, tumble_rate * 0.5 * get_process_delta_time())
+			m.set_shader_parameter("heat", lerpf(1.0, 0.25, minf(t / 1.0, 1.0)))
+			if t > 0.6:
+				drip.emitting = false, 0.0, orbit - delay, orbit - delay)
+		# Dropped: falling under its own weight back into the lava.
+		tw.tween_method(func(k: float) -> void:
+			if not is_instance_valid(rock):
+				return
+			var p: Vector3 = at.call(GUARD_RISE + orbit - delay)
+			p.y = lerpf(up, lava_y - size, k * k)
+			rock.global_position = p
+			rock.rotate(tumble, tumble_rate * 2.0 * get_process_delta_time()), 0.0, 1.0, GUARD_FALL)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(rock):
+				var p := rock.global_position
+				_lava_splash(Vector3(p.x, lava_y, p.z), size, reach)
+				rock.queue_free())
+
+
+## Lava thrown up where a rock breaks the surface: a few billows of fire and
+## a spray of molten drops.
+func _lava_splash(at: Vector3, size: float, reach: float) -> void:
+	var fx := Node3D.new()
+	add_child(fx)
+	fx.global_position = at
+	var spray := _mote_particles(size * 0.4, 1.0, false)
+	(spray.mesh.surface_get_material(0) as ShaderMaterial).render_priority = 1
+	spray.one_shot = true
+	spray.explosiveness = 0.95
+	spray.amount = 18
+	spray.lifetime = 0.7
+	spray.direction = Vector3.UP
+	spray.spread = 35.0
+	spray.initial_velocity_min = reach * 0.08
+	spray.initial_velocity_max = reach * 0.16
+	spray.gravity = Vector3(0, -reach * 0.5, 0)
+	fx.add_child(spray)
+	spray.emitting = true
+	var puff := _flames(size * 1.1, 6, 0.5)
+	puff.one_shot = true
+	puff.explosiveness = 0.9
+	puff.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	puff.emission_sphere_radius = size * 0.3
+	puff.direction = Vector3.UP
+	puff.spread = 30.0
+	puff.initial_velocity_min = reach * 0.02
+	puff.initial_velocity_max = reach * 0.05
+	fx.add_child(puff)
+	puff.emitting = true
+	get_tree().create_timer(1.0).timeout.connect(fx.queue_free)
 
 
 ## A hunter took damage (Nick, 2026-12-08: "add some indication of the player
