@@ -51,7 +51,7 @@
     "burn_coal": {"name": "Burn Coal", "icon": "burn", "rarity": "common", "type": "skill", "cost": 1, "exhaust_pick": true, "cheapen_pick": true, "cheapen_amount": 1, "text": "Burn a card to cheapen another by 1."},
     "catapult": {"name": "Catapult", "icon": "burn", "rarity": "common", "type": "skill", "cost": 1, "exhaust_pick": true, "sac_ally_grip": 2, "target": "ally", "text": "Burn a card: ally Climbs 2."},
     "meld": {"name": "Meld", "icon": "cog", "rarity": "rare", "type": "skill", "cost": 1, "meld": true, "text": "Fuse two cards into one that costs 1 less."},
-    "satchel_charge": {"name": "Satchel Charge", "rarity": "rare", "type": "attack", "icon": "bomb", "cost": 2, "damage": 6, "timed": true, "timed_hits": 4, "timed_damage": 20, "target": "enemy", "text": "Deal 6 damage."},
+    "satchel_charge": {"name": "Satchel Charge", "rarity": "rare", "type": "attack", "icon": "bomb", "cost": 2, "damage": 6, "timed": true, "timed_hits": 8, "timed_damage": 20, "target": "enemy", "text": "Deal 6 damage."},
     "tongue_snap": {"name": "Tongue Snap", "rarity": "uncommon", "type": "attack", "icon": "rhythm", "cost": 1, "damage": 2, "grip": 1, "timed": false, "timed_damage": 3, "target": "enemy", "text": "Deal 2 damage. Climb 1."},
     "hop": {"name": "Hop", "rarity": "uncommon", "type": "skill", "icon": "rhythm", "cost": 0, "grip": 1, "timed": false, "timed_grip": 1, "target": "enemy", "text": "Climb 1."},
     "leapfrog": {"name": "Leapfrog", "rarity": "uncommon", "type": "skill", "icon": "rope", "cost": 2, "grip": 2, "ally_grip": 2, "target": "ally", "text": "All players Climb 2."},
