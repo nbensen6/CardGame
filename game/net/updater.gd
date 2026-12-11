@@ -56,7 +56,7 @@ static func swap_script(exe_name: String, pck_name: String) -> String:
 		"cd /d \"%~dp0\"",
 		"set /a tries=0",
 		":wait",
-		"timeout /t 1 /nobreak >nul",
+		"\"%SystemRoot%\\System32\\timeout.exe\" /t 1 /nobreak >nul",
 		"move /y \"%s.download\" \"%s\" >nul 2>&1" % [pck_name, pck_name],
 		"if not exist \"%s.download\" goto done" % pck_name,
 		"set /a tries+=1",
@@ -98,7 +98,7 @@ func _on_version(result: int, code: int, _headers: PackedStringArray, body: Pack
 
 ## Download the new version, check it, then hand over to the swap script and
 ## quit. Emits `progress` while downloading and `failed` if anything is off.
-func install() -> void:
+func install(restart: bool = true) -> void:
 	var pck := pack_path()
 	if pck == "" or latest.is_empty():
 		failed.emit("Nothing to update.")
@@ -109,7 +109,7 @@ func install() -> void:
 	_http.timeout = 0.0          # a big file on a slow line can take a while
 	_http.download_chunk_size = 1 << 20
 	_http.download_file = part
-	_http.request_completed.connect(_on_downloaded.bind(pck, part), CONNECT_ONE_SHOT)
+	_http.request_completed.connect(_on_downloaded.bind(pck, part, restart), CONNECT_ONE_SHOT)
 	if _http.request(base_url() + "/" + String(latest["file"])) != OK:
 		failed.emit("Could not start the download.")
 		return
@@ -123,7 +123,7 @@ func _process(_delta: float) -> void:
 
 
 func _on_downloaded(result: int, code: int, _h: PackedStringArray, _b: PackedByteArray,
-		pck: String, part: String) -> void:
+		pck: String, part: String, restart: bool) -> void:
 	set_process(false)
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		DirAccess.remove_absolute(part)
@@ -148,6 +148,8 @@ func _on_downloaded(result: int, code: int, _h: PackedStringArray, _b: PackedByt
 	f.store_string(swap_script(OS.get_executable_path().get_file(), pck.get_file()))
 	f.close()
 	progress.emit(1.0)
+	if not restart:
+		return    # tests: downloaded, checked and ready to swap; leave it there
 	OS.create_process("cmd.exe", ["/c", script.replace("/", "\\")])
 	get_tree().quit()
 
