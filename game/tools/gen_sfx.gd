@@ -146,6 +146,55 @@ func _defs() -> Dictionary:
 			{"wave": "noise", "delay": 0.70, "attack": 0.250, "sustain": 0.300,
 			 "decay": 0.900, "hp": 3000.0, "seed": 33, "mix": 0.12},
 		]},
+		# --- The beast's moves: each its own wind-up (Nick, 2026-12-11) ---
+		# Bite / fire breath — a deep drawn-in breath that swells into a
+		# hiss of heat, so the fireball that follows feels loaded.
+		"beast_inhale": {"gain": 0.9, "layers": [
+			{"wave": "noise", "attack": 0.550, "sustain": 0.100, "decay": 0.250,
+			 "lp": 900.0, "seed": 51},
+			{"wave": "noise", "attack": 0.650, "sustain": 0.050, "decay": 0.200,
+			 "hp": 2500.0, "lp": 7000.0, "seed": 52, "mix": 0.45},
+			{"wave": "saw", "freq": 52.0, "freq_end": 74.0, "vib_depth": 4.0, "vib_speed": 11.0,
+			 "attack": 0.400, "sustain": 0.250, "decay": 0.250, "lp": 260.0, "mix": 0.6},
+		]},
+		# Claw sweep — a rattling snarl, then the swish of the claw going by.
+		"beast_snarl": {"gain": 0.9, "layers": [
+			{"wave": "saw", "freq": 150.0, "freq_end": 95.0, "vib_depth": 28.0, "vib_speed": 31.0,
+			 "attack": 0.020, "sustain": 0.250, "decay": 0.220, "punch": 0.3, "lp": 1100.0},
+			{"wave": "noise", "attack": 0.020, "sustain": 0.200, "decay": 0.200,
+			 "lp": 900.0, "seed": 61, "mix": 0.35},
+			{"wave": "noise", "delay": 0.32, "attack": 0.110, "sustain": 0.0, "decay": 0.160,
+			 "hp": 1200.0, "lp": 5500.0, "seed": 62, "mix": 0.7},
+		]},
+		# Block / guard — stone plates grinding shut, then a heavy clunk.
+		"beast_guard": {"gain": 0.9, "layers": [
+			{"wave": "square", "freq": 58.0, "duty": 0.3, "vib_depth": 9.0, "vib_speed": 13.0,
+			 "attack": 0.060, "sustain": 0.300, "decay": 0.080, "lp": 420.0},
+			{"wave": "noise", "attack": 0.060, "sustain": 0.300, "decay": 0.080,
+			 "hp": 300.0, "lp": 1600.0, "seed": 71, "mix": 0.55},
+			{"wave": "square", "freq": 150.0, "freq_end": 70.0, "delay": 0.42,
+			 "attack": 0.001, "sustain": 0.030, "decay": 0.220, "punch": 0.7, "lp": 700.0},
+			{"wave": "noise", "delay": 0.42, "attack": 0.0, "sustain": 0.010, "decay": 0.090,
+			 "punch": 0.8, "lp": 2000.0, "seed": 72, "mix": 0.5},
+		]},
+		# Enrage / curse / weaken — a rising, wavering howl that falls away.
+		"beast_howl": {"gain": 0.85, "layers": [
+			{"wave": "saw", "freq": 190.0, "freq_end": 320.0, "vib_depth": 7.0, "vib_speed": 6.0,
+			 "attack": 0.080, "sustain": 0.250, "decay": 0.050, "lp": 1300.0},
+			{"wave": "saw", "freq": 320.0, "freq_end": 170.0, "vib_depth": 9.0, "vib_speed": 6.0,
+			 "delay": 0.38, "attack": 0.020, "sustain": 0.200, "decay": 0.450, "lp": 1300.0},
+			{"wave": "noise", "attack": 0.080, "sustain": 0.500, "decay": 0.450,
+			 "lp": 1200.0, "seed": 81, "mix": 0.25},
+		]},
+		# Regen — a slow low breath with a lava-bubble glug: the hide mends.
+		"beast_mend": {"gain": 0.8, "layers": [
+			{"wave": "noise", "attack": 0.250, "sustain": 0.200, "decay": 0.400,
+			 "lp": 500.0, "seed": 91},
+			{"wave": "sine", "freq": 110.0, "freq_end": 240.0, "delay": 0.15,
+			 "attack": 0.005, "sustain": 0.020, "decay": 0.090, "mix": 0.6},
+			{"wave": "sine", "freq": 90.0, "freq_end": 200.0, "delay": 0.42,
+			 "attack": 0.005, "sustain": 0.020, "decay": 0.110, "mix": 0.5},
+		]},
 		# A menu button — a small dry tick, like a pebble set on stone.
 		"click": {"gain": 0.7, "layers": [
 			{"wave": "triangle", "freq": 1250.0, "freq_end": 880.0,

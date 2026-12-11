@@ -38,7 +38,12 @@ Owned by the sound agent (started 2026-12-11). Nick sends sound requests there.
 | Hunter falls / beast bucks | `shake` | ogg | also on a lost grip |
 | Hit on the beast (flinch) | `attack` / `strike_weakpoint` | ogg | usually muted: a card just played |
 | **Knockback (20+ damage)** | `stagger` | wav | **new 2026-12-11**; not muted by the card rule |
-| Beast wind-up | `roar` | mp3 | -14 dB (Nick: too loud) |
+| Beast wind-up: bite / fire breath | `beast_inhale` | wav | 2026-12-11; one sound per move (`Sfx.BEAST_MOVE_SOUND`) |
+| Beast wind-up: claw sweep | `beast_snarl` | wav | snarl + claw swish |
+| Beast wind-up: block | `beast_guard` | wav | stone grinding shut + clunk |
+| Beast wind-up: enrage / curse / weaken | `beast_howl` | wav | |
+| Beast wind-up: regen | `beast_mend` | wav | |
+| Beast wind-up: meteor slam, anything unlisted | `roar` | mp3 | -14 dB (Nick: too loud) |
 | Fireball launched | `fireball` | mp3 | -3 dB |
 | Fireball lands | `fire_hit` | mp3 | -4 dB |
 | Hunter hurt | `hurt_frog` / `hurt_goblin_mech` | mp3 | falls back to `hurt` |

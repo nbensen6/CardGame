@@ -11990,7 +11990,7 @@ func _begin_enemy_turn() -> void:
 	_fire_targets = fire_targets(_intent_kind, _intent_move, _beast_target, _prev_foot)
 	_fire_launched = false
 	_enemy_stage = "windup"
-	Sfx.play("roar")
+	Sfx.play(Sfx.beast_move(_intent_kind))   # each move winds up with its own sound
 	_end_btn.disabled = true
 	_set_hand_shown(false)
 	if _intent_tag != null and _intent_tag.visible:

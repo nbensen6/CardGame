@@ -1760,6 +1760,7 @@ func _init() -> void:
 	# rotation). Both are pure/static, no SceneTree needed, so no deferral.
 	_test_backlog86_sfx_load_or_synth_prefers_every_shipped_audio_file()
 	_test_sfx_every_file_only_event_ships_its_file()
+	_test_sfx_each_beast_move_has_its_own_windup()
 	_test_backlog86_sfx_synth_square_and_sine_actually_differ_in_shape()
 	# backlog #86 duty 3 (thirty-second pass): HitCircle, the osu-style timing
 	# tap Nick asked for by name ("change the timing mechanic to mimicc osu").
@@ -27023,6 +27024,23 @@ func _test_backlog86_sfx_load_or_synth_prefers_every_shipped_audio_file() -> voi
 		"every Sfx.DEFS event ships a real res://audio/<event>.ogg or .mp3 -- add the file in the same commit as a new event or it silently plays the code tone")
 	_expect(all_ogg,
 		"_load_or_synth returns the shipped .ogg (AudioStreamOggVorbis), not the synthesized fallback, whenever the real file is present")
+
+
+## Nick, 2026-12-11: "it makes the same roar on every move". The Cinder
+## Jackal's three moves (bite, block, claw sweep) each wind up differently,
+## every mapped sound ships, and an unknown move still roars.
+func _test_sfx_each_beast_move_has_its_own_windup() -> void:
+	var jackal: Array = []
+	for kind in ["attack", "block", "claw_sweep"]:
+		jackal.append(Sfx.beast_move(kind))
+	_expect(jackal[0] != jackal[1] and jackal[1] != jackal[2] and jackal[0] != jackal[2],
+		"the jackal's bite, block and claw sweep each have their own wind-up sound (got %s)" % [jackal])
+	var all_ship := true
+	for kind in Sfx.BEAST_MOVE_SOUND:
+		if Sfx._load_file(Sfx.beast_move(String(kind))) == null:
+			all_ship = false
+	_expect(all_ship, "every beast move's wind-up sound has a file to play")
+	_expect(Sfx.beast_move("no_such_move") == "roar", "a move with no sound of its own falls back to the roar")
 
 
 ## FILE_ONLY events have no stand-in tone, so a missing file is silence:

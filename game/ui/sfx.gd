@@ -34,11 +34,13 @@ const DEFS := {
 # Events with no stand-in tone: silent until a file named after them is in
 # res://audio/ (e.g. audio/fireball.ogg). A beep would be worse than nothing.
 const FILE_ONLY := ["fireball", "fire_hit", "hurt", "roar", "hurt_frog", "hurt_goblin_mech", "card_select", "card_play",
-		"stagger", "felled", "click"]
+		"stagger", "felled", "click",
+		"beast_inhale", "beast_snarl", "beast_guard", "beast_howl", "beast_mend"]
 
 # Per-event loudness, dB (Nick, 2026-12-09: "the roar is too loud").
 const VOLUME_DB := {"roar": -14.0, "card_select": -12.0, "card": -9.0, "nail": -9.0, "fire_hit": -4.0, "fireball": -3.0,
-		"click": -10.0}
+		"click": -10.0, "beast_inhale": -8.0, "beast_snarl": -8.0, "beast_guard": -8.0,
+		"beast_howl": -10.0, "beast_mend": -8.0}
 
 # The three volume sliders in Settings > Audio (Nick, 2026-12-09).
 const GROUPS := ["battle", "card", "menu"]
@@ -53,6 +55,23 @@ const GROUP_SAMPLE := {"battle": "attack", "card": "card_play", "menu": "end_tur
 # "please have one sound for a card being played").
 const CARD_EFFECTS := ["attack", "strike_weakpoint", "climb", "reach_sigil", "block"]
 const CARD_QUIET_MS := 1500
+
+# The beast's wind-up, one sound per move type (Nick, 2026-12-11: "it makes
+# the same roar on every move"). The big meteor slam keeps the roar.
+const BEAST_MOVE_SOUND := {
+	"attack": "beast_inhale", "leech": "beast_inhale",
+	"claw_sweep": "beast_snarl",
+	"attack_all": "roar",
+	"block": "beast_guard",
+	"regen": "beast_mend",
+	"enrage": "beast_howl", "frail": "beast_howl", "curse": "beast_howl",
+}
+
+
+## The wind-up sound for a beast move type; anything unlisted roars.
+static func beast_move(kind: String) -> String:
+	return String(BEAST_MOVE_SOUND.get(kind, "roar"))
+
 
 static var _players: Array = []
 static var _vol := {}
