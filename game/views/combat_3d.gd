@@ -13765,10 +13765,14 @@ func _layout_hand() -> void:
 ## handler has already rescaled it by then.
 const FAN_GLIDE_SECS := 0.14
 ## A drawn card flies from the Draw pile into its place in the fan (Nick,
-## 2026-12-11: "it should come out pretty quickly"). Several drawn at once
-## leave one after another, DEAL_STAGGER apart.
-const DEAL_SECS := 0.22
-const DEAL_STAGGER := 0.06
+## 2026-12-11: "it should come out pretty quickly", then "very small and spins
+## into your hand into the regular size. like its coming from the hud"): it
+## leaves the pile at DEAL_START_SCALE of its size, turns once about its own
+## middle on the way, and lands full size. Several leave DEAL_STAGGER apart.
+const DEAL_SECS := 0.38
+const DEAL_STAGGER := 0.08
+const DEAL_START_SCALE := 0.1
+const DEAL_SPIN := TAU
 ## Copies already in the hand last time it was built, by uid.
 var _held_uids: Dictionary = {}
 ## uid -> [start msec, order] for deals still in flight. The hand is rebuilt
@@ -13804,17 +13808,28 @@ func _deal_in(c: Control, pos: Vector2, rot: float, scl: Vector2, order: int) ->
 		c.rotation = rot
 		c.scale = scl
 		return
-	var small := scl * 0.35
-	c.position = (from as Vector2) - c.size * small * 0.5
-	c.rotation = -0.5
-	c.scale = small
+	var start := from as Vector2
+	var piv := c.pivot_offset
+	var half := c.size * 0.5
+	# Where the card's middle ends up in its fan pose; the flight steers the
+	# middle in a straight line from the pile to there while it spins about
+	# that middle (the fan's own pivot sits below the card, and a full turn
+	# about it would swing the card in a wide loop).
+	var land := pos + piv + (half - piv).rotated(rot) * scl
+	var at := func(t: float) -> void:
+		var e := 1.0 - pow(1.0 - t, 3.0)                  # fast out of the pile, easing in
+		var r := rot - DEAL_SPIN * (1.0 - e)
+		var k := lerpf(DEAL_START_SCALE, 1.0, e)
+		var sc := scl * k
+		c.scale = sc
+		c.rotation = r
+		c.position = start.lerp(land, e) - piv - (half - piv).rotated(r) * sc
+	at.call(0.0)
 	c.modulate.a = 0.0
-	var tw := c.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var tw := c.create_tween().set_parallel()
 	var wait := DEAL_STAGGER * order
-	tw.tween_property(c, "modulate:a", 1.0, 0.08).set_delay(wait)
-	tw.tween_property(c, "position", pos, DEAL_SECS).set_delay(wait)
-	tw.tween_property(c, "rotation", rot, DEAL_SECS).set_delay(wait)
-	tw.tween_property(c, "scale", scl, DEAL_SECS).set_delay(wait)
+	tw.tween_property(c, "modulate:a", 1.0, 0.06).set_delay(wait)
+	tw.tween_method(at, 0.0, 1.0, DEAL_SECS).set_delay(wait)
 	c.set_meta("fan_tween", tw)
 	var gone := float(c.get_meta("deal_elapsed", 0.0))
 	if gone > 0.0:
@@ -13899,8 +13914,14 @@ func _render_hand() -> void:
 		c.queue_free()
 	var priv := _my_private()
 	var selecting := not _selecting.is_empty()
-	var fresh := newly_drawn(priv.get("hand", []), _held_uids)
-	_held_uids.clear()
+	# While the hand is hidden (the beast's turn), new cards are not dealt yet:
+	# they stay "new" and fly in when the hand comes back. Dealt while hidden,
+	# the flight was over before anyone could see it (Nick, 2026-12-11: "it just
+	# looks like the cards appear on screen").
+	var hand_shown := _hand_row.is_visible_in_tree()
+	var fresh := newly_drawn(priv.get("hand", []), _held_uids) if hand_shown else []
+	if hand_shown:
+		_held_uids.clear()
 	var now := Time.get_ticks_msec()
 	if not fresh.is_empty():
 		Sfx.play("card_select")
@@ -13916,7 +13937,8 @@ func _render_hand() -> void:
 		var idx := int(card["index"])
 		cv.set_meta("hand_index", idx)
 		var uid := int(card.get("uid", 0))
-		_held_uids[uid] = true
+		if hand_shown:
+			_held_uids[uid] = true
 		if _dealing.has(uid):
 			cv.set_meta("deal_order", int(_dealing[uid][1]))
 			cv.set_meta("deal_elapsed", (now - int(_dealing[uid][0])) / 1000.0)
