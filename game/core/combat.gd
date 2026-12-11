@@ -832,7 +832,9 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 		# against a boss holding 10 Block, when the real hit deals 0 -- the
 		# exact "preview lies" shape blk_shown/ally_blk_shown were already
 		# fixed for above.
-		dmg_shown = boss.predicted_damage(swing)
+		# The beast's Block is left out (Nick, 2026-12-11): the card shows
+		# the hit, and the hunter decides whether to spend it on the Block.
+		dmg_shown = boss.predicted_damage_past_block(swing)
 	else:
 		# backlog #86 duty 2: the boss-Block fix above only ever taught this
 		# branch to mirror _damage_boss()'s own predicted_damage() call --
@@ -844,7 +846,7 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 		# against a Block-holding add (an add's "block" move persists through
 		# the whole following player round, same as the boss's) told the
 		# player the raw pre-mitigation swing while the real hit landed less.
-		dmg_shown = _wound_target(enemy_index).predicted_damage(dmg)
+		dmg_shown = _wound_target(enemy_index).predicted_damage_past_block(dmg)
 
 	# How each live number was reached (Nick, 2026-12-09: "a simple display of
 	# how a number is calculated ... reduced by not being at the weak point but
@@ -878,8 +880,6 @@ func preview(pi: int, card: Card, nailed: bool = true, quality: int = TIMING_PER
 					dmg_steps.append({"op": "+", "n": str(VULN_BONUS + _mod("vuln_bonus")), "label": "Exposed"})
 				if boss.weak_point_height > 0 and SIGIL_BONUS + _mod("sigil_bonus") > 0:
 					dmg_steps.append({"op": "+", "n": str(SIGIL_BONUS + _mod("sigil_bonus")), "label": "Weak point"})
-			if boss.block > 0:
-				dmg_steps.append({"op": "-", "n": str(boss.block), "label": "Beast Block"})
 	var blk_steps: Array = []
 	if blk > 0:
 		var bterms := [[card.block, "Base Block"], [card.block_per_play * prior, "Reinforce"],

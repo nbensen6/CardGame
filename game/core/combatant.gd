@@ -109,6 +109,19 @@ func predicted_damage(amount: int) -> int:
 ## in `amounts` would do to HP if the whole sequence landed for real, one after
 ## another. plated_armour is left out on purpose, same as predicted_damage():
 ## it only decays on a real hit, it never reduces one.
+## What a hit would do with this combatant's Block left out (Nick, 2026-12-11:
+## "show the damage without showing the beasts block in the damage. the
+## player will decide if they want to use the damage to lower the block"):
+## a card's face prints the hit, not what is left after the Block. Buffer and
+## Intangible still count, since no hit gets past them.
+func predicted_damage_past_block(amount: int) -> int:
+	var remaining := maxi(amount, 0)
+	if remaining > 0 and buffer > 0:
+		return 0
+	if remaining > 0 and intangible > 0:
+		return mini(remaining, 1)
+	return remaining
+
 func predicted_damage_chain(amounts: Array) -> Array:
 	var block_left := block
 	var buffer_left := buffer

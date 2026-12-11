@@ -13796,12 +13796,13 @@ func _test_backlog86_preview_predicts_damage_after_boss_block() -> void:
 	var combat := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, boss)
 	var ci := _first_playable(combat, 0)
 	var pv := combat.preview(0, combat.players[0].hand[ci])
-	_expect(int(pv["damage"]) == 6 and int(pv["damage_after_mods"]) == 0,
-		"raw 'damage' stays the printed 6; 'damage_after_mods' shows 0 once the boss's 10 Block fully absorbs a 6-damage swing")
+	# Nick, 2026-12-11: the card shows the hit, not what is left after the
+	# beast's Block; the hunter decides whether to spend it on the Block.
+	_expect(int(pv["damage"]) == 6 and int(pv["damage_after_mods"]) == 6,
+		"the card shows the full 6, with the beast's 10 Block left out [shown=%d]" % int(pv["damage_after_mods"]))
 	var before: int = combat.boss.hp
 	combat.play_card(0, ci)
-	_expect(before - combat.boss.hp == int(pv["damage_after_mods"]),
-		"what actually landed (nothing -- Block absorbed it) matches what damage_after_mods predicted")
+	_expect(before - combat.boss.hp == 0, "the real hit still goes into the Block first")
 	_expect(combat.boss.block == 4, "the real hit still spends Block for real even though it dealt no HP damage")
 
 	# partial absorption: Block smaller than the swing should let the remainder through
@@ -13810,11 +13811,11 @@ func _test_backlog86_preview_predicts_damage_after_boss_block() -> void:
 	var combat2 := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, boss2)
 	var ci2 := _first_playable(combat2, 0)
 	var pv2 := combat2.preview(0, combat2.players[0].hand[ci2])
-	_expect(int(pv2["damage"]) == 6 and int(pv2["damage_after_mods"]) == 3,
-		"a 6-damage swing against 3 Block leaves 3 damage_after_mods, not the raw 6")
+	_expect(int(pv2["damage"]) == 6 and int(pv2["damage_after_mods"]) == 6,
+		"against 3 Block the card still shows the full 6")
 	var before2: int = combat2.boss.hp
 	combat2.play_card(0, ci2)
-	_expect(before2 - combat2.boss.hp == int(pv2["damage_after_mods"]) and combat2.boss.block == 0,
+	_expect(before2 - combat2.boss.hp == 3 and combat2.boss.block == 0,
 		"the real hit matches the partial damage_after_mods and fully spends the smaller Block stack")
 
 
@@ -13840,12 +13841,11 @@ func _test_backlog86_preview_predicts_damage_after_an_adds_own_block() -> void:
 	combat.adds.append(add)
 	var ci := _first_playable(combat, 0)
 	var pv := combat.preview(0, combat.players[0].hand[ci], true, Combat.TIMING_PERFECT, -1, 0)
-	_expect(int(pv["damage"]) == 6 and int(pv["damage_after_mods"]) == 2,
-		"raw 'damage' stays the printed 6; 'damage_after_mods' shows 2 once the add's 4 Block absorbs the rest, mirroring _damage_add()'s own Block spend")
+	_expect(int(pv["damage"]) == 6 and int(pv["damage_after_mods"]) == 6,
+		"the card shows the full 6 against an add too, its 4 Block left out (Nick, 2026-12-11)")
 	var before: int = add.hp
 	combat.play_card(0, ci, true, -1, -1, -1, Combat.TIMING_PERFECT, 0)
-	_expect(before - add.hp == int(pv["damage_after_mods"]),
-		"what actually landed on the add matches what damage_after_mods predicted, not the raw 6")
+	_expect(before - add.hp == 2, "the real hit still goes into the add's Block first")
 	_expect(add.block == 0, "the real hit still spends the add's Block for real, same as the boss's own")
 
 
