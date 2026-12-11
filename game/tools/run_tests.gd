@@ -706,6 +706,7 @@ func _init() -> void:
 	_test_carried_3d_card_turns_live()
 	_test_pile_cards_show_their_keywords()
 	_test_cull_the_deck_does_not_count_its_own_forced_discard()
+	_test_cull_the_deck_lets_you_pick_the_discard()
 	_test_discard_and_scaling_cards_survive_mid_combat_save_and_load()
 	# More than one thing to fight at once (backlog #63)
 	_test_boss_data_can_carry_adds()
@@ -16475,6 +16476,22 @@ func _test_cull_the_deck_does_not_count_its_own_forced_discard() -> void:
 		"Cull the Deck counts neither itself nor the card its own discard forces out (3 base + 1*0) [dealt=%d]" % (before - combat.boss.hp))
 	_expect(ps.discard_pile.size() == 2,
 		"both Cull the Deck and the card it forced out end up in the discard pile")
+
+
+## Nick, 2026-12-11: "cull the deck doesnt give you the option of what card to
+## discard". The shipped card picks like Quick Purge: it plays, then waits for
+## the hunter to choose, and the chosen card is the one that goes.
+func _test_cull_the_deck_lets_you_pick_the_discard() -> void:
+	var combat := _new_combat([_deck_of(_slash, 10), _deck_of(_slash, 10)], 42, _dummy_boss(300))
+	var ps: PlayerState = combat.players[0]
+	var keep := _slash()
+	var toss := _slash()
+	ps.hand = [Content.make_card("cull_the_deck"), keep, toss]
+	combat.play_card(0, 0)
+	_expect(ps.discard_pending == 1 and ps.hand.size() == 2,
+		"Cull the Deck waits for the hunter to pick its discard [pending=%d hand=%d]" % [ps.discard_pending, ps.hand.size()])
+	_expect(combat.resolve_discard(0, [1]) and ps.hand == [keep] and ps.discard_pile.has(toss),
+		"the card the hunter picks is the one Cull the Deck discards")
 
 
 func _test_discard_and_scaling_cards_survive_mid_combat_save_and_load() -> void:

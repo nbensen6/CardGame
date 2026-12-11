@@ -14565,7 +14565,7 @@ func _sync_discard() -> void:
 		return
 	if open:
 		return
-	_selecting = {"play_index": -1, "name": "Quick Purge", "mode": "discard", "picks": owed,
+	_selecting = {"play_index": -1, "name": "Discard", "mode": "discard", "picks": owed,
 		"step": 0, "sac": -1, "target": -1, "discards": [], "after": true}
 	_render_hand()
 
