@@ -2845,6 +2845,7 @@ func _finish_with_deferred_tests() -> void:
 	_test_props_are_solid_a_moving_box_stops_short_of_a_rock()
 	_test_props_are_solid_a_hop_goes_over_a_pillar_in_its_way()
 	_test_props_are_solid_jackal_arena_keeps_hunter_spots_and_hops_clear()
+	_test_props_are_solid_feet_stand_on_a_spinning_stones_real_top()
 
 	print("")
 	if _failures == 0:
@@ -33932,3 +33933,28 @@ func _test_every_played_card_reaches_the_log() -> void:
 	var total := int(c0.shared.get("log_total", -1))
 	_expect(total == host._run.combat.log.size() and (c0.shared["log"] as Array).size() == 18,
 		"the snapshot sends an 18-line tail plus the fight's real line count (%d), which keeps moving" % total)
+
+
+## Feet go on the stone's real top (Nick, 2026-12-11: the Frog's feet were in
+## its stone). A bumpy, spinning, scaled stone: the top under a hunter's feet
+## reads the bump, and turning the stone about its centre doesn't change it.
+func _test_props_are_solid_feet_stand_on_a_spinning_stones_real_top() -> void:
+	var box := BoxMesh.new()
+	box.size = Vector3(1.0, 0.2, 1.0)
+	var faces := box.get_faces()
+	# A bump 0.02 m (local) proud of the top, just off the centre.
+	var bump := PrismMesh.new()
+	bump.size = Vector3(0.04, 0.02, 0.04)
+	var bf := bump.get_faces()
+	for i in bf.size():
+		bf[i] += Vector3(0.01, 0.11, 0.0)
+	faces.append_array(bf)
+	var at := Vector3(3.0, 5.0, -2.0)
+	var flat := Transform3D(Basis.from_scale(Vector3.ONE * 5.0), at)
+	var top: float = Combat3D.surface_top_under(flat, faces, at, Combat3D.FEET_R)
+	_expect(top > at.y + 0.5 + 0.05, "the bump under the feet is the top, not the flat (%.3f)" % top)
+	var turned := Transform3D(Basis(Vector3.UP, 1.3) * Basis.from_scale(Vector3.ONE * 5.0), at)
+	var top2: float = Combat3D.surface_top_under(turned, faces, at, Combat3D.FEET_R)
+	_expect(absf(top2 - top) < 0.02, "turning the stone keeps the same top (%.3f vs %.3f)" % [top2, top])
+	_expect(Combat3D.surface_top_under(flat, faces, at + Vector3(20, 0, 0), Combat3D.FEET_R) == -INF,
+		"nothing under the feet: no top")

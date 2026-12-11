@@ -3449,6 +3449,7 @@ static func solo_private_view(is_solo: bool, active_slot: int, private: Dictiona
 ## hunters sway, and any shake or recoil decays back to rest.
 func _process(delta: float) -> void:
 	_time += delta
+	_clear_slabs_under_beast()
 	# The stones drift. Each on its own phase so they never pulse as one block.
 	# Hunters keep their eyes on the boss. A body that never turns is the
 	# loudest 'this is a prop, not a character' tell, and every third-person
@@ -9176,6 +9177,8 @@ func _place_hunters(s: Dictionary) -> void:
 			# out on the FRONT of the body, not a quarter of the way into it —
 			# otherwise the hunter is behind the mesh and simply isn't there
 			pos = Vector3(x, y, _front_of_beast(x, y) + HUNTER_HEIGHT * 0.45)
+		# Feet on the stone's real top, never in it.
+		pos = _on_surface(pos)
 		var h: Dictionary = _hunters[i]
 		var node: Node3D = h["node"]
 		var from_pos: Vector3 = h["home"]
@@ -9240,7 +9243,7 @@ func _place_hunters(s: Dictionary) -> void:
 			# Nick, 2026-09-28, "the characters are still jumping in mid air".
 			var stops: Array[Vector3] = []
 			for wp in way:
-				stops.append(_stand_on_model(int(wp), side, -1.0 if i == 0 else 1.0))
+				stops.append(_on_surface(_stand_on_model(int(wp), side, -1.0 if i == 0 else 1.0)))
 			stops.append(pos)
 			for stop in climb_landings(stops):
 				# Advance the camera's lock point onto THIS leg before it
@@ -11706,6 +11709,155 @@ static func hop_clear_apex(from: Vector3, to: Vector3, apex: Vector3, solids: Ar
 			return a
 		a.y += HOP_LIFT_STEP
 	return a
+
+
+## How wide a hunter's feet are, metres: the disc _on_surface reads.
+const FEET_R := 0.2
+const FEET_CLEAR := 0.01
+
+## The highest point of a mesh's surface within `r` (horizontally) of `p`, in
+## world y, or -INF when none of it is under there: rays straight down through
+## the footprint, at its centre and round two rings, so a stone that spins
+## about its centre reads much the same at any angle. `faces` is the mesh's
+## get_faces(), passed in so callers can cache it.
+static func surface_top_under(xf: Transform3D, faces: PackedVector3Array, p: Vector3, r: float) -> float:
+	var inv := xf.affine_inverse()
+	var offs: Array = [Vector2.ZERO]
+	for ring in [r * 0.5, r]:
+		for k in 8:
+			offs.append(Vector2.from_angle(TAU * k / 8.0) * ring)
+	var top := -INF
+	var hi := p.y + 50.0
+	var froms: Array = []
+	for o in offs:
+		froms.append(inv * Vector3(p.x + o.x, hi, p.z + o.y))
+	var down := (inv.basis * Vector3.DOWN).normalized()
+	for i in range(0, faces.size() - 2, 3):
+		var a := faces[i]
+		var b := faces[i + 1]
+		var c := faces[i + 2]
+		for f in froms:
+			var hit = Geometry3D.ray_intersects_triangle(f, down, a, b, c)
+			if hit != null:
+				top = maxf(top, (xf * (hit as Vector3)).y)
+	return top
+
+
+## `pos` (hunter space) lifted so the feet stand on top of whatever prop is
+## under them, never sunk into it (Nick, 2026-12-11: the Frog's feet were 2.5 cm
+## inside its stone; the bumpy top stands proud of the marker's height). Only
+## ever lifts, and only off a prop a few centimetres up, not one far overhead.
+var _faces_cache: Dictionary = {}
+func _on_surface(pos: Vector3) -> Vector3:
+	if _arena == null or not is_instance_valid(_arena) or _hunters.is_empty():
+		return pos
+	var parent := (_hunters[0] as Dictionary).get("node", null) as Node3D
+	parent = parent.get_parent() as Node3D if parent != null else null
+	if parent == null:
+		return pos
+	var w := parent.global_transform * pos
+	var feet := hunter_box_at(w)
+	var best := w.y
+	for m in _arena.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree() \
+				or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			continue
+		var bb := mi.global_transform * mi.get_aabb()
+		if bb.size.x >= SOLID_MAX_SPAN or bb.size.z >= SOLID_MAX_SPAN or not bb.intersects(feet):
+			continue
+		var id := mi.mesh.get_instance_id()
+		if not _faces_cache.has(id):
+			_faces_cache[id] = mi.mesh.get_faces()
+		var key := [id, Vector3i((w * 100.0).round())]
+		if not _faces_cache.has(key):
+			_faces_cache[key] = surface_top_under(mi.global_transform, _faces_cache[id], w, FEET_R)
+		var top: float = _faces_cache[key]
+		# A centimetre of air: the Goblin's idle dips 4 mm below its feet.
+		if top + FEET_CLEAR > best and top < w.y + HUNTER_HEIGHT * 0.5:
+			best = top + FEET_CLEAR
+	if best <= w.y:
+		return pos
+	return parent.global_transform.affine_inverse() * Vector3(w.x, best, w.z)
+
+
+## How far over the crust's top a bone can be and still have its skin in
+## it (a hand bone sits inside the hand), and the circle kept clear round it.
+const SLAB_BONE_REACH := 2.0
+const SLAB_BONE_R := 2.0
+var _slabs_cleared_for: Array = []
+
+## The lava crust slabs (lava_slabs.gd) are real meshes the beast stands
+## among; its hands and feet went through them (Nick, 2026-12-11, a
+## screenshot of the jackal's hand inside the crust). Once per beast and
+## arena: play every clip the beast has, note where each low bone goes, sweep
+## those spots across the whole lunge, and keep the crust clear there.
+func _clear_slabs_under_beast() -> void:
+	if _arena == null or _beast == null or _beast_anim == null or _hunters.is_empty():
+		return
+	if not _slabs_cleared_for.is_empty() and _slabs_cleared_for[0] == _arena and _slabs_cleared_for[1] == _beast:
+		return
+	_slabs_cleared_for = [_arena, _beast]
+	var slabs: Array = []
+	for n in _arena.find_children("*", "Node3D", true, false):
+		if n.get("clear_zones") != null:
+			slabs.append(n)
+	var sk := _beast.find_child("Skeleton3D", true, false) as Skeleton3D
+	if slabs.is_empty() or sk == null:
+		return
+	var low := -INF
+	for sl in slabs:
+		low = maxf(low, (sl as Node3D).global_position.y + float(sl.get("freeboard").y) + SLAB_BONE_REACH)
+	# Where the bones go, in the beast's own space, over every clip.
+	var ap := _beast_anim
+	var was := ap.current_animation
+	var at := ap.current_animation_position if was != "" else 0.0
+	var spots: Array = []
+	for clip in ap.get_animation_list():
+		var a := ap.get_animation(clip)
+		ap.play(clip)
+		for k in 13:
+			ap.seek(a.length * k / 12.0, true)
+			var xf := sk.global_transform
+			for b in sk.get_bone_count():
+				var w := xf * sk.get_bone_global_pose(b).origin
+				if w.y < low:
+					spots.append(_beast.global_transform.affine_inverse() * w)
+	if was != "":
+		ap.play(was)
+		ap.seek(at, true)
+	# The lunge's whole reach: the rear back, the drive at the furthest hunter.
+	var gap := 0.0
+	var far_x := 0.0
+	for h in _hunters:
+		var n := (h as Dictionary).get("node") as Node3D
+		if n != null:
+			gap = maxf(gap, n.global_position.z - _beast.global_position.z)
+			far_x = maxf(far_x, absf(n.global_position.x))
+	var lk := _beast_lunge_k
+	for clip in ap.get_animation_list():
+		lk = maxf(lk, float(ap.get_animation(clip).get_meta("lunge", 0.0)))
+	var reach := BEAST_REACH * lk * gap
+	var rear := BEAST_REAR * lk * gap + 0.5
+	var drift := BEAST_REACH * lk * far_x
+	var cells := {}
+	var home := _beast.global_transform
+	for sp in spots:
+		var w: Vector3 = home * (sp as Vector3)
+		var z := -rear
+		while z <= reach + 0.01:
+			var f := clampf(z / maxf(reach, 0.01), 0.0, 1.0)
+			for side in [-1.0, 0.0, 1.0]:
+				var q := w + Vector3(side * drift * f, 0.0, z)
+				cells[Vector2i(roundi(q.x / 1.5), roundi(q.z / 1.5))] = true
+			z += 1.5
+	for sl in slabs:
+		var inv := (sl as Node3D).global_transform.affine_inverse()
+		var zones := PackedVector3Array()
+		for c in cells:
+			var q := inv * Vector3(c.x * 1.5, 0.0, c.y * 1.5)
+			zones.append(Vector3(q.x, q.z, SLAB_BONE_R))
+		sl.set("clear_zones", zones)
 
 
 ## This fight's solids, gathered once per arena. A fight with no arena scene

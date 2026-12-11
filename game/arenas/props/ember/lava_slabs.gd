@@ -149,10 +149,19 @@ func _rebuild() -> void:
 	add_child(mi)
 
 
+## Circles (x, z, radius in this node's space) the fight keeps free of slabs
+## at runtime: where the beast's hands and feet go (combat_3d
+## _clear_slabs_under_beast). Never saved; painted slabs there are skipped too.
+var clear_zones := PackedVector3Array():
+	set(v):
+		clear_zones = v
+		_queue()
+
+
 ## The slab centres in use: the painted ones, or the grid.
 func points() -> PackedVector2Array:
 	if use_painted:
-		return painted
+		return _outside_zones(painted)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var pools := FastNoiseLite.new()
@@ -177,6 +186,34 @@ func points() -> PackedVector2Array:
 					blocked = true
 			if not blocked:
 				out.append(p)
+	return _outside_zones(out)
+
+
+## `pts` less any inside a clear zone. Zones by grid square, so a few hundred
+## of them against two thousand slabs stays quick.
+func _outside_zones(pts: PackedVector2Array) -> PackedVector2Array:
+	if clear_zones.is_empty():
+		return pts
+	var g := cell
+	for k in clear_zones:
+		g = maxf(g, k.z + cell * 0.5)
+	var grid := {}
+	for k in clear_zones:
+		var key := Vector2i(floori(k.x / g), floori(k.y / g))
+		if not grid.has(key):
+			grid[key] = []
+		(grid[key] as Array).append(k)
+	var out := PackedVector2Array()
+	for p in pts:
+		var free := true
+		var home := Vector2i(floori(p.x / g), floori(p.y / g))
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				for k in grid.get(home + Vector2i(dx, dz), []):
+					if p.distance_to(Vector2(k.x, k.y)) < k.z + cell * 0.5:
+						free = false
+		if free:
+			out.append(p)
 	return out
 
 
