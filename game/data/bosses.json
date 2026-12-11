@@ -710,6 +710,10 @@
           "min_height": 4
         },
         {
+          "type": "attack_all",
+          "value": 6
+        },
+        {
           "type": "attack",
           "value": 8
         }

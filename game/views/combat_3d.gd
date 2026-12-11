@@ -11639,7 +11639,9 @@ static func beast_lunge(t: float, beats: Dictionary) -> float:
 	if beats.is_empty():
 		return 0.0
 	var hold := float(beats["hold"])
-	var bite := float(beats["bite"])
+	# The body drives in on its own blow, which for the meteor is the slam,
+	# a fall's length before the damage lands ("body", meteor_beats).
+	var bite := float(beats.get("body", beats["bite"]))
 	var hand := float(beats["hand"])
 	if t <= 0.0 or t >= hand:
 		return 0.0
@@ -12057,6 +12059,8 @@ func _begin_enemy_turn() -> void:
 			clip = a.length
 			hit = float(a.get_meta("hit", hit))
 	_enemy_beats = enemy_turn_beats(clip, hit)
+	if _intent_kind == METEOR_MOVE:
+		_enemy_beats = meteor_beats(_enemy_beats)
 	_enemy_t = 0.0
 	# The lunge is measured against the nearest hunter, so it reads the same
 	# for a beast that stands close and one that fills the far distance.
@@ -12107,6 +12111,13 @@ func _step_enemy_turn(delta: float) -> void:
 		var pose := breath_pose(_enemy_t, _enemy_beats) if breath else Vector2.ZERO
 		_jaw.open = pose.x
 		_jaw.rear = pose.y
+	# The meteor: the slam calls it down, and it lands on the bite.
+	if _enemy_beats.has("body") and _enemy_stage == "attack" and not _fire_launched \
+			and _enemy_t >= float(_enemy_beats["body"]):
+		_fire_launched = true
+		_shake = maxf(_shake, 0.5)
+		for slot in _fire_targets:
+			_drop_meteor(int(slot), maxf(float(_enemy_beats["bite"]) - _enemy_t, 0.2))
 	if _enemy_stage == "attack" and not _fire_launched \
 			and _enemy_t >= float(_enemy_beats["bite"]) - FIRE_FLIGHT:
 		_fire_launched = true
@@ -12449,6 +12460,101 @@ func _throw_fire(slot: int, flight: float, charge := 0.0, warm := false) -> void
 			plume.queue_free()
 		if is_instance_valid(head):
 			head.queue_free())
+
+
+## The meteor (Nick, 2026-12-11: "bring back the meteor like attack where the
+## jackal slams then it looks like the fireball comes from above ... have this
+## attack hit both hunters"). attack_all plays the slam; the fists hit the
+## ground on the clip's own hit frame ("body"), and a burning boulder
+## (assets/fx/meteor.glb, made with Meshy) drops out of the sky onto each
+## hunter METEOR_FALL later, where the damage lands ("bite").
+const METEOR_MOVE := "attack_all"
+const METEOR_FALL := 1.1
+const METEOR_SIZE := 0.07     # boulder radius, x the beast's height
+const METEOR_HIGH := 1.2      # how high it starts, x the beast's height
+const METEOR_GLB := "res://assets/fx/meteor.glb"
+
+
+## A turn's beats with the meteor's fall between the slam and the damage.
+static func meteor_beats(beats: Dictionary) -> Dictionary:
+	var out := beats.duplicate()
+	out["body"] = float(beats["bite"])
+	out["bite"] = float(beats["bite"]) + METEOR_FALL
+	out["hand"] = float(beats["hand"]) + METEOR_FALL
+	return out
+
+
+## Where a meteor is `k` (0..1) of its fall from `from` to `to`: across at
+## a steady speed, down under gravity, so it arcs in slow out of the sky and
+## fast into the hunter.
+static func meteor_point(from: Vector3, to: Vector3, k: float) -> Vector3:
+	var p := from.lerp(to, k)
+	p.y = lerpf(from.y, to.y, k * k)
+	return p
+
+
+func _drop_meteor(slot: int, fall: float) -> void:
+	if slot < 0 or slot >= _hunters.size() or _beast == null:
+		return
+	var reach := maxf(_beast_box.size.y, 2.0)
+	var to := _hunter_mid(slot)
+	# Out of the sky above and behind the beast, so the whole fall crosses
+	# the screen past it toward the hunter; straight down, it fell behind the
+	# HUD and only showed for its last frames.
+	var back := (_beast.global_position - to)
+	back.y = 0.0
+	back = back.normalized() if back.length() > 0.01 else Vector3.FORWARD
+	var from := to + Vector3.UP * reach * METEOR_HIGH + back * reach * 2.2
+	var r := reach * METEOR_SIZE
+	var rock: Node3D
+	if ResourceLoader.exists(METEOR_GLB):
+		rock = (load(METEOR_GLB) as PackedScene).instantiate() as Node3D
+		_fit_height(rock, r * 2.0)
+	else:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = r
+		sm.height = r * 2.0
+		mi.mesh = sm
+		rock = mi
+	var holder := Node3D.new()
+	holder.name = "Meteor"
+	add_child(holder)
+	holder.global_position = from
+	holder.add_child(rock)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.5, 0.15)
+	light.light_energy = 1.5
+	light.omni_range = reach * 0.25
+	holder.add_child(light)
+	# A tail of fire streaming up behind it. No flames round the rock itself:
+	# they hid the boulder, and it read as one more fireball.
+	var trail := _flames(r * 1.3, 50, 0.4)
+	trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	trail.emission_sphere_radius = r * 0.5
+	trail.gravity = Vector3.ZERO
+	trail.initial_velocity_min = 0.0
+	trail.initial_velocity_max = r * 0.5
+	add_child(trail)
+	trail.global_position = from + Vector3.UP * r
+	trail.emitting = true
+	var spin := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized()
+	Sfx.play("fireball")
+	var tw := create_tween()
+	tw.tween_method(func(k: float) -> void:
+		if not is_instance_valid(holder):
+			return
+		var p := meteor_point(from, to, k)
+		holder.global_position = p
+		trail.global_position = p + Vector3.UP * r * 1.2
+		rock.rotate(spin, 6.0 * get_process_delta_time()), 0.0, 1.0, fall)
+	tw.tween_callback(func() -> void:
+		_fire_burst(to, reach * 1.3, false, to - from)
+		_shake = maxf(_shake, 0.9)
+		trail.emitting = false
+		holder.queue_free())
+	tw.tween_interval(0.6)
+	tw.tween_callback(trail.queue_free)
 
 
 ## The fireball landing: a burst of sparks and a flash of light on the hunter,

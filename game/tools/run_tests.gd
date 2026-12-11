@@ -2851,6 +2851,7 @@ func _finish_with_deferred_tests() -> void:
 	_test_props_are_solid_a_hop_goes_over_a_pillar_in_its_way()
 	_test_props_are_solid_jackal_arena_keeps_hunter_spots_and_hops_clear()
 	_test_props_are_solid_feet_stand_on_a_spinning_stones_real_top()
+	_test_jackal_meteor_slams_then_falls_on_both_hunters()
 
 	print("")
 	if _failures == 0:
@@ -6102,8 +6103,8 @@ func _test_backlog86_face_text_explains_a_conditional_bonus() -> void:
 	_expect(sunlight_text == "Deal 5 damage. +3 per Expose. Above the sigil, deal 3 more.",
 		"a real above_sigil+damage condition explains itself on a second attack card, got: %s" % sunlight_text)
 	var aggro_text := CardView.face_text(host._deck_face(Content.make_card("draw_aggro"), 0))
-	_expect(aggro_text == "Gain 6 Block. Taunt. If your ally is hanging, gain 4 more Block.",
-		"a real ally_hanging+block condition explains itself after an unrelated Taunt line, got: %s" % aggro_text)
+	_expect(aggro_text == "Gain 6 Block. Taunt.",
+		"Draw Aggro is just Block and Taunt, no hanging bonus (Nick, 2026-12-11), got: %s" % aggro_text)
 	var safety_text := CardView.face_text(host._deck_face(Content.make_card("safety_line"), 0))
 	_expect(safety_text == "Ally gains 8 Block. If your ally is hanging, ally gains 4 more Block.",
 		"a real ally_hanging+ally_block condition explains itself on the ally-target half of the branch, got: %s" % safety_text)
@@ -34062,3 +34063,34 @@ func _test_clicking_the_intent_says_what_is_coming() -> void:
 	_expect(String(pop.get("name", "")) != "" and String(pop["text"]).contains("5 Block"),
 		"a beast with no move names falls back to the keyword's name")
 	_expect(Combat3D.intent_popup({"intent": {}}, 0, "").is_empty(), "no move, no popup")
+
+
+## Nick, 2026-12-11: "bring back the meteor like attack where the jackal slams
+## then it looks like the fireball comes from above ... have this attack hit
+## both hunters". It is in the jackal's own pattern (not only once hurt), it
+## raises the arm, it lands on both hunters wherever they stand, and the
+## damage waits for the boulder: the slam first, the fall, then the hit.
+func _test_jackal_meteor_slams_then_falls_on_both_hunters() -> void:
+	var f := FileAccess.open("res://data/bosses.json", FileAccess.READ)
+	var jackal: Dictionary = (JSON.parse_string(f.get_as_text()) as Dictionary)["bosses"]["cinder_jackal"]
+	var kinds: Array = []
+	for m in jackal["moves"]:
+		kinds.append(String((m as Dictionary)["type"]))
+	_expect(Combat3D.METEOR_MOVE in kinds, "the meteor is back in the jackal's own pattern: %s" % [kinds])
+	_expect(Combat3D.BEAST_MOVE_CLIP[Combat3D.METEOR_MOVE] == "slam", "it plays the slam")
+	var move := {"type": "attack_all", "value": 6}
+	_expect(Combat3D.fire_targets("attack_all", move, 0, [0, 5]) == [0, 1],
+		"it falls on both hunters, on the ground or up the climb")
+	var beats := Combat3D.enemy_turn_beats(2.0, 0.6)
+	var m := Combat3D.meteor_beats(beats)
+	_expect(is_equal_approx(float(m["body"]), float(beats["bite"]))
+		and is_equal_approx(float(m["bite"]), float(beats["bite"]) + Combat3D.METEOR_FALL)
+		and float(m["hand"]) > float(m["bite"]),
+		"the fists hit the ground first, the boulder lands METEOR_FALL later, then the hand deals")
+	_expect(is_equal_approx(Combat3D.beast_lunge(float(m["body"]), m), Combat3D.BEAST_REACH),
+		"the body drives in on the slam, not on the impact")
+	var a := Vector3(0, 30, 0)
+	var b := Vector3(0, 0, 0)
+	_expect(Combat3D.meteor_point(a, b, 0.0) == a and Combat3D.meteor_point(a, b, 1.0) == b
+		and Combat3D.meteor_point(a, b, 0.5).y > 15.0, "it falls under gravity: slow out of the sky, fast into the hunter")
+	_expect(ResourceLoader.exists(Combat3D.METEOR_GLB), "the Meshy boulder is in the game")
