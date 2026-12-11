@@ -191,7 +191,7 @@
     "sunburst": {"name": "Sunburst", "rarity": "rare", "type": "attack", "icon": "sword", "cost": 2, "damage": 2, "damage_per_light": 2, "target": "enemy", "text": "Deal 2 damage. +2 per Light."},
     "iron_husk": {"name": "Iron Husk", "icon": "shield", "rarity": "common", "type": "power", "cost": 2, "power_effect": "block", "power_value": 3, "text": "Gain 3 Block at the end of each turn."},
     "old_grudge": {"name": "Old Grudge", "icon": "strength", "rarity": "uncommon", "type": "power", "cost": 2, "power_effect": "strength", "power_value": 1, "text": "Gain 1 Strength at the end of each turn."},
-    "seeping_venom": {"name": "Seeping Venom", "icon": "skull", "rarity": "uncommon", "type": "power", "cost": 2, "power_effect": "wound", "power_value": 2, "text": "Poison the beast for 2 at the end of each turn."},
+    "seeping_venom": {"name": "Seeping Venom", "icon": "skull", "rarity": "uncommon", "type": "power", "cost": 2, "power_effect": "wound", "power_value": 2, "text": "Poison the beast for 2."},
     "barbed_hide": {"name": "Barbed Hide", "icon": "thorns", "rarity": "common", "type": "power", "cost": 1, "power_effect": "thorns", "power_value": 2, "text": "Gain 2 Thorns at the end of each turn."},
 
     "ghost_step": {"name": "Ghost Step", "icon": "intangible", "rarity": "common", "type": "skill", "cost": 1, "intangible": 2, "target": "self", "text": "Intangible 2."},

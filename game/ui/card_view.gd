@@ -3132,7 +3132,7 @@ static func _face_text(data: Dictionary, rich: bool = false) -> String:
 		var pk := _kw(pword, pkw, kw, rich)
 		match peff:
 			"wound":
-				out.append("%s the beast for %d at the end of each turn." % [pk, power_val])
+				out.append("%s the beast for %d." % [pk, power_val])   # a flat Poison (Nick, 2026-12-11)
 			"vulnerable":
 				out.append("%s %d at the end of each turn." % [pk, power_val])
 			"heal":

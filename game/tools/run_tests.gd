@@ -14900,8 +14900,11 @@ func _test_seeping_venom_power_poisons_the_titan_every_turn_end_and_it_bleeds_fo
 	_expect(boss.wound == 2,
 		"unlike Block, and unlike a card's Poison ticking down elsewhere, this engine's Wound is not reduced by the bleed tick that just spent it")
 	combat.end_turn(0)  # round 2, no card played this turn — the power still fires on its own
-	_expect(boss.wound == 4,
-		"the power keeps paying out every turn and Wound COMPOUNDS (2 + 2 = 4) instead of being overwritten")
+	_expect(boss.wound == 2,
+		"Seeping Venom is a flat 2: the Poison stays 2 on later turns instead of growing to 4 (Nick, 2026-12-11) [wound=%d]" % boss.wound)
+	boss_hp_before = boss.hp
+	combat.end_turn(1)
+	_expect(boss.hp == boss_hp_before - 2, "and the beast still bleeds 2 on the next turn")
 
 
 ## b3476ca fixed play_card()'s own Block log lines (pv["block"] is

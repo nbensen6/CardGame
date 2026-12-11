@@ -2851,6 +2851,14 @@ func _handle_power_effects(ctx: Dictionary) -> void:
 				# in Goblin Mech's own reward_pool) poisoned every enemy once on
 				# play and then only the boss on every turn after. Mirror the same
 				# fan-out rule so the two halves of one card can't drift again.
+				# A flat Poison, not a growing one (Nick, 2026-12-11: "make seeping
+				# venom not gain 2 additional a turn it should just be a flat 2"):
+				# Poison never wears off here, so the power lands its value once and
+				# the beast bleeds that much every turn. Only what has not landed
+				# yet is added: a second copy played later adds its own 2.
+				var fresh := amount - int(entry.get("landed", 0))
+				if fresh <= 0:
+					continue
 				var wound_targets: Array = ([boss] + adds) if fans_out else [boss]
 				var any_poisoned := false
 				for wt in wound_targets:
@@ -2860,9 +2868,11 @@ func _handle_power_effects(ctx: Dictionary) -> void:
 					if t.try_block_debuff():
 						_log("%s's Artifact wards off %s's Poison." % [t.name, ps.combatant.name])
 					else:
-						t.wound += amount
+						t.wound += fresh
 						_log("%s's %s triggers — Poison %d on %s." % [ps.combatant.name, pname, t.wound, t.name])
 						any_poisoned = true
+				if any_poisoned:
+					entry["landed"] = amount
 				if any_poisoned and ps.poison_lift > 0 and has_ally(pi):  # Vine-Weaver: the vines feed on the poison and lift the ally (same rule play_card's Poison branch applies) — once per trigger, not once per target (same idiom as play_card's own poison_lift). Gated on has_ally (#86 duty 2), mirroring play_card's own gate above: no ally means nothing to lift, not a free climb for the caster.
 					var fed_ally: PlayerState = players[ally_index(pi)]
 					var fed_ally_before := fed_ally.foothold
