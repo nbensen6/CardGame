@@ -33,16 +33,18 @@ const DEFS := {
 
 # Events with no stand-in tone: silent until a file named after them is in
 # res://audio/ (e.g. audio/fireball.ogg). A beep would be worse than nothing.
-const FILE_ONLY := ["fireball", "fire_hit", "hurt", "roar", "hurt_frog", "hurt_goblin_mech", "card_select", "card_play"]
+const FILE_ONLY := ["fireball", "fire_hit", "hurt", "roar", "hurt_frog", "hurt_goblin_mech", "card_select", "card_play",
+		"stagger", "felled", "click"]
 
 # Per-event loudness, dB (Nick, 2026-12-09: "the roar is too loud").
-const VOLUME_DB := {"roar": -14.0, "card_select": -12.0, "card": -9.0, "nail": -9.0, "fire_hit": -4.0, "fireball": -3.0}
+const VOLUME_DB := {"roar": -14.0, "card_select": -12.0, "card": -9.0, "nail": -9.0, "fire_hit": -4.0, "fireball": -3.0,
+		"click": -10.0}
 
 # The three volume sliders in Settings > Audio (Nick, 2026-12-09).
 const GROUPS := ["battle", "card", "menu"]
 const GROUP_NAMES := {"battle": "Battle Sounds", "card": "Card Sounds", "menu": "Menus"}
 const CARD_EVENTS := ["card", "card_play", "card_select", "nail", "slip"]
-const MENU_EVENTS := ["end_turn", "reward", "lock", "win", "lose"]
+const MENU_EVENTS := ["end_turn", "reward", "lock", "win", "lose", "click"]
 # What a slider plays when you let go of it, so you hear the new level.
 const GROUP_SAMPLE := {"battle": "attack", "card": "card_play", "menu": "end_turn"}
 

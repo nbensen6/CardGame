@@ -13261,7 +13261,8 @@ func _strike(weak_point: bool, damage: int = 0) -> void:
 	var big := damage >= KNOCKBACK_DAMAGE
 	_beast_play(strike_clip(big, _beast_anim.current_animation if _beast_anim != null else "",
 		_beast_anim != null and _beast_anim.has_animation("flinch")))
-	Sfx.play("strike_weakpoint" if weak_point else "attack")
+	# A knockback (20+) gets its own crunch of stone; a flinch keeps the hit sound.
+	Sfx.play("stagger" if big else ("strike_weakpoint" if weak_point else "attack"))
 	_beast_punch = 1.0 if big else 0.45   # the body's recoil: the knockback too
 	_shake = maxf(_shake, 0.85 if weak_point else 0.3)
 	_flash.position = _sigil.position if weak_point else _beast_box.get_center()
@@ -13656,6 +13657,7 @@ func play_death() -> float:
 	var sink := death_sink(_beast_model_key)
 	get_tree().create_timer(DEATH_SLOWMO, true, false, true).timeout.connect(func() -> void:
 		Engine.time_scale = 1.0
+		Sfx.play("felled")   # the body slumps and hits the ground
 		if is_instance_valid(_beast_anim) and _beast_anim.has_animation("death"):
 			_beast_anim.clear_queue()
 			_beast_anim.play("death", 0.1)

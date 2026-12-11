@@ -1759,6 +1759,7 @@ func _init() -> void:
 	# is not silently broken (it can't be heard failing; there's no ear on this
 	# rotation). Both are pure/static, no SceneTree needed, so no deferral.
 	_test_backlog86_sfx_load_or_synth_prefers_every_shipped_audio_file()
+	_test_sfx_every_file_only_event_ships_its_file()
 	_test_backlog86_sfx_synth_square_and_sine_actually_differ_in_shape()
 	# backlog #86 duty 3 (thirty-second pass): HitCircle, the osu-style timing
 	# tap Nick asked for by name ("change the timing mechanic to mimicc osu").
@@ -27022,6 +27023,18 @@ func _test_backlog86_sfx_load_or_synth_prefers_every_shipped_audio_file() -> voi
 		"every Sfx.DEFS event ships a real res://audio/<event>.ogg or .mp3 -- add the file in the same commit as a new event or it silently plays the code tone")
 	_expect(all_ogg,
 		"_load_or_synth returns the shipped .ogg (AudioStreamOggVorbis), not the synthesized fallback, whenever the real file is present")
+
+
+## FILE_ONLY events have no stand-in tone, so a missing file is silence:
+## every one of them (the knockback crunch, the beast's fall, the menu click,
+## the cries) must ship a real file in res://audio/.
+func _test_sfx_every_file_only_event_ships_its_file() -> void:
+	var missing: Array = []
+	for event in Sfx.FILE_ONLY:
+		if Sfx._load_file(String(event)) == null:
+			missing.append(event)
+	_expect(missing.is_empty(), "every Sfx.FILE_ONLY event ships a file in res://audio/ (missing: %s)" % [missing])
+	_expect(Sfx.group_of("click") == "menu", "the menu click answers to the Menus volume slider")
 
 
 ## backlog #86 duty 3: _synth is the code fallback tone generator every Sfx

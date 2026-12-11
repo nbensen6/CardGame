@@ -25,12 +25,17 @@ func _init() -> void:
 	if not DirAccess.dir_exists_absolute(OUT_DIR):
 		DirAccess.make_dir_recursive_absolute(OUT_DIR)
 	var defs := _defs()
+	# Bake only the named events when given (-- stagger felled): a full run
+	# would write .wav twins that shadow the hand-picked .mp3 files.
+	var only := OS.get_cmdline_user_args()
 	for name in defs:
+		if not only.is_empty() and not only.has(String(name)):
+			continue
 		var samples := _render(defs[name])
 		var path := OUT_DIR + String(name) + ".wav"
 		_write_wav(path, samples)
 		print("  wrote %-18s %5d samples  %.3fs" % [String(name) + ".wav", samples.size(), float(samples.size()) / SR])
-	print("\nDone — %d sounds written to %s" % [defs.size(), OUT_DIR])
+	print("\nDone — sounds written to %s" % OUT_DIR)
 	quit(0)
 
 
@@ -117,6 +122,37 @@ func _defs() -> Dictionary:
 			{"wave": "noise", "attack": 0.0, "sustain": 0.005, "decay": 0.080,
 			 "punch": 0.8, "hp": 1500.0, "seed": 5},
 		]},
+		# A blow of 20+ knocks the stone beast back — a deep crunch of rock
+		# with grit skittering off its hide after it.
+		"stagger": {"gain": 1.0, "layers": [
+			{"wave": "square", "freq": 120.0, "freq_end": 42.0,
+			 "attack": 0.001, "sustain": 0.040, "decay": 0.420, "punch": 0.7, "lp": 480.0},
+			{"wave": "noise", "attack": 0.0, "sustain": 0.020, "decay": 0.220,
+			 "punch": 0.9, "lp": 1800.0, "seed": 21, "mix": 0.8},
+			{"wave": "noise", "attack": 0.010, "sustain": 0.050, "decay": 0.300,
+			 "hp": 2200.0, "lp": 6000.0, "seed": 22, "delay": 0.07, "mix": 0.25},
+		]},
+		# The beast is felled — a long slump of stone, a second slam as the
+		# body hits the ground, then lava hissing over it.
+		"felled": {"gain": 1.0, "layers": [
+			{"wave": "sine", "freq": 80.0, "freq_end": 30.0,
+			 "attack": 0.020, "sustain": 0.300, "decay": 1.300, "punch": 0.3, "lp": 300.0},
+			{"wave": "noise", "attack": 0.050, "sustain": 0.400, "decay": 1.100,
+			 "lp": 350.0, "seed": 31, "mix": 0.9},
+			{"wave": "square", "freq": 95.0, "freq_end": 38.0, "delay": 0.55,
+			 "attack": 0.001, "sustain": 0.040, "decay": 0.500, "punch": 0.8, "lp": 420.0},
+			{"wave": "noise", "delay": 0.55, "attack": 0.0, "sustain": 0.020,
+			 "decay": 0.300, "punch": 0.9, "lp": 1600.0, "seed": 32, "mix": 0.7},
+			{"wave": "noise", "delay": 0.70, "attack": 0.250, "sustain": 0.300,
+			 "decay": 0.900, "hp": 3000.0, "seed": 33, "mix": 0.12},
+		]},
+		# A menu button — a small dry tick, like a pebble set on stone.
+		"click": {"gain": 0.7, "layers": [
+			{"wave": "triangle", "freq": 1250.0, "freq_end": 880.0,
+			 "attack": 0.001, "sustain": 0.006, "decay": 0.030, "punch": 0.4},
+			{"wave": "noise", "attack": 0.0, "sustain": 0.002, "decay": 0.012,
+			 "hp": 3500.0, "seed": 41, "mix": 0.35},
+		]},
 	}
 
 
@@ -150,17 +186,25 @@ func _render_notes(notes: Array) -> PackedFloat32Array:
 func _render_layers(layers: Array) -> PackedFloat32Array:
 	var voices: Array = []
 	var n := 0
+	var starts: Array = []
 	for lp_v in layers:
 		var v := _voice(lp_v)
+		# Optional per layer: "delay" (s) before it starts, "mix" (its level).
+		var mix := float((lp_v as Dictionary).get("mix", 1.0))
+		for i in range(v.size()):
+			v[i] *= mix
+		var at := int(SR * float((lp_v as Dictionary).get("delay", 0.0)))
 		voices.append(v)
-		n = maxi(n, v.size())
+		starts.append(at)
+		n = maxi(n, at + v.size())
 	var out := PackedFloat32Array()
 	out.resize(n)
 	out.fill(0.0)
-	for v_any in voices:
-		var v: PackedFloat32Array = v_any
+	for k in range(voices.size()):
+		var v: PackedFloat32Array = voices[k]
+		var at: int = starts[k]
 		for i in range(v.size()):
-			out[i] += v[i]
+			out[at + i] += v[i]
 	return out
 
 

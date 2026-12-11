@@ -72,6 +72,10 @@ func _ready() -> void:
 		_reset_hints.disabled = true)
 	_refresh_tips()
 	_refresh_continue()
+	# Every menu button ticks when pressed (sound agent, 2026-12-11).
+	for b: BaseButton in [_continue_btn, _solo_btn, _host_btn, _host_lan_btn, _join_btn,
+			_asc_down, _asc_up, _tips_toggle, _reset_hints]:
+		b.pressed.connect(func() -> void: Sfx.play("click"))
 	_continue_btn.pressed.connect(_on_continue)
 	_solo_btn.pressed.connect(_on_solo)
 	_host_btn.pressed.connect(func() -> void: _online("create"))
