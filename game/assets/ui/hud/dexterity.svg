@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff1c4"/>
+      <stop offset="0.35" stop-color="#e2b257"/>
+      <stop offset="0.7" stop-color="#a8702a"/>
+      <stop offset="1" stop-color="#6b4317"/>
+    </linearGradient>
+    <linearGradient id="field" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#7fd6c4"/>
+      <stop offset="0.45" stop-color="#2f8f86"/>
+      <stop offset="1" stop-color="#14444a"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="boss" cx="0.38" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#fff6d8"/>
+      <stop offset="0.45" stop-color="#e8b65a"/>
+      <stop offset="1" stop-color="#7a4b16"/>
+    </radialGradient>
+  </defs>
+  <!-- drop shadow -->
+  <path d="M32 7 C40 11 48 12 55 12 C55 32 50 48 32 59 C14 48 9 32 9 12 C16 12 24 11 32 7 Z"
+        transform="translate(1.2 2)" fill="#000" opacity="0.35"/>
+  <!-- gold rim -->
+  <path d="M32 5 C40 9 48 10 55 10 C55 31 50 47 32 58 C14 47 9 31 9 10 C16 10 24 9 32 5 Z"
+        fill="url(#rim)" stroke="#3d2408" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- inner field -->
+  <path d="M32 10 C38.5 13 45 14 50.5 14.2 C50 31 45.5 43.5 32 52.5 C18.5 43.5 14 31 13.5 14.2 C19 14 25.5 13 32 10 Z"
+        fill="url(#field)" stroke="#0d2c30" stroke-width="0.9"/>
+  <!-- centre ridge -->
+  <path d="M32 10 L32 52.5" stroke="#c6f2e6" stroke-opacity="0.35" stroke-width="1.4"/>
+  <!-- feather emblem (dexterity: quick, light) -->
+  <path d="M38.5 19 C30 22 25.5 30 25 41 C29.5 37 35.5 31 38.5 19 Z" fill="#f4f8f2" stroke="#2a4a48" stroke-width="0.8" stroke-linejoin="round"/>
+  <path d="M38.5 19 C33 26 29 33 25 41" stroke="#6d8f8a" stroke-width="0.9" fill="none"/>
+  <path d="M33.5 26.5 L29 26 M31.5 30 L27.3 30 M30 33.5 L26.3 34" stroke="#9db8b2" stroke-width="0.7"/>
+  <!-- rivets -->
+  <circle cx="32" cy="8.2" r="1.5" fill="url(#boss)" stroke="#3d2408" stroke-width="0.5"/>
+  <circle cx="12" cy="12.5" r="1.4" fill="url(#boss)" stroke="#3d2408" stroke-width="0.5"/>
+  <circle cx="52" cy="12.5" r="1.4" fill="url(#boss)" stroke="#3d2408" stroke-width="0.5"/>
+  <circle cx="32" cy="55.2" r="1.4" fill="url(#boss)" stroke="#3d2408" stroke-width="0.5"/>
+  <!-- glass highlight -->
+  <path d="M15 15 C21 14.6 27 13.4 31 11.6 L31 26 C24 29 19 33 16.5 37 C15.3 30 15 22 15 15 Z" fill="url(#shine)"/>
+</svg>

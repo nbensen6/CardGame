@@ -752,11 +752,11 @@ func _stat_chips(strength: int, dexterity: int) -> HBoxContainer:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 6)
 	if strength != 0:
-		row.add_child(_stat_token("Strength", "sword", strength,
+		row.add_child(_stat_token("Strength", "strength", strength,
 			"Strength %+d: each attack deals %d %s damage this fight." % [
 			strength, absi(strength), "more" if strength > 0 else "less"]))
 	if dexterity != 0:
-		row.add_child(_stat_token("Dexterity", "shield", dexterity,
+		row.add_child(_stat_token("Dexterity", "dexterity", dexterity,
 			"Dexterity %+d: each Block card gives %d %s Block this fight." % [
 			dexterity, absi(dexterity), "more" if dexterity > 0 else "less"]))
 	return row
@@ -764,6 +764,7 @@ func _stat_chips(strength: int, dexterity: int) -> HBoxContainer:
 
 ## One stat as a round token the size of a power chip: the icon, a ring, and
 ## a "+1" badge. Hover names it; a click opens the same popup a power does.
+const STAT_ICON := 21.0
 func _stat_token(stat: String, icon_name: String, value: int, text: String) -> Control:
 	var tok := Control.new()
 	tok.name = stat
@@ -794,8 +795,8 @@ func _stat_token(stat: String, icon_name: String, value: int, text: String) -> C
 	ring.add_theme_stylebox_override("panel", rs)
 	ring.size = Vector2(POWER_CHIP, POWER_CHIP)
 	tok.add_child(ring)
-	var ic := icon(icon_name, 15)
-	ic.position = Vector2((POWER_CHIP - 15) * 0.5, (POWER_CHIP - 15) * 0.5)
+	var ic := icon(icon_name, STAT_ICON)
+	ic.position = Vector2((POWER_CHIP - STAT_ICON) * 0.5, (POWER_CHIP - STAT_ICON) * 0.5 - 1.0)
 	tok.add_child(ic)
 	var badge := PanelContainer.new()
 	badge.name = "Value"
