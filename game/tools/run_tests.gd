@@ -26,7 +26,7 @@ func _init() -> void:
 	_test_combatant_hp_never_negative()
 	_test_boss_pattern_loops()
 	# builder, 2026-09-29: Nick said yes to Jackal HP 42 to 70
-	_test_cinder_jackal_has_70_hp_so_its_hurt_moves_happen()
+	_test_cinder_jackal_has_140_hp_so_its_hurt_moves_happen()
 	# backlog #40: beast moves that react to where you are
 	_test_backlog40_min_height_condition_picks_fallback_when_unmet()
 	_test_backlog86_max_height_condition_picks_fallback_when_unmet()
@@ -31479,14 +31479,15 @@ func _test_settings_wheel_on_backdrop_does_not_close() -> void:
 ## Nick, 2026-09-29 11:59: yes to "Jackal HP 42 to 70?". At 42 a good-timing
 ## fight ended in under two rounds and the hurt pattern (below 40%) and Enrage
 ## never came up. 70 HP puts the hurt switch at 28.
-func _test_cinder_jackal_has_70_hp_so_its_hurt_moves_happen() -> void:
+## Nick, 2026-12-11: "double the jackal's health" -> 140, hurt switch at 56.
+func _test_cinder_jackal_has_140_hp_so_its_hurt_moves_happen() -> void:
 	var b: Boss = Content.build_boss("cinder_jackal")
-	_expect(b.max_hp == 70 and b.hp == 70, "the Cinder Jackal ships at 70 HP [max_hp=%d hp=%d]" % [b.max_hp, b.hp])
-	b.hp = 29
+	_expect(b.max_hp == 140 and b.hp == 140, "the Cinder Jackal ships at 140 HP [max_hp=%d hp=%d]" % [b.max_hp, b.hp])
+	b.hp = 57
 	var healthy_ok: bool = int(b.current_move()["value"]) == 7  # moves[0]
-	b.hp = 27
+	b.hp = 55
 	var hurt_ok: bool = int(b.current_move()["value"]) == 12  # hurt_moves[0]
-	_expect(healthy_ok and hurt_ok, "the jackal's hurt moves start below 40%% of 70 (28)")
+	_expect(healthy_ok and hurt_ok, "the jackal's hurt moves start below 40%% of 140 (56)")
 
 
 func _test_fog_behind_range_never_starts_inside_the_wall() -> void:

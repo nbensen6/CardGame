@@ -687,7 +687,7 @@
       "name": "The Cinder Jackal",
       "art": "res://assets/portraits/cinder_jackal.png",
       "move_names": {"attack": "Fire Breath", "attack_all": "Meteor", "claw_sweep": "Claw Sweep", "block": "Stone Hide", "enrage": "Stoke the Fire"},
-      "max_hp": 70,
+      "max_hp": 140,
       "weak_point_height": 5,
       "ledges": [2,4],
       "weak_point_threshold": 24,
