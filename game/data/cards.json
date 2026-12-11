@@ -52,7 +52,7 @@
     "catapult": {"name": "Catapult", "icon": "burn", "rarity": "common", "type": "skill", "cost": 1, "exhaust_pick": true, "sac_ally_grip": 2, "target": "ally", "text": "Burn a card: ally Climbs 2."},
     "meld": {"name": "Meld", "icon": "cog", "rarity": "rare", "type": "skill", "cost": 1, "meld": true, "text": "Fuse two cards into one that costs 1 less."},
     "satchel_charge": {"name": "Satchel Charge", "rarity": "rare", "type": "attack", "icon": "bomb", "cost": 2, "damage": 6, "timed": true, "timed_hits": 8, "timed_damage": 20, "target": "enemy", "text": "Deal 6 damage."},
-    "tongue_snap": {"name": "Tongue Snap", "rarity": "uncommon", "type": "attack", "icon": "rhythm", "cost": 1, "damage": 2, "grip": 1, "timed": false, "timed_damage": 3, "target": "enemy", "text": "Deal 2 damage. Climb 1."},
+    "tongue_snap": {"name": "Tongue Snap", "rarity": "uncommon", "type": "attack", "icon": "rhythm", "cost": 1, "damage": 4, "timed": false, "timed_damage": 3, "target": "enemy", "text": "Deal 4 damage."},
     "hop": {"name": "Hop", "rarity": "uncommon", "type": "skill", "icon": "rhythm", "cost": 0, "grip": 1, "timed": false, "timed_grip": 1, "target": "enemy", "text": "Climb 1."},
     "leapfrog": {"name": "Leapfrog", "rarity": "uncommon", "type": "skill", "icon": "rope", "cost": 2, "grip": 2, "ally_grip": 2, "target": "ally", "text": "All players Climb 2."},
     "toxic_lash": {"name": "Toxic Lash", "rarity": "uncommon", "type": "attack", "icon": "fire", "cost": 1, "damage": 2, "damage_per_wound": 2, "wound": 1, "timed": true, "timed_damage": 3, "target": "enemy", "text": "Deal 2 damage. +2 per Poison. Poison 1."},
