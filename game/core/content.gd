@@ -419,6 +419,13 @@ static func boss_ids() -> Array:
 	return out
 
 
+## A beast's own name for one of its move types ("Fire Breath" for the
+## Cinder Jackal's attack), from bosses.json "move_names". "" when it has none.
+static func boss_move_name(id: String, kind: String) -> String:
+	var bd: Dictionary = (_read_json(BOSSES_PATH).get("bosses", {}) as Dictionary).get(id, {})
+	return String((bd.get("move_names", {}) as Dictionary).get(kind, ""))
+
+
 static func build_boss(id: String) -> Boss:
 	var bosses: Dictionary = _read_json(BOSSES_PATH).get("bosses", {})
 	var bd: Dictionary = bosses.get(id, {})

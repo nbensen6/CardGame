@@ -1839,8 +1839,13 @@ func _apply_glass_hud() -> void:
 		_show_keyword(power_popup(info)))
 	_glass.power_inspected.connect(_inspect_power)
 	_glass.hunter_pressed.connect(_show_hunter)
+	# Click the badge: what the beast is about to do, by name, to whom and for
+	# how much, then the move's rule (Nick, 2026-12-11: "add the ability to
+	# tell what its next attack will be by clicking attack").
 	_glass.intent_pressed.connect(func() -> void:
-		if _intent_kind != "":
+		if not _intent_popup.is_empty():
+			_show_keyword(_intent_popup)
+		elif _intent_kind != "":
 			_show_keyword(Content.keyword(_intent_kind)))
 	GlassHud.dress_end_turn(_end_btn)
 	GlassHud.dress_icon_button(_menu_btn, "menu")
@@ -2342,6 +2347,7 @@ var _gauge_data := {}
 ## The move type currently telegraphed, so right-clicking the tag can explain it.
 var _intent_kind := ""
 var _intent_move: Dictionary = {}      # the whole move on show (claw reach, etc.)
+var _intent_popup: Dictionary = {}     # what clicking the badge shows (intent_popup)
 var _fire_targets: Array = []          # slots this beast turn throws fire at
 var _fire_launched := false
 var _hurt_veil: ColorRect = null       # red screen edge when a hunter is hit
@@ -3828,6 +3834,10 @@ func _set_intent(boss: Dictionary, s: Dictionary) -> void:
 	var kind := String(boss.get("intent", {}).get("type", ""))
 	_intent_kind = kind
 	_intent_move = boss.get("intent", {})
+	var ppl: Array = s.get("players", [])
+	var tgt := int(boss.get("target", -1))
+	_intent_popup = intent_popup(boss, _height_gap(s),
+		glass_short_name(String((ppl[tgt] as Dictionary).get("name", ""))) if tgt >= 0 and tgt < ppl.size() else "")
 	var hostile: bool = intent_is_hostile(kind)
 	_intent.add_theme_color_override("default_color",
 		Color(0.98, 0.55, 0.44) if hostile else Color(0.72, 0.84, 0.62))
@@ -4348,6 +4358,52 @@ static func intent_text_for(boss: Dictionary, height_gap: int) -> String:
 			# cards and then hands over one.
 			return "☠ %s %d" % [term, maxi(int(move.get("value", 0)), 1)]
 	return ""
+
+
+## What clicking the intent badge shows: the move's own name (a beast can
+## name its moves in bosses.json "move_names", the Jackal's attack is its
+## Fire Breath), one plain line on what it will do this turn, then the rule.
+## `target_name` is the hunter it is aimed at ("" when none). {} when there
+## is no move on show.
+static func intent_popup(boss: Dictionary, height_gap: int, target_name: String) -> Dictionary:
+	var move: Dictionary = boss.get("intent", {})
+	var kind := String(move.get("type", ""))
+	var kw: Dictionary = Content.keyword(kind)
+	if kw.is_empty():
+		return {}
+	var title := Content.boss_move_name(String(boss.get("id", "")), kind)
+	if title == "":
+		title = String(kw.get("name", kind))
+	var v := int(move.get("value", 0)) + int(boss.get("strength", 0))
+	var who := target_name if target_name != "" else "a hunter"
+	var line := ""
+	match kind:
+		"attack", "swipe_high", "swipe_low":
+			line = "Next turn it hits %s for %d damage." % [who, v]
+		"leech":
+			line = "Next turn it hits %s for %d damage and heals what lands." % [who, v]
+		"attack_all":
+			line = "Next turn it hits BOTH hunters for %d damage each." % v
+		"claw_sweep":
+			line = "Next turn it sweeps the highest hunter at Height %d or more for %d damage and throws them down." \
+				% [Boss.claw_reach(move), v]
+		"rift":
+			line = "Next turn it hits %s for %d damage (more the further apart you climb)." \
+				% [who, v + height_gap * Combat.RIFT_PER_GAP]
+		"block":
+			line = "Next turn it gains %d Block. Hit it now, before the shield is up." % int(move.get("value", 0))
+		"enrage":
+			line = "Next turn it gains %d Strength: every attack after hits harder." % int(move.get("value", 0))
+		"regen":
+			line = "Next turn it heals %d." % int(move.get("value", 0))
+		"shift_sigil":
+			line = "Next turn its weak point moves to Height %d." % int(move.get("value", 0))
+		"frail":
+			line = "Next turn it makes %s Frail for %d turns." % [who, int(move.get("value", 0))]
+		"curse":
+			line = "Next turn it shuffles %d curse card(s) into %s's deck." % [maxi(int(move.get("value", 0)), 1), who]
+	var rule := String(kw.get("text", ""))
+	return {"name": title, "text": line + ("\n\n" + rule if rule != "" else "")}
 
 
 func _intent_text(boss: Dictionary, s: Dictionary) -> String:

@@ -1522,6 +1522,7 @@ func _init() -> void:
 	_test_hit_circle_drag_in_the_middle_then_taps()
 	_test_hit_circle_reverse_drag_goes_out_and_back()
 	_test_hit_circle_shows_only_the_next_step()
+	_test_clicking_the_intent_says_what_is_coming()
 	_test_hit_circle_draws_above_the_hand()
 	_test_notes_open_beside_the_climbing_hunter()
 	_test_timing_notes_stay_off_the_hand()
@@ -34043,3 +34044,21 @@ func _test_hit_circle_shows_only_the_next_step() -> void:
 		"notes spread across the screen, not huddled by the card")
 	_expect(Combat3D.REVERSE_DRAG_CHANCE > 0.0 and Combat3D.REVERSE_DRAG_CHANCE < 1.0,
 		"some drags go out and back, some one way")
+
+
+## Nick, 2026-12-11: "add the ability to tell what its next attack will be by
+## clicking attack". The badge's popup names the move, the target and the hit.
+func _test_clicking_the_intent_says_what_is_coming() -> void:
+	var boss := {"id": "cinder_jackal", "strength": 1, "intent": {"type": "attack", "value": 7}}
+	var pop := Combat3D.intent_popup(boss, 0, "Frog")
+	_expect(String(pop.get("name", "")) == "Fire Breath", "the Jackal's attack is called by its own name (got %s)" % pop.get("name", ""))
+	_expect(String(pop.get("text", "")).begins_with("Next turn it hits Frog for 8 damage."),
+		"it says who gets hit and for how much, Strength included (got %s)" % pop.get("text", ""))
+	pop = Combat3D.intent_popup({"id": "cinder_jackal", "intent": {"type": "attack_all", "value": 9}}, 0, "Frog")
+	_expect(String(pop["name"]) == "Meteor" and String(pop["text"]).contains("BOTH hunters"), "the meteor says it hits both")
+	pop = Combat3D.intent_popup({"id": "cinder_jackal", "intent": {"type": "claw_sweep", "value": 6, "min_height": 4}}, 0, "Goblin")
+	_expect(String(pop["text"]).contains("Height 4"), "the claw sweep says how high it reaches")
+	pop = Combat3D.intent_popup({"id": "no_such_beast", "intent": {"type": "block", "value": 5}}, 0, "")
+	_expect(String(pop.get("name", "")) != "" and String(pop["text"]).contains("5 Block"),
+		"a beast with no move names falls back to the keyword's name")
+	_expect(Combat3D.intent_popup({"intent": {}}, 0, "").is_empty(), "no move, no popup")
