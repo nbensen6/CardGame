@@ -368,7 +368,8 @@ func _place_hunters(s: Dictionary) -> void:
 			BEAST_MODEL.toon_all(n, id)
 		# Width capped a shade under the height, so the widest hunter still reads
 		# as one of the row rather than as scenery.
-		_fit_height(n, HUNTER_HEIGHT, HUNTER_HEIGHT * 0.9)
+		var size := float(BEAST_MODEL.HUNTER_SIZE.get(id, 1.0))
+		_fit_height(n, HUNTER_HEIGHT * size, HUNTER_HEIGHT * 0.9 * size)
 		n.position = Vector3(-0.78 + 1.56 * float(i), TILE_TOP, -0.15)
 		# facing the camera, angled toward each other — models face +Z, so PI
 		# here would show you nothing but their backs
@@ -862,7 +863,8 @@ func _show_roster(roster: Array) -> void:
 			BEAST_MODEL.toon_all(n, id)
 		# Width capped a shade under the height, so the widest hunter still reads
 		# as one of the row rather than as scenery.
-		_fit_height(n, HUNTER_HEIGHT, HUNTER_HEIGHT * 0.9)
+		var size := float(BEAST_MODEL.HUNTER_SIZE.get(id, 1.0))
+		_fit_height(n, HUNTER_HEIGHT * size, HUNTER_HEIGHT * 0.9 * size)
 		n.position = Vector3(left + span * float(i), TILE_TOP, -0.4)
 		_hunters.append(n)
 

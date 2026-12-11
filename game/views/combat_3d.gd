@@ -936,6 +936,11 @@ const HUNTER_HEIGHT := 0.7
 ## HUNTER_HEIGHT; only the model shrinks. In the `--square` pair the Frog
 ## stood about 1.35x TARGET's, its feet already on TARGET's line.
 const HUNTER_DRAW_SCALE := 0.72
+## Each hunter's size against the others, on every screen that shows them
+## (the fight here, the select and reward rows in location_3d.gd). Fitting
+## everyone to one height made the squat, wide Frog loom over the Goblin
+## (Nick, 2026-12-10: "make the frog smaller ... and make the goblin bigger").
+const HUNTER_SIZE := {"frog": 0.8, "goblin_mech": 1.25}
 ## Orbit camera (Nick's call, 2026-08-05). The beast is a PLACE, so you can walk
 ## the camera around it. Auto-framing still sets the opening shot off the model's
 ## own size; dragging only takes over from there, and never below the ground or
@@ -9293,7 +9298,7 @@ func _spawn_hunter(slot: int, players: Array) -> Dictionary:
 		# animal. Only the old models still go through _shade_model.
 		if not hunter_toon:
 			_shade_model(m, false, false, cid)
-		_fit_height(m, HUNTER_HEIGHT * HUNTER_DRAW_SCALE)
+		_fit_height(m, HUNTER_HEIGHT * HUNTER_DRAW_SCALE * float(HUNTER_SIZE.get(cid, 1.0)))
 		# The hop squashes and restores the body's scale; this is the size it
 		# restores TO. Restoring to Vector3.ONE threw away the fit above, so
 		# after one hop the Frog (fit 0.61) stood 1.64x its size (Nick,
