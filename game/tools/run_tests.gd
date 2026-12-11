@@ -704,6 +704,7 @@ func _init() -> void:
 	_test_quick_purge_discards_the_cards_you_pick()
 	_test_melded_cards_get_a_meshed_name_and_split_art()
 	_test_carried_3d_card_turns_live()
+	_test_pile_cards_show_their_keywords()
 	_test_cull_the_deck_does_not_count_its_own_forced_discard()
 	_test_discard_and_scaling_cards_survive_mid_combat_save_and_load()
 	# More than one thing to fight at once (backlog #63)
@@ -33595,3 +33596,31 @@ func _test_hud_shows_who_the_beast_will_hit() -> void:
 	hit.free()
 	safe.free()
 	hud.free()
+
+
+## Nick, 2026-12-10: "make it so i can check keywords from the draw/discard/burn
+## piles". A card clicked in a pile opens the inspect with its keywords; the
+## Burn pill opens the burned cards.
+func _test_pile_cards_show_their_keywords() -> void:
+	var s := _make_session()
+	var host: GameHost = s["host"]
+	var c0: GameClient = s["c0"]
+	var ps: PlayerState = host._run.combat.players[0]
+	ps.exhaust_pile = [Content.make_card("sweeping_strike")]
+	host._broadcast_state()
+	var burned: Array = c0.private.get("burned_cards", [])
+	_expect(burned.size() == 1 and not (burned[0]["keywords"] as Array).is_empty(),
+		"the burned pile reaches the hand's view, keywords and all")
+	var dv := DeckView.open(root, burned, "Burned")
+	if dv._dim == null:
+		dv._ready()   # tests run before the tree ticks
+	dv._inspect_or_detail(burned[0])
+	var ci := dv._dim.get_node_or_null("CardInspect")
+	_expect(ci != null and dv._detail == null, "clicking a pile card opens the inspect, not the spinner")
+	_expect(ci != null and ci.find_child("Explain", true, false) != null, "and the inspect lists its keywords")
+	dv.queue_free()
+	var pick := DeckView.open(root, burned, "Pick", "Upgrade", func(_i: int) -> void: pass)
+	# Picking (the campfire) goes to the spinner, which holds the confirm button;
+	# it needs a live viewport to lay out, so only the routing is checked here.
+	_expect(pick._picking(), "the campfire pick keeps the spinner with its confirm button")
+	pick.queue_free()

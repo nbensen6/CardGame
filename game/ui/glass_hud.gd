@@ -498,14 +498,14 @@ func _build_piles() -> void:
 		pill.name = ["DrawPill", "DiscardPill", "ThirdPill"][k]
 		pill.custom_minimum_size = Vector2(PILE_W, 0)
 		pill.mouse_filter = Control.MOUSE_FILTER_STOP
-		pill.tooltip_text = ["See your draw pile", "See your discard pile", ""][k]
+		pill.tooltip_text = ["See your draw pile", "See your discard pile", "See your burned cards"][k]
 		pill.gui_input.connect(func(e: InputEvent) -> void:
 			var mb := e as InputEventMouseButton
 			if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 				if k == 2 and _counter_key != "":
 					counter_pressed.emit(_counter_key)
 				else:
-					pile_pressed.emit("draw" if k == 0 else "discard")
+					pile_pressed.emit(["draw", "discard", "burned"][k])
 			# Right-click the third pill for what its word means: Rhythm for
 			# the Frog, Burn for the Goblin (Nick, 2026-12-08: "when you right
 			# click the effect per character it gives a description").
@@ -861,7 +861,7 @@ func set_piles(draw: int, discard: int, burn: int, shown: bool = true,
 		(pill.find_child("Name", true, false) as Label).text = \
 			String(counter.get("name", key)) if key != "" else "Burn"
 		pill.tooltip_text = "What %s does" % String(counter.get("name", key)) if key != "" \
-			else "Look through your deck"
+			else "See your burned cards"
 	if key != "":
 		burn = int(counter.get("value", 0))
 	var n := [draw, discard, burn]

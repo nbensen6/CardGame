@@ -127,7 +127,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Escape backs out one level, not all the way. Closing the whole screen
 		# when you meant to leave one card is the kind of thing you only forgive
 		# a menu once.
-		if _detail != null:
+		var ci := _dim.get_node_or_null("CardInspect") if _dim != null else null
+		if ci != null:
+			ci.queue_free()
+		elif _detail != null:
 			_close_detail()
 		else:
 			_shut()
@@ -158,7 +161,7 @@ func _build_grid() -> void:
 	head.add_child(title)
 	var hint := Label.new()
 	hint.text = ("click a card to inspect it   ·   Esc to go back" if _picking()
-		else "click a card to inspect it   ·   Esc to close")
+		else "click a card to see its keywords   ·   Esc to close")
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.add_theme_color_override("font_color", Color(0.62, 0.66, 0.60))
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -196,9 +199,23 @@ func _build_grid() -> void:
 		var card := CardView.new()
 		card.setup(entry as Dictionary, true, false)
 		var e: Dictionary = entry
-		card.tapped.connect(func() -> void: _open_detail(e))
-		card.inspect_requested.connect(func(d: Dictionary) -> void: _open_detail(d))
+		card.tapped.connect(func() -> void: _inspect_or_detail(e))
+		card.inspect_requested.connect(func(d: Dictionary) -> void: _inspect_or_detail(d))
 		flow.add_child(card)
+
+
+## A card clicked in the grid. Just looking (the pile and deck screens), it
+## opens the same inspect as right-clicking a card in the hand: the card, what
+## it does and every keyword on it (Nick, 2026-12-10: "make it so i can check
+## keywords from the draw/discard/burn piles"). Picking one (the campfire)
+## keeps the spinning detail, which holds the confirm button.
+func _inspect_or_detail(entry: Dictionary) -> void:
+	if _picking():
+		_open_detail(entry)
+		return
+	if _dim.get_node_or_null("CardInspect") != null:
+		return
+	CardInspect.open(_dim, entry)
 
 
 ## The back of the card. Deliberately the same for every card of a hunter: a

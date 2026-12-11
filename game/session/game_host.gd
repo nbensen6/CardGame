@@ -851,6 +851,7 @@ func _slot_private(pi: int) -> Dictionary:
 			# order: looking at it shows what is left, not what comes next.
 			"draw_cards": _pile_faces(pi, ps.draw_pile, true),
 			"discard_cards": _pile_faces(pi, ps.discard_pile, false),
+			"burned_cards": _pile_faces(pi, ps.exhaust_pile, true),
 			# A Scry's revealed cards, in the order revealed (Nick, 2026-12-07:
 			# "the card read the climb doesnt do anything"): the view shows
 			# them and answers with resolve_scry, whose bin indices are

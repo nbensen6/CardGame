@@ -14097,7 +14097,7 @@ func open_pile(pile: String) -> bool:
 	if get_node_or_null("DeckView") != null:
 		return true
 	var cards: Array = _my_private().get(pile + "_cards", [])
-	var title := ("Draw pile" if pile == "draw" else "Discard pile") + "  —  " 		+ ("empty" if cards.is_empty() else "%d card%s" % [cards.size(), "" if cards.size() == 1 else "s"])
+	var title := String({"draw": "Draw pile", "burned": "Burned"}.get(pile, "Discard pile")) + "  —  " 		+ ("empty" if cards.is_empty() else "%d card%s" % [cards.size(), "" if cards.size() == 1 else "s"])
 	if pile == "draw" and not cards.is_empty():
 		title += "  (not in draw order)"
 	DeckView.open(self, cards, title)
