@@ -2585,6 +2585,19 @@ func _build_gauge() -> void:
 
 ## Feed the gauge from a snapshot. Hidden entirely for a beast with no weak point
 ## to climb to, because an empty ladder is worse than no ladder.
+## Damage a hunter at `foothold` can still deal on the sigil before the beast
+## bucks them to the bottom. -1 when they are not on it, or nothing bucks.
+static func buck_left(threshold: int, wp_damage: int, foothold: int, top: int) -> int:
+	if threshold <= 0 or top <= 0 or foothold < top:
+		return -1
+	return maxi(threshold - wp_damage, 0)
+
+
+## Whether this move throws a hunter it hits to the bottom.
+static func move_knocks_down(move_type: String) -> bool:
+	return move_type in ["claw_sweep", "attack_all"]
+
+
 func _update_gauge(s: Dictionary) -> void:
 	if _gauge == null or not is_instance_valid(_gauge):
 		return
@@ -2601,7 +2614,10 @@ func _update_gauge(s: Dictionary) -> void:
 			var cf := hud_face(ps[i] as Dictionary)
 			climbers.append({"face": _glass_face(String(cf["path"])), "zoom": float(cf["zoom"]),
 				"height": int((ps[i] as Dictionary).get("foothold", 0)), "you": i == _me()})
-		_glass.set_climb(top, climbers)
+		var me := _me()
+		var mine: Dictionary = ps[me] if me >= 0 and me < ps.size() else {}
+		_glass.set_climb(top, climbers, buck_left(int(boss.get("weak_point_threshold", 0)),
+			int(mine.get("wp_damage", 0)), int(mine.get("foothold", 0)), top))
 		return
 	if top <= 0:
 		panel.visible = false
@@ -4384,9 +4400,9 @@ static func intent_popup(boss: Dictionary, height_gap: int, target_name: String)
 		"leech":
 			line = "Next turn it hits %s for %d damage and heals what lands." % [who, v]
 		"attack_all":
-			line = "Next turn it hits BOTH hunters for %d damage each." % v
+			line = "Next turn it hits BOTH hunters for %d damage each and throws them to the bottom." % v
 		"claw_sweep":
-			line = "Next turn it sweeps the highest hunter at Height %d or more for %d damage and throws them down." \
+			line = "Next turn it sweeps the highest hunter at Height %d or more for %d damage and throws them to the bottom." \
 				% [Boss.claw_reach(move), v]
 		"rift":
 			line = "Next turn it hits %s for %d damage (more the further apart you climb)." \
@@ -14947,6 +14963,7 @@ func _render_party(s: Dictionary, boss_target: int, move: Dictionary, add_attack
 				"powers": powers_with_owner(p.get("powers", []), String(p.get("character", "")))})
 		_glass.set_party(rows)
 		_glass.set_intent_word(intent_target_word(names, aimed))
+		_glass.set_intent_knock(move_knocks_down(String(move.get("type", ""))) and aimed.has(true))
 	var move_type := String(move.get("type", ""))
 	for c in _party.get_children():
 		c.queue_free()

@@ -1524,6 +1524,7 @@ func _init() -> void:
 	_test_hit_circle_reverse_drag_goes_out_and_back()
 	_test_hit_circle_shows_only_the_next_step()
 	_test_clicking_the_intent_says_what_is_coming()
+	_test_knockdowns_are_warned_and_go_to_the_bottom()
 	_test_hit_circle_draws_above_the_hand()
 	_test_notes_open_beside_the_climbing_hunter()
 	_test_timing_notes_stay_off_the_hand()
@@ -3642,8 +3643,8 @@ func _test_attack_all_shakes_down_a_hold() -> void:
 	combat.players[1].foothold = 2  # lower ledge
 	combat.end_turn(0)
 	combat.end_turn(1)  # attack_all -> shake each down a hold
-	_expect(combat.players[0].foothold == 2 and combat.players[1].foothold == 0,
-		"a sweep shakes each hunter down to the ledge below")
+	_expect(combat.players[0].foothold == 0 and combat.players[1].foothold == 0,
+		"a meteor throws each hunter to the bottom (Nick, 2026-12-11)")
 
 
 ## backlog #86 duty 2: attack_all's own sweep resets weak_point_damage when it
@@ -3669,8 +3670,7 @@ func _test_backlog86_attack_all_sweep_resets_the_sigil_fatigue_clock() -> void:
 	ps.sigil_rounds = 3  # a leftover fatigue clock from before the sweep
 	combat.end_turn(0)
 	combat.end_turn(1)  # attack_all -> shake down a hold
-	var swept_but_still_at_sigil: bool = ps.foothold == 8 and combat.sigil_reached(0)
-	_expect(swept_but_still_at_sigil and ps.sigil_rounds == 0,
+	_expect(ps.foothold == Combat.KNOCKDOWN_TO and ps.sigil_rounds == 0,
 		"an attack_all sweep resets the sigil_fatigue clock even when it lands a hunter on a hold that's still at or above the sigil")
 
 
@@ -3736,8 +3736,7 @@ func _test_backlog86_weakpoint_buck_resets_the_sigil_fatigue_clock() -> void:
 	ps.sigil_rounds = 3  # a leftover fatigue clock from before the buck
 	ps.weak_point_damage = 999  # clears any threshold
 	combat._check_weakpoint_buck(0)
-	var bucked_but_still_at_sigil: bool = ps.foothold == 8 and combat.sigil_reached(0)
-	_expect(bucked_but_still_at_sigil and ps.sigil_rounds == 0,
+	_expect(ps.foothold == Combat.KNOCKDOWN_TO and ps.sigil_rounds == 0,
 		"a weak-point buck resets the sigil_fatigue clock even when it lands the hunter on a hold that's still at or above the sigil")
 
 
@@ -6650,7 +6649,7 @@ func _test_claw_sweep() -> void:
 	c.end_turn(1)
 	_expect(c.players[0].combatant.hp == h0 - 6 and c.players[1].combatant.hp == h1,
 		"claw_sweep hits the close hunter for 6 and spares the low one")
-	_expect(c.players[0].foothold == 2, "claw_sweep throws the close hunter down to the hold below its reach (got %d)" % c.players[0].foothold)
+	_expect(c.players[0].foothold == 0, "claw_sweep throws the close hunter to the bottom (got %d)" % c.players[0].foothold)
 	_expect(c.players[1].foothold == 2, "claw_sweep leaves the out-of-reach hunter where they stood")
 	# One rule for every reader: Boss, the red border, the default reach.
 	var m := {"type": "claw_sweep", "value": 6, "min_height": 4}
@@ -9576,8 +9575,8 @@ func _test_weakpoint_threshold_bucks() -> void:
 	var ps: PlayerState = combat.players[0]
 	ps.foothold = 6  # at the sigil; slash lands 6 >= threshold 6
 	combat.play_card(0, _first_playable(combat, 0))
-	_expect(ps.foothold == 4 and ps.weak_point_damage == 0,
-		"dealing the sigil threshold bucks the hunter down a hold")
+	_expect(ps.foothold == 0 and ps.weak_point_damage == 0,
+		"dealing the sigil threshold bucks the hunter to the bottom")
 
 
 func _test_jetpack_prepares_climb() -> void:
@@ -14142,7 +14141,7 @@ func _test_climb_bucked_in_the_same_play_still_reaches_highest_climb() -> void:
 	combat._on(Combat.MOMENT_HUNTER_CLIMBS, func(ctx): climb_events.append(ctx))
 	combat.play_card(0, _first_playable(combat, 0))  # nailed Pounce: 14 weak-point damage, +1 Height
 
-	_expect(ps.foothold == 4, "the buck still lands the hunter on the ledge below the sigil, undoing this same play's own climb")
+	_expect(ps.foothold == 0, "the buck still throws the hunter to the bottom, undoing this same play's own climb")
 	_expect(combat.highest_climb == 6,
 		"the peak (Height 6) reached by this card's own climb, before its own damage bucked the hunter back down, must still count toward highest_climb")
 	_expect(climb_events.size() == 1 and int(climb_events[0]["foothold"]) == 6,
@@ -34113,3 +34112,19 @@ func _test_jackal_meteor_slams_then_falls_on_both_hunters() -> void:
 	_expect(Combat3D.meteor_point(a, b, 0.0) == a and Combat3D.meteor_point(a, b, 1.0) == b
 		and Combat3D.meteor_point(a, b, 0.5).y > 15.0, "it falls under gravity: slow out of the sky, fast into the hunter")
 	_expect(ResourceLoader.exists(Combat3D.METEOR_GLB), "the Meshy boulder is in the game")
+
+
+## Nick, 2026-12-11: "make it more clear when the beast is going to knock you
+## back down and make the knock back to the beginning".
+func _test_knockdowns_are_warned_and_go_to_the_bottom() -> void:
+	_expect(Combat.KNOCKDOWN_TO == 0, "every knockdown lands you at the bottom")
+	_expect(Combat3D.move_knocks_down("claw_sweep") and Combat3D.move_knocks_down("attack_all"),
+		"Claw Sweep and Meteor carry the KNOCKDOWN tag")
+	_expect(not Combat3D.move_knocks_down("attack"), "a plain attack does not")
+	_expect(Combat3D.buck_left(24, 10, 5, 5) == 14, "on the sigil the gauge counts what is left before the buck")
+	_expect(Combat3D.buck_left(24, 10, 3, 5) == -1, "below the sigil there is no countdown")
+	_expect(Combat3D.buck_left(0, 10, 5, 5) == -1, "a beast that never bucks shows none")
+	_expect(GlassHud.climb_word(0, 14) == "FALL IN\n14 DMG", "the caption says how much more damage before the fall")
+	_expect(GlassHud.climb_word(2, -1) == "2 UP" and GlassHud.climb_word(0, -1) == "AT SIGIL", "the old captions stay")
+	_expect(String(Combat3D.intent_popup({"intent": {"type": "claw_sweep", "value": 6, "min_height": 4}}, 0, "")["text"]).contains("to the bottom"),
+		"the move's popup says where you land")

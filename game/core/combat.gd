@@ -287,6 +287,11 @@ func _resolve_hold_target(pi: int, requested_height: int) -> int:
 
 ## The highest safe hold strictly below a Height (a ledge, or the base). Where a
 ## hunter lands when the beast shakes them down a hold.
+## Where every knockdown lands a hunter: the sigil buck, the Claw Sweep and
+## the Meteor all throw you to the beginning (Nick, 2026-12-11).
+const KNOCKDOWN_TO := 0
+
+
 func _hold_below(height: int) -> int:
 	var best := 0
 	for l in boss.ledges:
@@ -1659,7 +1664,9 @@ func _check_weakpoint_buck(pi: int) -> void:
 		return
 	var ps: PlayerState = players[pi]
 	if ps.weak_point_damage >= boss.weak_point_threshold + _mod("threshold"):
-		ps.foothold = _hold_below(ps.foothold)
+		# All the way to the bottom (Nick, 2026-12-11: "make the knock back to
+		# the beginning"), not the next hold down.
+		ps.foothold = KNOCKDOWN_TO
 		ps.weak_point_damage = 0
 		# sigil_rounds (backlog #86 duty 2, same shape as shift_sigil's own fix
 		# in _enemy_turn) is a second, derived "how long have I been camping
@@ -1674,7 +1681,7 @@ func _check_weakpoint_buck(pi: int) -> void:
 		# never runs and the fatigue clock silently survives a buck that's supposed
 		# to end this visit to the sigil.
 		ps.sigil_rounds = 0
-		_log("The Titan bucks %s off the weak point — climb back up!" % ps.combatant.name)
+		_log("The Titan bucks %s off the weak point, all the way to the bottom!" % ps.combatant.name)
 
 
 ## Each Titan bends one rule against a specific strategy — a wound-stacker, a
@@ -2274,7 +2281,7 @@ func _enemy_turn() -> void:
 			for ps in players:
 				_boss_hits(ps, dmg_all)
 				if _mod("shake_resist") <= 0:  # a relic can anchor you against sweeps
-						ps.foothold = _hold_below(ps.foothold)
+						ps.foothold = KNOCKDOWN_TO   # to the bottom, like every knockdown
 						ps.weak_point_damage = 0
 						# Same sigil_rounds gap as _check_weakpoint_buck above and
 						# shift_sigil in this same function (backlog #86 duty 2): a
@@ -2295,7 +2302,7 @@ func _enemy_turn() -> void:
 			# the two hunters can mitigate it differently, so there is no single
 			# "actual damage" to swap in on one line -- a real fix needs a per-hunter
 			# message, not just a different variable, so it is left as dmg_all here.
-			_log("%s sweeps both hunters for %d and shakes them down a hold." % [boss.name, dmg_all])
+			_log("%s hits both hunters for %d and throws them to the bottom." % [boss.name, dmg_all])
 		"swipe_high":  # a lash along the flank — only hunters off the ground are hit
 			var dh := value + boss.strength
 			var caught_high: Array = []
@@ -2324,7 +2331,7 @@ func _enemy_turn() -> void:
 				_boss_hits(pc, dc)
 				thrown.append(pc.combatant.name)
 				if _mod("shake_resist") <= 0:  # the same relic that anchors you against a Sweep
-					pc.foothold = _hold_below(reach)
+					pc.foothold = KNOCKDOWN_TO   # to the bottom, like every knockdown
 					pc.weak_point_damage = 0
 					pc.sigil_rounds = 0  # same fatigue-clock reset as attack_all above
 				if boss.is_dead():  # backlog #86 duty 2 — same lethal-Thorns-mid-loop gap
@@ -2332,7 +2339,7 @@ func _enemy_turn() -> void:
 			if thrown.is_empty():
 				_log("%s rakes its claw past its face — nobody is close enough." % boss.name)
 			else:
-				_log("%s rakes its claw for %d and throws %s back down." % [boss.name, dc, ", ".join(thrown)])
+				_log("%s rakes its claw for %d and throws %s to the bottom." % [boss.name, dc, ", ".join(thrown)])
 		"swipe_low":  # it stamps the ground — safe only if you're ON the beast
 			var dl := value + boss.strength
 			var caught_low: Array = []

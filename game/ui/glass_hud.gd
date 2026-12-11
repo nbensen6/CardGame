@@ -73,6 +73,8 @@ var _intent: PanelContainer
 var _intent_icon: TextureRect
 var _intent_value: Label
 var _intent_word: Label
+var _intent_knock: PanelContainer   # "KNOCKDOWN" under the move tile (set_intent_knock)
+var _climb_buck := -1               # damage left before the sigil throws you (set_climb)
 var _party: PanelContainer
 var _party_rows: VBoxContainer
 var _climb: PanelContainer
@@ -410,6 +412,17 @@ func _build_intent() -> void:
 	_intent_word = label("NEXT", 10, Color(TEXT, 0.7), 400, false, 1)
 	_intent_word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_intent_word)
+	# The warning that this move throws you to the bottom (Nick, 2026-12-11:
+	# "make it more clear when the beast is going to knock you back down").
+	_intent_knock = glass(GLASS_RADIUS * 0.6)
+	_intent_knock.name = "IntentKnock"
+	_intent_knock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_intent_knock.self_modulate = Color(1.0, 0.55, 0.45)
+	var kl := label("▼ KNOCKDOWN", 9, INTENT_TEXT, 700, true, 1)
+	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_intent_knock.add_child(kl)
+	_intent_knock.visible = false
+	add_child(_intent_knock)
 
 
 func _build_party() -> void:
@@ -570,6 +583,7 @@ func _layout() -> void:
 	var bw := _banner.get_combined_minimum_size().x * k
 	put.call(_banner, (size.x - bw) * 0.5, BANNER_TOP * k)
 	put.call(_intent, _banner.position.x + bw + 14.0 * k, _banner.position.y + 6.0 * k)
+	put.call(_intent_knock, _intent.position.x, _intent.position.y + (_intent.size.y + 6.0) * k)
 	# Top left: the party.
 	put.call(_party, PARTY_POS.x * k, PARTY_POS.y * k)
 	# Right edge: the climb.
@@ -643,6 +657,11 @@ func set_intent(shown: bool, hostile: bool, value: int, word: String = "NEXT") -
 ## One row per hunter: {face: Texture2D, name, hp, max_hp, energy, you: bool}.
 ## Who the next blow lands on, in the badge's small word (Nick, 2026-12-10:
 ## "add an indication of which hunter it will hit"): a name, BOTH, or NEXT.
+## Show or hide the KNOCKDOWN tag under the move tile.
+func set_intent_knock(on: bool) -> void:
+	_intent_knock.visible = on
+
+
 func set_intent_word(word: String) -> void:
 	_intent_word.text = word
 	_intent_word.add_theme_color_override("font_color",
@@ -1004,15 +1023,20 @@ func third_pill_keyword() -> String:
 
 ## The climb: `top` is the sigil's Height (0 hides the gauge); `hunters` is
 ## [{face: Texture2D, height: int, you: bool}].
-func set_climb(top: int, hunters: Array) -> void:
+## `buck_left`: at the sigil, how much more damage you can deal there before
+## the beast throws you to the bottom; -1 when that doesn't apply.
+func set_climb(top: int, hunters: Array, buck_left: int = -1) -> void:
 	_climb.visible = top > 0
 	_climb_data = {"top": top, "hunters": hunters}
+	_climb_buck = buck_left
 	var mine := 0
 	for h in hunters:
 		if bool((h as Dictionary).get("you", false)):
 			mine = int((h as Dictionary).get("height", 0))
 	var left := maxi(top - mine, 0)
-	_climb_label.text = "AT SIGIL" if left == 0 else "%d UP" % left
+	_climb_label.text = climb_word(left, buck_left)
+	_climb_label.add_theme_color_override("font_color",
+		INTENT_TEXT if buck_left >= 0 else Color(TEXT, 0.75))
 	while _climb_dots.size() < hunters.size():
 		var dot := face_tile(null, 22, 11)
 		_climb_area.add_child(dot)
@@ -1024,6 +1048,16 @@ func set_climb(top: int, hunters: Array) -> void:
 			(dot.get_node("Mask/Face") as TextureRect).texture = (hunters[i] as Dictionary).get("face") as Texture2D
 			set_face_zoom(dot, float((hunters[i] as Dictionary).get("zoom", 1.8)))
 	_place_climb()
+
+
+## The climb gauge's caption: how far to the sigil, or, once there, how much
+## damage you can still deal before you are thrown to the bottom.
+static func climb_word(left: int, buck_left: int) -> String:
+	if left > 0:
+		return "%d UP" % left
+	if buck_left >= 0:
+		return "FALL IN\n%d DMG" % buck_left
+	return "AT SIGIL"
 
 
 func _place_climb() -> void:
