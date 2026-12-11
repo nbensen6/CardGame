@@ -723,18 +723,27 @@ func _party_row(d: Dictionary) -> HBoxContainer:
 		clampf(float(d.get("hp", 0)) / float(maxi(int(d.get("max_hp", 1)), 1)), 0.0, 1.0))
 	bar.add_child(fill)
 	fill_to(fill, bar)
+	# Strength/Dexterity tokens and the powers share one line of round icons.
 	var stats := _stat_chips(int(d.get("strength", 0)), int(d.get("dexterity", 0)))
-	if stats != null:
-		meta.add_child(stats)
 	var powers: Array = d.get("powers", [])
-	if not powers.is_empty():
-		meta.add_child(_power_chips(powers))
+	if stats != null or not powers.is_empty():
+		var tokens := HBoxContainer.new()
+		tokens.name = "Tokens"
+		tokens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tokens.add_theme_constant_override("separation", 6)
+		meta.add_child(tokens)
+		if stats != null:
+			tokens.add_child(stats)
+		if not powers.is_empty():
+			tokens.add_child(_power_chips(powers))
 	return row
 
 
 ## Strength and Dexterity under a hunter's health bar (Nick, 2026-12-11: "add
 ## your strength / dex to the hud"). Only the ones that are not 0; null when
-## neither is. Hover says what each does with the number in it.
+## neither is. Each is just its icon in a round token with the number in a
+## small badge (Nick, 2026-12-11: "make the Dex on the hud just be the shield
+## and then you can click it for more information"); a click explains it.
 func _stat_chips(strength: int, dexterity: int) -> HBoxContainer:
 	if strength == 0 and dexterity == 0:
 		return null
@@ -743,20 +752,84 @@ func _stat_chips(strength: int, dexterity: int) -> HBoxContainer:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 6)
 	if strength != 0:
-		var s := _chip("sword", "Strength %+d" % strength)
-		s.name = "Strength"
-		s.mouse_filter = Control.MOUSE_FILTER_STOP
-		s.tooltip_text = "Strength %+d: each attack deals %d %s damage this fight." % [
-			strength, absi(strength), "more" if strength > 0 else "less"]
-		row.add_child(s)
+		row.add_child(_stat_token("Strength", "sword", strength,
+			"Strength %+d: each attack deals %d %s damage this fight." % [
+			strength, absi(strength), "more" if strength > 0 else "less"]))
 	if dexterity != 0:
-		var dx := _chip("shield", "Dexterity %+d" % dexterity)
-		dx.name = "Dexterity"
-		dx.mouse_filter = Control.MOUSE_FILTER_STOP
-		dx.tooltip_text = "Dexterity %+d: each Block card gives %d %s Block this fight." % [
-			dexterity, absi(dexterity), "more" if dexterity > 0 else "less"]
-		row.add_child(dx)
+		row.add_child(_stat_token("Dexterity", "shield", dexterity,
+			"Dexterity %+d: each Block card gives %d %s Block this fight." % [
+			dexterity, absi(dexterity), "more" if dexterity > 0 else "less"]))
 	return row
+
+
+## One stat as a round token the size of a power chip: the icon, a ring, and
+## a "+1" badge. Hover names it; a click opens the same popup a power does.
+func _stat_token(stat: String, icon_name: String, value: int, text: String) -> Control:
+	var tok := Control.new()
+	tok.name = stat
+	tok.custom_minimum_size = Vector2(POWER_CHIP, POWER_CHIP)
+	tok.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tok.tooltip_text = text
+	var r := int(POWER_CHIP * 0.5)
+	var bg := Panel.new()
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st := StyleBoxFlat.new()
+	var warm := EMBER_TEXT if value > 0 else INTENT_TEXT
+	# A see-through, fully round, anti-aliased fill shows a faint cross where
+	# its corners meet, so the fill is drawn plain and a smooth ring rims it.
+	st.bg_color = Color(warm, 0.16)
+	st.set_corner_radius_all(r)
+	st.anti_aliasing = false
+	bg.add_theme_stylebox_override("panel", st)
+	bg.size = Vector2(POWER_CHIP, POWER_CHIP)
+	tok.add_child(bg)
+	var ring := Panel.new()
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rs := StyleBoxFlat.new()
+	rs.draw_center = false
+	rs.border_color = Color(warm, 0.75)
+	rs.set_border_width_all(1)
+	rs.set_corner_radius_all(r)
+	rs.anti_aliasing = true
+	ring.add_theme_stylebox_override("panel", rs)
+	ring.size = Vector2(POWER_CHIP, POWER_CHIP)
+	tok.add_child(ring)
+	var ic := icon(icon_name, 15)
+	ic.position = Vector2((POWER_CHIP - 15) * 0.5, (POWER_CHIP - 15) * 0.5)
+	tok.add_child(ic)
+	var badge := PanelContainer.new()
+	badge.name = "Value"
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bs := StyleBoxFlat.new()
+	bs.bg_color = Color(0.12, 0.06, 0.05, 0.92)
+	bs.border_color = Color(warm, 0.75)
+	bs.set_border_width_all(1)
+	bs.set_corner_radius_all(7)
+	bs.anti_aliasing = true
+	bs.content_margin_left = 3
+	bs.content_margin_right = 3
+	badge.add_theme_stylebox_override("panel", bs)
+	badge.add_child(label("%+d" % value, 10, warm, 700))
+	badge.position = Vector2(POWER_CHIP - 13, POWER_CHIP - 12)
+	tok.add_child(badge)
+	var b := Button.new()
+	b.name = "Open"
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = "%s %+d" % [stat, value]
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var none := StyleBoxEmpty.new()
+	for k in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(k, none)
+	b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.offset_left = -4
+	b.offset_top = -4
+	b.offset_right = 4
+	b.offset_bottom = 4
+	tok.add_child(b)
+	var info := {"id": stat.to_lower(), "name": "%s %+d" % [stat, value], "text": text, "stacks": 1}
+	b.pressed.connect(func() -> void: power_pressed.emit(info))
+	return tok
 
 
 ## Nick, 2026-12-06: "add a display for powers". A played power stays in

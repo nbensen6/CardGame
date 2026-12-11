@@ -33756,6 +33756,16 @@ func _test_party_row_shows_strength_and_dexterity() -> void:
 	_expect(st != null and dx != null, "Strength and Dexterity each get a pill")
 	_expect((st as Control).tooltip_text.contains("2 more damage"), "hovering Strength says what it adds")
 	_expect((dx as Control).tooltip_text.contains("1 less Block"), "a negative Dexterity says it takes away")
+	# Nick, 2026-12-11: "make the Dex on the hud just be the shield and then
+	# you can click it for more information".
+	_expect(dx.find_children("*", "Label", true, false).size() == 1
+		and String((dx.find_children("*", "Label", true, false)[0] as Label).text) == "-1",
+		"the Dexterity token shows only its icon and the number, no word")
+	var told := []
+	hud.power_pressed.connect(func(i: Dictionary) -> void: told.append(i))
+	(dx.find_child("Open", true, false) as Button).pressed.emit()
+	_expect(told.size() == 1 and String(told[0]["name"]) == "Dexterity -1"
+		and String(told[0]["text"]).contains("1 less Block"), "clicking the shield explains Dexterity")
 	var bare: HBoxContainer = hud._party_row({"name": "Goblin", "hp": 30, "max_hp": 40})
 	_expect(bare.find_child("Stats", true, false) == null, "a hunter with neither shows no pills")
 	row.free()
