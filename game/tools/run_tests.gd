@@ -27176,7 +27176,7 @@ func _test_backlog86_hit_circle_fire_perfect_on_the_beat() -> void:
 func _test_backlog86_hit_circle_fire_good_inside_the_wider_window() -> void:
 	var hc := HitCircle.new()
 	hc.begin(0.0, null, PackedVector3Array([Vector3.ZERO]), false)
-	hc._t = hc._approach + 0.13  # between PERFECT_WINDOW (0.070) and GOOD_WINDOW (0.185)
+	hc._t = hc._approach + (HitCircle.PERFECT_WINDOW + HitCircle.GOOD_WINDOW) * 0.5  # between PERFECT_WINDOW and GOOD_WINDOW
 	var quality := _hit_circle_fired_quality(hc)
 	_expect(quality == Combat.TIMING_GOOD,
 		"a tap outside the perfect window but inside the good one grades TIMING_GOOD, not PERFECT or MISS")
@@ -27186,7 +27186,7 @@ func _test_backlog86_hit_circle_fire_good_inside_the_wider_window() -> void:
 func _test_backlog86_hit_circle_fire_miss_outside_the_good_window() -> void:
 	var hc := HitCircle.new()
 	hc.begin(0.0, null, PackedVector3Array([Vector3.ZERO]), false)
-	hc._t = hc._approach + 0.20  # past GOOD_WINDOW (0.185) with no zone bonus
+	hc._t = hc._approach + 0.20  # past GOOD_WINDOW with no zone bonus
 	var quality := _hit_circle_fired_quality(hc)
 	_expect(quality == Combat.TIMING_MISS,
 		"a tap past the good window grades TIMING_MISS")
@@ -27199,7 +27199,7 @@ func _test_backlog86_hit_circle_zone_bonus_widens_the_good_window_not_the_perfec
 	# in the circle but it says miss") was about the window being too narrow,
 	# never about PERFECT itself moving -- so a relic's zone_bonus widening the
 	# MISS boundary must still cap out at GOOD, not upgrade a wide tap to PERFECT.
-	var off := 0.22  # past the bare GOOD_WINDOW (0.185)
+	var off := 0.22  # past the bare GOOD_WINDOW
 
 	var narrow := HitCircle.new()
 	narrow.begin(0.0, null, PackedVector3Array([Vector3.ZERO]), false)
@@ -27211,10 +27211,10 @@ func _test_backlog86_hit_circle_zone_bonus_widens_the_good_window_not_the_perfec
 
 	var widened := HitCircle.new()
 	widened.begin(0.0, null, PackedVector3Array([Vector3.ZERO]), false)
-	widened.zone_bonus = 0.2  # good window becomes 0.185 + 0.2*0.35 = 0.255, clearing 0.22
+	widened.zone_bonus = 0.4  # good window becomes GOOD_WINDOW + 0.4*0.35, clearing 0.22
 	widened._t = widened._approach + off
 	_expect(_hit_circle_fired_quality(widened) == Combat.TIMING_GOOD,
-		"the same 0.22s-late tap, with zone_bonus 0.2, clears the widened good window instead of missing -- but still only GOOD, never PERFECT")
+		"the same 0.22s-late tap, with zone_bonus 0.4, clears the widened good window instead of missing -- but still only GOOD, never PERFECT")
 	widened.free()
 
 
@@ -27225,7 +27225,7 @@ func _test_backlog86_hit_circle_chain_quality_is_its_worst_window_not_its_last()
 	# just a comment nobody checked.
 	var hc := HitCircle.new()
 	hc.begin(0.0, null, PackedVector3Array([Vector3.ZERO, Vector3.ONE]), false)
-	hc._t = hc._approach + 0.13  # first note: GOOD, downgrades _worst
+	hc._t = hc._approach + (HitCircle.PERFECT_WINDOW + HitCircle.GOOD_WINDOW) * 0.5  # between PERFECT_WINDOW and GOOD_WINDOW
 	hc._fire()
 	_expect(hc.is_live(), "a two-note chain is still open after its first note lands")
 	hc._t = hc._approach  # second note: dead-on PERFECT by itself
@@ -27243,7 +27243,7 @@ func _test_backlog86_hit_circle_process_times_out_a_silent_window_as_a_miss() ->
 	var got := [-1]
 	var conn := func(q: int) -> void: got[0] = q
 	hc.resolved.connect(conn)
-	hc._t = hc._approach + 0.185 + 0.08 + 0.001  # just past the closing threshold
+	hc._t = hc._approach + HitCircle.GOOD_WINDOW + 0.08 + 0.001  # just past the closing threshold
 	hc._process(0.0)
 	_expect(int(got[0]) == Combat.TIMING_MISS,
 		"a window that closes with no tap resolves as TIMING_MISS via _process(), the same as an explicit late tap")
@@ -27259,11 +27259,11 @@ func _test_backlog86_hit_circle_process_timeout_honors_zone_bonus() -> void:
 	# a tap that _fire() would still have graded GOOD ever lands.
 	var hc := HitCircle.new()
 	hc.begin(0.0, null, PackedVector3Array([Vector3.ZERO]), false)
-	hc.zone_bonus = 0.3  # widened good window: 0.185 + 0.3*0.35 = 0.29
-	hc._t = hc._approach + 0.27  # past the bare 0.185+0.08 = 0.265 cutoff, but still inside 0.29
+	hc.zone_bonus = 0.3  # widened good window: GOOD_WINDOW + 0.3*0.35
+	hc._t = hc._approach + HitCircle.GOOD_WINDOW + 0.09  # past the bare GOOD_WINDOW+0.08 cutoff, inside the widened one
 	hc._process(0.0)
 	_expect(hc.is_live(),
-		"a window widened by zone_bonus must still be live at 0.27s -- the old hardcoded +0.08 timeout closed it before the widened window did")
+		"a window widened by zone_bonus must still be live just past the bare cutoff -- the old hardcoded +0.08 timeout closed it before the widened window did")
 	var quality := _hit_circle_fired_quality(hc)
 	_expect(quality == Combat.TIMING_GOOD,
 		"a tap inside the zone_bonus-widened window still grades GOOD after _process() ticks, not silently dropped by an early timeout")
@@ -27278,8 +27278,8 @@ func _test_backlog86_hit_circle_process_timeout_honors_zone_bonus() -> void:
 ## STREAM_BEAT before this pass found nothing outside hit_circle.gd itself:
 ## every existing chain test (_hit_circle_chain_quality_is_its_worst_window)
 ## sets `hc._t = hc._approach` by hand before firing the second note, which
-## passes identically whether _approach is still the full 0.80s
-## APPROACH_SECONDS or the shortened 0.34s STREAM_BEAT -- so the actual speed-
+## passes identically whether _approach is still the full 0.62s
+## APPROACH_SECONDS or the shortened 0.28s STREAM_BEAT -- so the actual speed-
 ## up this constant exists to cause had zero coverage. If a future edit
 ## dropped the `_approach = STREAM_BEAT` line entirely (leaving the second
 ## note approaching at the leisurely first-note pace), every test already in
@@ -27294,7 +27294,7 @@ func _test_backlog86_hit_circle_second_note_of_a_tap_chain_approaches_at_stream_
 	_expect(is_equal_approx(hc._t, 0.0),
 		"landing the first note of a chain resets the clock for the note behind it")
 	_expect(is_equal_approx(hc._approach, HitCircle.STREAM_BEAT),
-		"the SECOND note of a tap chain must approach at STREAM_BEAT (0.34s), not the full 0.80s first-note APPROACH_SECONDS -- without this a 'stream' is just the same slow prompt repeated")
+		"the SECOND note of a tap chain must approach at STREAM_BEAT (0.28s), not the full 0.62s first-note APPROACH_SECONDS -- without this a 'stream' is just the same slow prompt repeated")
 	hc.free()
 
 
@@ -27332,7 +27332,7 @@ func _test_backlog86_hit_circle_note_hit_fires_once_per_note_with_its_own_qualit
 	hc._fire()
 	_expect(seen.size() == 1 and seen[0][0] == 0 and seen[0][1] == Combat.TIMING_PERFECT,
 		"note_hit must fire for note index 0 with TIMING_PERFECT the instant a dead-on-beat tap lands on it")
-	hc._t = hc._approach + 0.13  # note 1: inside GOOD, outside PERFECT
+	hc._t = hc._approach + (HitCircle.PERFECT_WINDOW + HitCircle.GOOD_WINDOW) * 0.5  # between PERFECT_WINDOW and GOOD_WINDOW
 	hc._fire()
 	_expect(seen.size() == 2 and seen[1][0] == 1 and seen[1][1] == Combat.TIMING_GOOD,
 		"note_hit must fire again for note index 1 with its OWN quality (GOOD), independent of note 0's PERFECT")
@@ -27398,7 +27398,7 @@ func _test_backlog86_hit_circle_slider_released_before_rescue_misses_even_a_perf
 	hc.begin(0.0, null, PackedVector3Array([Vector3.ZERO, Vector3.ONE]), true)
 	hc._t = hc._approach  # perfect press
 	hc._fire()
-	hc._slide = 0.3  # well short of SLIDE_RESCUE (0.72)
+	hc._slide = 0.3  # well short of SLIDE_RESCUE (0.85)
 	var got := [-1]
 	hc.resolved.connect(func(q: int) -> void: got[0] = q)
 	var release := InputEventMouseButton.new()
@@ -27415,7 +27415,7 @@ func _test_backlog86_hit_circle_slider_released_past_rescue_downgrades_to_good()
 	hc.begin(0.0, null, PackedVector3Array([Vector3.ZERO, Vector3.ONE]), true)
 	hc._t = hc._approach  # perfect press
 	hc._fire()
-	hc._slide = 0.9  # past SLIDE_RESCUE (0.72) but short of the full 1.0
+	hc._slide = 0.9  # past SLIDE_RESCUE (0.85) but short of the full 1.0
 	var got := [-1]
 	hc.resolved.connect(func(q: int) -> void: got[0] = q)
 	var release := InputEventMouseButton.new()
@@ -27470,7 +27470,7 @@ func _test_hit_circle_slider_dropped_after_a_good_press_does_not_double_report_n
 	var seen: Array = []
 	hc.note_hit.connect(func(index: int, quality: int) -> void: seen.append([index, quality]))
 	hc._fire()
-	hc._slide = 0.3  # well short of SLIDE_RESCUE (0.72) -- a dropped hold
+	hc._slide = 0.3  # well short of SLIDE_RESCUE (0.85) -- a dropped hold
 	var release := InputEventMouseButton.new()
 	release.button_index = MOUSE_BUTTON_LEFT
 	release.pressed = false
@@ -27529,7 +27529,7 @@ func _test_hit_circle_slider_dropped_before_rescue_marks_the_burst_dropped() -> 
 	hc.begin(0.0, null, PackedVector3Array([Vector3.ZERO, Vector3.ONE]), true)
 	hc._t = hc._approach  # perfect press
 	hc._fire()
-	hc._slide = 0.3  # well short of SLIDE_RESCUE (0.72)
+	hc._slide = 0.3  # well short of SLIDE_RESCUE (0.85)
 	var release := InputEventMouseButton.new()
 	release.button_index = MOUSE_BUTTON_LEFT
 	release.pressed = false
@@ -27555,7 +27555,7 @@ func _test_hit_circle_slider_released_past_rescue_pops_a_burst_instead_of_nothin
 	hc.begin(0.0, null, PackedVector3Array([Vector3.ZERO, Vector3.ONE]), true)
 	hc._t = hc._approach  # perfect press
 	hc._fire()
-	hc._slide = 0.9  # past SLIDE_RESCUE (0.72) but short of the full 1.0
+	hc._slide = 0.9  # past SLIDE_RESCUE (0.85) but short of the full 1.0
 	var release := InputEventMouseButton.new()
 	release.button_index = MOUSE_BUTTON_LEFT
 	release.pressed = false

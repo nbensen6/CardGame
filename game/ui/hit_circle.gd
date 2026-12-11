@@ -27,7 +27,8 @@ signal note_hit(index: int, quality: int)
 ## aim, especially once a chain asks you to read the next note while hitting this
 ## one. 0.80 is the settle (Nick, 2026-08-25: "add a little bit more timing for
 ## it") — still a beat, with time to look ahead.
-const APPROACH_SECONDS := 0.80
+## 0.62 (Nick, 2026-12-10: "the timing is too easy ... make it harder").
+const APPROACH_SECONDS := 0.62
 ## How far past the target the ring may travel before the window closes, as a
 ## fraction of the approach. A late tap has to be possible or the whole thing is
 ## a coin flip on latency.
@@ -41,18 +42,19 @@ const OVERRUN := 0.30
 ## all for 200ms, however dead-centre the cursor was (Nick, 2026-08-25:
 ## "sometimes im clicking in the circle but it says miss"). Absolute windows mean
 ## a quick note and a slow one are equally fair to hit.
-const PERFECT_WINDOW := 0.070
-const GOOD_WINDOW := 0.185
+## 70/185ms was too easy (Nick, 2026-12-10); 45/120ms is a real beat.
+const PERFECT_WINDOW := 0.045
+const GOOD_WINDOW := 0.120
 ## How long a note in a stream is visible for, after the first one. The first
 ## gets the full approach so you can read the pattern; the rest come at tempo.
 ## 0.34 with a 185ms window means the next note is hittable 155ms after the last
 ## one landed — fast enough to tap through, slow enough to be a beat.
-const STREAM_BEAT := 0.34
+const STREAM_BEAT := 0.28
 ## A click must land within this of the live note to count. Farther away it is
 ## ignored ENTIRELY rather than judged — clicking the circle you are looking at
 ## while an earlier one is still live used to grade that earlier one, early, and
 ## report a miss you did not make.
-const HIT_RADIUS := 74.0
+const HIT_RADIUS := 58.0
 
 const TARGET_RADIUS := 40.0
 const START_SCALE := 2.9      # ring radius at the start, in target radii
@@ -85,10 +87,10 @@ const NOTE_DISC_MIN := 0.7
 const CHAIN_OVERLAP := 0.44
 ## A slider: press on the beat, then HOLD while the follower runs the path.
 ## Seconds for it to travel the whole chain.
-const SLIDE_SECONDS := 0.85
+const SLIDE_SECONDS := 0.70
 ## Let go after this much of the path and it still counts, downgraded. Releasing
 ## a hair early is a slip; releasing at the start is not doing it at all.
-const SLIDE_RESCUE := 0.72
+const SLIDE_RESCUE := 0.85
 
 ## Slider ticks, as a fraction of the path. osu dots the body at regular
 ## intervals; passing one is a beat you can hear yourself keeping, and it turns a
@@ -102,12 +104,15 @@ const FOLLOW_SCALE := 1.55
 ## let go of it. Generous -- the ball is a thumb's width, and a thumb is not a
 ## cursor -- but far enough that pressing and then parking does not pass
 ## (Nick, 2026-09-29: "add a mechanic of click and drag").
-const DRAG_RADIUS := TARGET_RADIUS * FOLLOW_SCALE * 1.4
+const DRAG_RADIUS := TARGET_RADIUS * FOLLOW_SCALE * 1.15
 
-const GOLD := Color(1.0, 0.83, 0.36)
-const RING := Color(0.98, 0.93, 0.72)
-const CORE := Color(0.55, 0.95, 0.60)
-const MISS := Color(0.92, 0.38, 0.32)
+## The HUD's own palette (GlassHud), so the notes read as part of the HUD
+## rather than a pasted-on minigame (Nick, 2026-12-10: "update the hud to timing").
+const GOLD := GlassHud.EMBER_TEXT
+const RING := GlassHud.TEXT
+const CORE := GlassHud.CALM_TEXT
+const MISS := GlassHud.INTENT_TEXT
+const DISC := Color(22.0 / 255.0, 14.0 / 255.0, 18.0 / 255.0, 0.82)
 
 var zone_bonus := 0.0         # relic widening, same units the card face uses
 
@@ -435,13 +440,14 @@ func _visible_note(i: int) -> bool:
 func _note(at: Vector2, n: int, alpha: float) -> void:
 	# The disc stays dark even on a note far ahead: over a pale stone a faded
 	# disc faded into it, and the step read as missing (grader, 2026-09-29).
-	draw_circle(at, TARGET_RADIUS, Color(0.10, 0.09, 0.13, 0.80 * maxf(alpha, NOTE_DISC_MIN)))
-	draw_arc(at, TARGET_RADIUS, 0.0, TAU, 56, Color(GOLD.r, GOLD.g, GOLD.b, alpha), 4.0, true)
-	var font := ThemeDB.fallback_font
+	draw_arc(at, TARGET_RADIUS + 3.0, 0.0, TAU, 56, Color(0, 0, 0, 0.35 * alpha), 4.0, true)
+	draw_circle(at, TARGET_RADIUS, Color(DISC.r, DISC.g, DISC.b, DISC.a * maxf(alpha, NOTE_DISC_MIN)))
+	draw_arc(at, TARGET_RADIUS, 0.0, TAU, 56, Color(GOLD.r, GOLD.g, GOLD.b, alpha), 3.0, true)
+	var font := GlassHud.font(700, true)
 	var label := str(n)
 	var size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 30)
 	draw_string(font, at + Vector2(-size.x * 0.5, 11.0), label,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1, alpha))
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(RING.r, RING.g, RING.b, alpha))
 
 
 ## osu's follow points: a dotted run between consecutive notes, so the chain
@@ -544,7 +550,7 @@ func _draw_slider(path: PackedVector2Array, fade: float = -1.0, preview: bool = 
 	_note(path[0], _drag_from + 1, fade)
 	# Say it once, on the head: a road you have never seen before is otherwise
 	# just a thicker follow line.
-	var font := ThemeDB.fallback_font
+	var font := GlassHud.font(700, true)
 	var word := "DRAG"
 	var ws := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
 	draw_string(font, path[0] + Vector2(-ws.x * 0.5, TARGET_RADIUS + 18.0), word,
@@ -553,9 +559,8 @@ func _draw_slider(path: PackedVector2Array, fade: float = -1.0, preview: bool = 
 		return      # still tapping: show the road ahead, not its approach ring
 	var core_r := TARGET_RADIUS * (1.0 + (PERFECT_WINDOW / maxf(_approach, 0.001)) * START_SCALE)
 	draw_arc(path[0], core_r, 0.0, TAU, 48, Color(CORE.r, CORE.g, CORE.b, 0.5 * fade), 2.0, true)
-	var near := 1.0 - clampf(absf(_offset()) / GOOD_WINDOW, 0.0, 1.0)
-	var ring := RING.lerp(CORE, near)
-	ring.a = (0.5 + 0.5 * near) * fade
+	var ring := RING
+	ring.a = 0.85 * fade
 	draw_arc(path[0], TARGET_RADIUS * lerpf(START_SCALE, 0.30, _closed()), 0.0, TAU, 64,
 		ring, 3.5, true)
 
@@ -587,11 +592,11 @@ func _burst(at: Vector2, grade: int, t: float) -> void:
 	var ring := tint
 	ring.a = t * 0.7
 	draw_arc(at, TARGET_RADIUS * (1.0 + (1.0 - t) * 1.6), 0.0, TAU, 48, ring, 4.0, true)
-	var font := ThemeDB.fallback_font
-	var size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17)
+	var font := GlassHud.font(700, true)
+	var size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
 	var lift := (1.0 - t) * 22.0
 	draw_string(font, at + Vector2(-size.x * 0.5, -TARGET_RADIUS - 12.0 - lift), label,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(tint.r, tint.g, tint.b, t))
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(tint.r, tint.g, tint.b, t))
 	if _combo > 1 and grade > Combat.TIMING_MISS:
 		var combo := "%dx" % _combo
 		var cs := font.get_string_size(combo, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
@@ -667,11 +672,8 @@ func _draw() -> void:
 		return
 	_at = _screen(_hits_done)
 	_note(_at, _label(_hits_done), fade)
-	# Inside the window: a halo. "The circle is glowing" is a rule you learn in
-	# one note, where "the ring has reached the rim" takes a dozen.
-	if absf(_offset()) <= GOOD_WINDOW + zone_bonus * 0.35:
-		draw_arc(_at, TARGET_RADIUS + 7.0, 0.0, TAU, 56,
-			Color(CORE.r, CORE.g, CORE.b, 0.55), 6.0, true)
+	# No halo inside the window any more: it told you WHEN, so you never had to
+	# read the ring (Nick, 2026-12-10: "the timing is too easy").
 
 	# The perfect band, drawn where the approach ring will be when a tap scores
 	# perfect. Aim for the moment it crosses this, not for the rim.
@@ -682,7 +684,8 @@ func _draw() -> void:
 	# overrun so a late tap reads as late rather than as the window having gone.
 	var k := _closed()
 	var radius := TARGET_RADIUS * lerpf(START_SCALE, 0.30, k)
-	var near := 1.0 - clampf(absf(_offset()) / GOOD_WINDOW, 0.0, 1.0)
-	var ring := RING.lerp(CORE, near)
-	ring.a = (0.5 + 0.5 * near) * fade
+	# One colour all the way in: a ring that turned green on the beat was a
+	# second give-away. Reading it against the rim is the skill.
+	var ring := RING
+	ring.a = 0.85 * fade
 	draw_arc(_at, radius, 0.0, TAU, 64, ring, 5.0, true)
