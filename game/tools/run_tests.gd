@@ -33021,25 +33021,33 @@ func _test_jackal_feet_planted_and_death_sinks() -> void:
 
 
 ## Nick, 2026-12-06: "can you make the cards i get when i test the fight random
-## pool for the hunter? so i can test more cards". menu.gd's test fight deals
-## each hunter TEST_DECK_SIZE different cards from its own pool.
+## pool for the hunter? so i can test more cards"; 2026-12-11: keep the whole
+## starter deck and add "4-5 of random rarity". menu.gd's test fight now adds
+## that many different reward cards, rarity rolled first.
 func _test_test_fight_deals_random_pool_cards() -> void:
 	var menu: GDScript = load("res://views/menu.gd")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
+	var rarities := {}
 	for ch in ["frog", "goblin_mech"]:
 		var pool := Content.reward_pool(ch, Content.UNLOCKED_ALL)
-		var ids: Array = menu.test_fight_deck(ch, 15, rng)
-		_expect(ids.size() == mini(15, pool.size()), "%s gets a full test deck" % ch)
+		var ids: Array = menu.test_fight_extras(ch, 5, rng)
+		_expect(ids.size() == 5, "%s gets 5 extra cards" % ch)
 		var seen := {}
 		var ok := true
 		for id in ids:
 			ok = ok and pool.has(id) and not seen.has(id)
 			seen[id] = true
-		_expect(ok, "%s's test deck is all different cards from its own pool" % ch)
-	var a: Array = menu.test_fight_deck("frog", 15, rng)
-	var b: Array = menu.test_fight_deck("frog", 15, rng)
-	_expect(a != b, "each roll deals a different deck")
+		_expect(ok, "%s's extras are all different cards from its own pool" % ch)
+	for _k in 60:
+		for id in menu.test_fight_extras("frog", 5, rng):
+			rarities[Content.card_rarity(String(id))] = true
+	_expect(rarities.has("rare") and rarities.has("uncommon") and rarities.has("common"),
+		"rares, uncommons and commons all turn up")
+	var a: Array = menu.test_fight_extras("frog", 5, rng)
+	var b: Array = menu.test_fight_extras("frog", 5, rng)
+	_expect(a != b, "each roll deals different extras")
+	_expect(menu.TEST_EXTRA_MIN == 4 and menu.TEST_EXTRA_MAX == 5, "4 to 5 extras, as Nick asked")
 
 
 ## Nick, 2026-12-06: "add a display for powers". A power in play shows as a chip

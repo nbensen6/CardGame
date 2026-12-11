@@ -199,46 +199,68 @@ func _straight_into_a_fight(beast_id: String) -> void:
 	_goto_combat()
 
 
-## How many cards each hunter takes into a test fight.
-const TEST_DECK_SIZE := 15
+## How many reward cards each hunter gets on top of the starter deck in a
+## test fight: TEST_EXTRA_MIN to TEST_EXTRA_MAX, rolled each launch.
+const TEST_EXTRA_MIN := 4
+const TEST_EXTRA_MAX := 5
 
 
 ## Nick, 2026-12-06: "can you make the cards i get when i test the fight random
-## pool for the hunter? so i can test more cards". Each hunter's starter deck
-## is swapped for TEST_DECK_SIZE different cards drawn at random from that
-## hunter's whole card pool (every card unlocked), and a fresh opening hand is
-## dealt. A new roll every launch; the deck stays for the rest of that run.
+## pool for the hunter? so i can test more cards". Then 2026-12-11: "make it so
+## the randomization of cards does not get rid of any of the starter deck but
+## adds a few of the reward pool. maybe 4-5 of random rarity". So each hunter
+## keeps the whole starter deck and gets 4-5 different reward cards on top,
+## each of a rarity rolled first (common, uncommon or rare, evenly) so a rare
+## turns up about as often as a common. The deck is shuffled and a fresh
+## opening hand dealt. A new roll every launch; the deck stays for that run.
 func _deal_test_decks(r: Run) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	for i in r.combat.players.size():
 		var ps: PlayerState = r.combat.players[i]
-		var ids := test_fight_deck(ps.character, TEST_DECK_SIZE, rng)
+		var ids := test_fight_extras(ps.character, rng.randi_range(TEST_EXTRA_MIN, TEST_EXTRA_MAX), rng)
 		if ids.is_empty():
 			continue
-		var deck: Array = []
+		var cards: Array = []
+		cards.append_array(ps.hand)
+		cards.append_array(ps.draw_pile)
+		cards.append_array(ps.discard_pile)
 		for id in ids:
-			deck.append(Content.make_card(id))
-		if i < r.decks.size():
-			r.decks[i] = deck.duplicate()
-		ps.draw_pile = deck
+			cards.append(Content.make_card(id))
+			if i < r.decks.size():
+				r.decks[i].append(Content.make_card(id))
+		for k in range(cards.size() - 1, 0, -1):
+			var j := rng.randi_range(0, k)
+			var t: Variant = cards[k]
+			cards[k] = cards[j]
+			cards[j] = t
+		ps.draw_pile = cards
 		ps.hand = []
 		ps.discard_pile = []
-		ps.exhaust_pile = []
 		r.combat._draw(ps, Combat.HAND_SIZE)
-		print("DEV test deck %s: %s" % [ps.character, ", ".join(PackedStringArray(ids))])
+		print("DEV test deck %s: starter + %s" % [ps.character, ", ".join(PackedStringArray(ids))])
 
 
-## `size` different card ids from `character`'s pool, in random order. Static
-## so a test can pin it.
-static func test_fight_deck(character: String, size: int, rng: RandomNumberGenerator) -> Array:
-	var pool := Content.reward_pool(character, Content.UNLOCKED_ALL)
-	for i in range(pool.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var t: Variant = pool[i]
-		pool[i] = pool[j]
-		pool[j] = t
-	return pool.slice(0, mini(size, pool.size()))
+## `count` different card ids from `character`'s reward pool. Each pick rolls a
+## rarity first, evenly among the rarities the pool still has, then a card of
+## it. Static so a test can pin it.
+static func test_fight_extras(character: String, count: int, rng: RandomNumberGenerator) -> Array:
+	var by_rarity := {}
+	for id in Content.reward_pool(character, Content.UNLOCKED_ALL):
+		var r := Content.card_rarity(String(id))
+		if not by_rarity.has(r):
+			by_rarity[r] = []
+		(by_rarity[r] as Array).append(id)
+	var out: Array = []
+	while out.size() < count and not by_rarity.is_empty():
+		var rarities: Array = by_rarity.keys()
+		rarities.sort()
+		var r: String = rarities[rng.randi_range(0, rarities.size() - 1)]
+		var group: Array = by_rarity[r]
+		out.append(group.pop_at(rng.randi_range(0, group.size() - 1)))
+		if group.is_empty():
+			by_rarity.erase(r)
+	return out
 
 
 func _set_ascension(v: int) -> void:
