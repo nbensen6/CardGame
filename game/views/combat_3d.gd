@@ -13290,13 +13290,78 @@ func _layout_hand() -> void:
 ## last pose this set, not the card's current values: CardView's own hover
 ## handler has already rescaled it by then.
 const FAN_GLIDE_SECS := 0.14
+## A drawn card flies from the Draw pile into its place in the fan (Nick,
+## 2026-12-11: "it should come out pretty quickly"). Several drawn at once
+## leave one after another, DEAL_STAGGER apart.
+const DEAL_SECS := 0.22
+const DEAL_STAGGER := 0.06
+## Copies already in the hand last time it was built, by uid.
+var _held_uids: Dictionary = {}
+## uid -> [start msec, order] for deals still in flight. The hand is rebuilt
+## from scratch on every snapshot, often twice in a row, so a card mid-flight
+## is rebuilt too and has to pick its flight up where it was.
+var _dealing: Dictionary = {}
+
+
+## The uids in `hand` that were not in `held`: the cards just drawn. Static so
+## a test can check it without a scene.
+static func newly_drawn(hand: Array, held: Dictionary) -> Array:
+	var out: Array = []
+	for card in hand:
+		var uid := int((card as Dictionary).get("uid", 0))
+		if uid != 0 and not held.has(uid):
+			out.append(uid)
+	return out
+
+
+## Where the Draw pile sits, in the hand row's own coordinates.
+func _draw_pile_point() -> Variant:
+	var pill: Control = _glass.find_child("DrawPill", true, false) as Control if _glass != null else null
+	if pill == null or not pill.is_visible_in_tree():
+		return null
+	var g := pill.get_global_rect().get_center()
+	return _hand_row.get_global_transform().affine_inverse() * g
+
+
+func _deal_in(c: Control, pos: Vector2, rot: float, scl: Vector2, order: int) -> void:
+	var from: Variant = _draw_pile_point()
+	if from == null:
+		c.position = pos
+		c.rotation = rot
+		c.scale = scl
+		return
+	var small := scl * 0.35
+	c.position = (from as Vector2) - c.size * small * 0.5
+	c.rotation = -0.5
+	c.scale = small
+	c.modulate.a = 0.0
+	var tw := c.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var wait := DEAL_STAGGER * order
+	tw.tween_property(c, "modulate:a", 1.0, 0.08).set_delay(wait)
+	tw.tween_property(c, "position", pos, DEAL_SECS).set_delay(wait)
+	tw.tween_property(c, "rotation", rot, DEAL_SECS).set_delay(wait)
+	tw.tween_property(c, "scale", scl, DEAL_SECS).set_delay(wait)
+	c.set_meta("fan_tween", tw)
+	var gone := float(c.get_meta("deal_elapsed", 0.0))
+	if gone > 0.0:
+		tw.custom_step(gone)
+
+
 func _fan_pose(c: Control, pos: Vector2, rot: float, scl: Vector2, raised: bool) -> void:
+	if c.has_meta("deal_order") and c.is_inside_tree():
+		var order := int(c.get_meta("deal_order"))
+		c.remove_meta("deal_order")
+		c.set_meta("fan_raised", raised)
+		c.set_meta("fan_pose", [pos, rot, scl])
+		_deal_in(c, pos, rot, scl, order)
+		return
 	var was: Variant = c.get_meta("fan_raised") if c.has_meta("fan_raised") else null   # get_meta(k, null) still errors when k is missing
 	var tw: Tween = c.get_meta("fan_tween") if c.has_meta("fan_tween") else null
 	var gliding := tw != null and tw.is_valid() and tw.is_running()
 	c.set_meta("fan_raised", raised)
 	if gliding:
 		tw.kill()
+		c.modulate.a = 1.0   # a deal cut short by a hover must not leave the card see-through
 	if was == null or (was == raised and not gliding) or not c.is_inside_tree():
 		c.position = pos
 		c.rotation = rot
@@ -13360,11 +13425,27 @@ func _render_hand() -> void:
 		c.queue_free()
 	var priv := _my_private()
 	var selecting := not _selecting.is_empty()
+	var fresh := newly_drawn(priv.get("hand", []), _held_uids)
+	_held_uids.clear()
+	var now := Time.get_ticks_msec()
+	if not fresh.is_empty():
+		Sfx.play("card_select")
+	for k in fresh.size():
+		_dealing[fresh[k]] = [now, k]
+	for u in _dealing.keys():
+		var d: Array = _dealing[u]
+		if now - int(d[0]) > int((DEAL_STAGGER * int(d[1]) + DEAL_SECS) * 1000.0):
+			_dealing.erase(u)
 	for card in priv.get("hand", []):
 		var cv := CardView.new()
 		_hand_row.add_child(cv)
 		var idx := int(card["index"])
 		cv.set_meta("hand_index", idx)
+		var uid := int(card.get("uid", 0))
+		_held_uids[uid] = true
+		if _dealing.has(uid):
+			cv.set_meta("deal_order", int(_dealing[uid][1]))
+			cv.set_meta("deal_elapsed", (now - int(_dealing[uid][0])) / 1000.0)
 		# while picking, EVERY card is tappable — the pick is the point — except
 		# the ones already spoken for
 		var playable: bool = bool(card["playable"])

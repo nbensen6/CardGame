@@ -818,6 +818,10 @@ func _slot_private(pi: int) -> Dictionary:
 				# dict is hand-built rather than Card.to_dict(), so anything the
 				# view needs has to be added here on purpose.
 				"id": c.id, "type": c.type, "foil": c.foil, "borderless": c.borderless,
+				# Which copy this is, stable while it stays in the hand, so the
+				# view can tell a freshly drawn card from one already held (and
+				# deal only the new ones out of the draw pile).
+				"uid": c.get_instance_id(),
 				"text": c.text, "icon": _card_icon(c), "timed": c.timed, "timed_hits": c.timed_hits,
 				"exhaust_pick": c.exhaust_pick, "cheapen_pick": c.cheapen_pick, "meld": c.meld,
 				"discard_pick": c.discard_pick, "discard": c.discard,

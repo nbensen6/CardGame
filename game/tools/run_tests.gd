@@ -2470,6 +2470,7 @@ func _init() -> void:
 	_test_hud_shows_the_beasts_block()
 	_test_party_row_shows_strength_and_dexterity()
 	_test_only_the_meteor_hits_both()
+	_test_drawn_cards_are_told_apart()
 	_test_frog_hud_counts_rhythm_not_burn()
 	_test_jackal_forearm_has_nothing_sticking_out()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
@@ -33265,7 +33266,6 @@ func _test_quick_purge_discards_the_cards_you_pick() -> void:
 	_expect(String(r2["action"]) == "continue" and (r2["selecting"]["discards"] as Array).is_empty(), "tapping it again puts it back")
 	var r3: Dictionary = load("res://views/combat_3d.gd").next_selection_state(r1["selecting"], 3)
 	_expect(String(r3["action"]) == "fire" and (r3["discards"] as Array) == [2, 3], "the second choice plays the card")
-
 	# Nick, 2026-12-11: "quick purge isnt drawing one before discarding 2".
 	# Played with no picks, it draws first and then waits for two from the new hand.
 	ps.hand = [Content.make_card("quick_purge"), Content.make_card("brace"), Content.make_card("hop")]
@@ -33284,6 +33284,7 @@ func _test_quick_purge_discards_the_cards_you_pick() -> void:
 	combat.play_card(1, 0, true)
 	combat.end_turn(1)
 	_expect(pq.discard_pending == 0, "ending the turn clears what was owed")
+
 
 ## Tapping a party portrait shows that hunter's perks and piles (Nick,
 ## 2026-12-09: "show that hunters cards/perks/powers").
@@ -33783,3 +33784,24 @@ func _test_only_the_meteor_hits_both() -> void:
 	_expect(Combat3D.BEAST_MOVE_CLIP["claw_sweep"] == "attack" and Combat3D.BEAST_MOVE_CLIP["attack_all"] == "slam",
 		"only the meteor raises the arm")
 	_expect(Combat3D.intent_target_word(["Frog", "Goblin"], [true, true]) == "BOTH", "the meteor's badge says BOTH")
+
+
+## Nick, 2026-12-11: "make it so it looks like a card is being drawn from the
+## deck each time you draw". The view deals only the copies that were not in
+## the hand last time; the host gives each copy a uid for that.
+func _test_drawn_cards_are_told_apart() -> void:
+	var held := {11: true, 12: true}
+	var hand := [{"uid": 11}, {"uid": 12}, {"uid": 30}, {"uid": 31}]
+	_expect(Combat3D.newly_drawn(hand, held) == [30, 31], "only the two new copies are dealt, in hand order")
+	_expect(Combat3D.newly_drawn(hand, {11: true, 12: true, 30: true, 31: true}).is_empty(),
+		"a rebuild with nothing new deals nothing")
+	var s := _make_session()
+	var priv: Dictionary = (s["c0"] as GameClient).private
+	var uids: Array = []
+	for card in priv.get("hand", []):
+		uids.append(int(card.get("uid", 0)))
+	_expect(not uids.is_empty() and not uids.has(0), "every card in a hand carries a uid")
+	var uniq := {}
+	for u in uids:
+		uniq[u] = true
+	_expect(uniq.size() == uids.size(), "and no two copies share one")
