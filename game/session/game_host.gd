@@ -615,6 +615,10 @@ func _build_shared() -> Dictionary:
 		s["round"] = c.round_num
 		s["base_energy"] = Combat.BASE_ENERGY
 		s["log"] = c.log.slice(maxi(c.log.size() - 18, 0))  # enough for the expanded log view
+		# How many lines the whole fight has logged. The view redraws when this
+		# moves; the tail above stops growing at 18, so counting IT froze the
+		# log view for the rest of the fight (Nick, 2026-12-11).
+		s["log_total"] = c.log.size()
 	return s
 
 ## Each act's Titan portrait, so the route can show what it's building toward.

@@ -2471,6 +2471,7 @@ func _init() -> void:
 	_test_party_row_shows_strength_and_dexterity()
 	_test_only_the_meteor_hits_both()
 	_test_drawn_cards_are_told_apart()
+	_test_every_played_card_reaches_the_log()
 	_test_frog_hud_counts_rhythm_not_burn()
 	_test_jackal_forearm_has_nothing_sticking_out()
 	_test_stone_style_lava_rock_only_in_the_jackal_biome()
@@ -33903,3 +33904,31 @@ func _test_props_are_solid_jackal_arena_keeps_hunter_spots_and_hops_clear() -> v
 				_expect(not Combat3D.hop_hits_solid(a, p, apex, stones),
 					"%s hop %d -> %d passes clear of every prop" % [pair[1], i - 1, i])
 	arena.queue_free()
+
+
+## Nick, 2026-12-11: "im not seeing some of my cards played in the log as i
+## play them". Two causes: a card whose effects write no line of their own
+## (Take Aim only draws), and the log view counting the 18-line tail it is
+## sent, which stops growing, so it froze for the rest of the fight.
+func _test_every_played_card_reaches_the_log() -> void:
+	var c := _new_combat([_deck_of(func() -> Card: return Content.make_card("take_aim"), 10),
+		_deck_of(_slash, 10)], 42, _dummy_boss(300))
+	var before := c.log.size()
+	_expect(c.play_card(0, 0), "Take Aim plays")
+	_expect(Combat.logged_play(c.log.slice(before), "Take Aim"), "a draw-only card still says it was played")
+	before = c.log.size()
+	c.play_card(1, 0)
+	var n := 0
+	for l in c.log.slice(before):
+		if String(l).contains(" plays "):
+			n += 1
+	_expect(n == 1, "a card that logs its own line gets no second one (got %d)" % n)
+	var s := _make_session()
+	var host: GameHost = s["host"]
+	var c0: GameClient = s["c0"]
+	for k in 25:
+		host._run.combat._log("line %d" % k)
+	host._broadcast_state()
+	var total := int(c0.shared.get("log_total", -1))
+	_expect(total == host._run.combat.log.size() and (c0.shared["log"] as Array).size() == 18,
+		"the snapshot sends an 18-line tail plus the fight's real line count (%d), which keeps moving" % total)

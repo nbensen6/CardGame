@@ -15011,8 +15011,9 @@ static func log_bbcode(entries: Array, who: Dictionary) -> String:
 func _render_log(s: Dictionary) -> void:
 	var entries: Array = s.get("log", [])
 	_ensure_log_view()
-	if entries.size() != _log_count:
-		_log_count = entries.size()
+	var total := int(s.get("log_total", entries.size()))
+	if total != _log_count:
+		_log_count = total
 		var who := {}
 		var pl: Array = s.get("players", [])
 		for i in pl.size():

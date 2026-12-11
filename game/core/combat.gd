@@ -1108,6 +1108,7 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 		return false
 	var ps: PlayerState = players[pi]
 	var card: Card = ps.hand[ci]
+	var log_mark := log.size()   # see logged_play() below
 	# Captured before ANY of this play's own effects can move it — poison_lift,
 	# ally_grip and sac_ally_grip below all raise the ally's foothold as a SIDE
 	# EFFECT of this same play, and pull_ally used to re-read the ally's live
@@ -1620,6 +1621,11 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 	if card.rhythm > 0:
 		ps.rhythm += card.rhythm
 		_log("%s plays %s — +%d Rhythm." % [who, card.name, card.rhythm])
+	# Every played card gets a line in the log, even one whose effects (draw,
+	# discard, a pick, a create) write none of their own (Nick, 2026-12-11:
+	# "im not seeing some of my cards played in the log as i play them").
+	if not logged_play(log.slice(log_mark), card.name):
+		_log("%s plays %s." % [who, card.name])
 	_fire(MOMENT_CARD_PLAYED, {"player": ps, "card": card, "landed": landed})  # e.g. a timed hit builds Rhythm (Frog combo payoff)
 	# _track_climb() must run BEFORE _check_weakpoint_buck(): a single play can both
 	# climb a hunter to a brand-new peak AND (via this same hit's damage) cross the
@@ -1633,6 +1639,14 @@ func play_card(pi: int, ci: int, timing_hit: bool = true, sac_index: int = -1, t
 	_check_weakpoint_buck(pi)
 	_check_end()
 	return true
+
+
+## Whether any of `lines` already says this card was played.
+static func logged_play(lines: Array, card_name: String) -> bool:
+	for l in lines:
+		if String(l).contains(" plays %s" % card_name):
+			return true
+	return false
 
 
 ## Once a hunter has dealt the sigil's damage threshold this visit, the beast
